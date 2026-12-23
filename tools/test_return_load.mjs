@@ -1,5 +1,4 @@
-// Exercise the local save path, which must not depend on a cloud import or
-// downloading the caller while the player is in the middle of a subscene.
+// Loading a local save mid-subscene must not download the caller.
 import {chromium,firefox,webkit} from "playwright-core";
 import {existsSync,readFileSync} from "node:fs";
 import assert from "node:assert/strict";
@@ -53,7 +52,7 @@ async function check(engine){
         assert.deepEqual(await slot(),damaged);
         assert.deepEqual(parents,[]);
         await alert.getByRole("button",{name:"返回标题"}).tap();
-        await page.locator(".title-cloud").waitFor();
+        await page.locator(".title-wrap").waitFor();
         await enter(save);
         await page.locator(".dialogue.revealed").waitFor();
         const repaired=await slot();

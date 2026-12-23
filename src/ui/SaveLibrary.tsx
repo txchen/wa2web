@@ -9,7 +9,6 @@ import { unavailableThumbnail } from "../engine/imageCache";
 import "./saves.css";
 import { JourneyMap } from "./JourneyMap";
 import { ProfileTransfer } from "./ProfileTransfer";
-import { CloudSave } from "./CloudSave";
 
 interface Props {
   scenes: string[];
@@ -281,10 +280,7 @@ export function SaveLibrary({ save, load, scenes, mode, current }: Props) {
       {(removed.length>0 || tab==="deleted") && <button aria-pressed={tab==="deleted"}
         onClick={()=>selectTab("deleted")}>最近删除 ({removed.length})</button>}
     </div>
-    <div className="save-transfer">
-      {tab!=="journey" && <CloudSave/>}
-      {!save && <ProfileTransfer scenes={scenes}/>}
-    </div>
+    {!save && <ProfileTransfer scenes={scenes}/>}
     {preview && <div className="save-row save-preview">
       <div><b>导入预览</b><Summary blob={preview}/><small>载入后将更新自动档，保留手动存档。</small></div>
       <div className="save-actions">

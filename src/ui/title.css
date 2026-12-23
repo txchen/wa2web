@@ -204,8 +204,6 @@
    the space above the toolbar. Keep the tools under the logo instead. */
 @media (min-width:540px) and (min-height:309px) and (max-height:340px) {
   .title-wrap .menu { margin-bottom: -44px; }
-  .title-wrap .title-cloud { width: 44px; padding: 0; }
-  .title-cloud span { display: none; }
   .title-credit { display: none; }
 }
 @media (max-width:540px) and (orientation:landscape) {

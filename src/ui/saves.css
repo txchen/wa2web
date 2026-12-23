@@ -224,7 +224,6 @@
 }
 /* The load browser prioritizes choosing a slot. Management and the full
    text are still available on each row, including by keyboard. */
-.save-transfer:empty { display:none; }
 .save-library[data-browse] {
   display:grid;
   grid-template-columns:minmax(0,1fr);
@@ -233,14 +232,7 @@
   gap:4px 8px;
 }
 .save-library[data-browse] > * { min-width:0; grid-column:1/-1; }
-.save-library[data-browse] :is(.save-tabs,.save-pages,.save-recent,.save-transfer details) { margin-block:0; }
-.save-library[data-browse] .save-transfer:not(:has([open])) {
-  display:flex;
-  flex-wrap:wrap;
-  justify-content:space-between;
-  column-gap:8px;
-}
-.save-library[data-browse] .save-transfer details { min-width:0; }
+.save-library[data-browse] :is(.save-tabs,.save-pages,.save-recent,.profile-transfer) { margin-block:0; }
 .panel .save-actions .save-more {
   padding-inline:0;
   font-size:20px;
@@ -284,7 +276,7 @@
   }
   .save-library[data-browse] > :is(.save-recent,.save-row[data-slot]) { grid-column:auto; }
   .save-library[data-browse] > .save-recent + :is(.save-tabs,.save-quick),
-  .save-library[data-browse]:not(:has(.save-transfer [open])) > :is(.save-transfer,.save-pages) {
+  .save-library[data-browse]:not(:has(.profile-transfer[open])) > :is(.profile-transfer,.save-pages) {
     grid-column:auto;
   }
   .save-library[data-browse] > .save-row[data-slot]:not([data-compact]) { grid-column:1/-1; }

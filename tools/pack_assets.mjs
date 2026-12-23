@@ -12,7 +12,6 @@ const PUBLIC_DIR = join(REPO_ROOT, "public");
 const DEFAULT_OUT = resolve(REPO_ROOT, "../wa2web-assets.tar.zst");
 const SOURCE_ROOTS = ["assets", "data", "manual", "favicon.png"];
 const TRACKED_SHELL_FILES = new Set([
-  "_routes.json",
   "app.webmanifest",
   "sw.js",
   "third-party-audio.txt",

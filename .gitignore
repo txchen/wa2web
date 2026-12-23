@@ -10,7 +10,6 @@ node_modules/
 # Local sessions, Wrangler state, databases and credentials
 /.pi/
 /.wrangler/
-/cloud/local.json
 .env
 .env.*
 !.env.example

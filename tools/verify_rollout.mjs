@@ -1,5 +1,4 @@
 // Start before deploying a newer dist. Opens a fresh local-only player.
-// No access to the logged-in browser, and no automatic deploy or cloud save.
 import {chromium} from "playwright-core";
 import assert from "node:assert/strict";
 import {existsSync,readFileSync} from "node:fs";

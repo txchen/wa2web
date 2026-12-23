@@ -50,8 +50,6 @@ try {
   await help.waitFor({state:"detached"});
   await page.setViewportSize({width:1280,height:768});
   await page.keyboard.press("ArrowDown");
-  assert.equal(await focus(),"云存档");
-  await page.keyboard.press("ArrowDown");
   assert.equal(await focus(),"新游戏");
   await input([13]);
   await page.waitForTimeout(250);

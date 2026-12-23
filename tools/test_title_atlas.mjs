@@ -16,24 +16,6 @@ async function layout(page,width,height) {
   const report=await page.evaluate(()=>{
     const buttons=[...document.querySelectorAll(".title-item,.title-tools button,.startup-link")];
     const errors=[];
-    const cloud=document.querySelector(".title-cloud");
-    const positions=()=>[...document.querySelectorAll(".startup-link,.title-item")]
-      .map(el=>[el.offsetLeft,el.offsetTop,el.offsetWidth,el.offsetHeight]);
-    const before=positions();
-    cloud.style.display="none";
-    const without=positions();
-    cloud.style.removeProperty("display");
-    if(JSON.stringify(before)!==JSON.stringify(without)) errors.push(["cloud moved menu",before,without]);
-    const label=cloud.querySelector("span");
-    if(label.clientWidth && label.scrollWidth>label.clientWidth &&
-      (label.textContent==="登录" || getComputedStyle(label).textOverflow!=="ellipsis"))
-      errors.push(["cloud label clipped",label.clientWidth,label.scrollWidth]);
-    const hit=cloud.getBoundingClientRect();
-    for(const other of document.querySelectorAll(".title-item,.startup-link,.title-credit,.title-tools button:not(.title-cloud)")) {
-      const r=other.getBoundingClientRect();
-      if (Math.min(hit.right,r.right)-Math.max(hit.left,r.left)>.5 &&
-        Math.min(hit.bottom,r.bottom)-Math.max(hit.top,r.top)>.5) errors.push(["cloud overlaps",other.outerHTML.slice(0,90)]);
-    }
     for (const button of buttons) {
       if(innerHeight<=308 || innerWidth<=319 || (innerHeight<=490 && innerWidth<=innerHeight))
         button.scrollIntoView({block:"center"});
@@ -61,36 +43,20 @@ async function layout(page,width,height) {
 const compact=[[196,422],[240,432],[280,520],[320,160],[320,301],[360,320],[420,301],
   [431,320],[470,435],[480,300],[490,310],[320,568],[360,491],[500,500],[568,320],[390,844],[844,390]];
 
-// Exercise the maximum username together with the optional autosave icon.
-// All account traffic is intercepted; no real account is created.
-async function cloudLayout(page) {
-  await page.route("**/api/**",route=>route.fulfill({status:200,headers:{ETag:'"'+ "a".repeat(32)+'"'}}));
+async function autoSaveLayout(page) {
   await page.setViewportSize({width:390,height:844});
   await page.evaluate(()=>localStorage.setItem("wa2.save.auto",JSON.stringify({
     scene:"2019",scope:"root",idx:0,label:"",at:new Date().toISOString(),sprites:{},filter:null,bg:null,
   })));
   await page.reload();
   await page.locator(".title-tools [aria-label='自动档']").waitFor();
-  const button=page.locator(".title-cloud");
-  assert.equal(await button.getAttribute("aria-description"),"登录");
-  await button.click();
-  const panel=page.locator(".cloud-panel");
-  await panel.getByRole("button",{name:"注册",exact:true}).click();
-  const username="白色相簿".repeat(6);
-  await panel.locator("input[name=username]").fill(username);
-  for(const field of await panel.locator("input[type=password]").all()) await field.fill("test-layout-only");
-  await panel.locator("button[type=submit]").click();
-  await page.waitForFunction(name=>document.querySelector(".title-cloud span")?.textContent===name,username,{timeout:6000});
-  await page.keyboard.press("Escape");
-  assert.equal(await button.getAttribute("aria-description"),username);
-  assert(await button.evaluate(b=>b===document.activeElement));
   for(const size of [...compact,[1280,720]]) await layout(page,...size);
   for(const [width,height,edge,bottom] of [[568,320,24,21],[734,335,44,21],[844,390,47,21],[390,844,0,34]]) {
     const style=await page.addStyleTag({content:".title-wrap {--safe-l:"+edge+"px;--safe-r:"+edge+"px;--safe-b:"+bottom+"px;}"});
     await layout(page,width,height);
-    const bounds=await button.boundingBox();
+    const bounds=await page.locator(".title-tools").boundingBox();
     assert(bounds.x>=edge && bounds.x+bounds.width<=width-edge && bounds.y+bounds.height<=height-bottom,
-      "cloud access respects device safe areas");
+      "title tools respect device safe areas");
     await style.evaluate(el=>el.remove());
   }
 }
@@ -165,7 +131,7 @@ try {
         await sample(page,3);
       }
     }
-    if(mobile) await cloudLayout(page);
+    if(mobile) await autoSaveLayout(page);
     assert.deepEqual(errors,[]);
     console.log(mobile?"Touch":"Desktop","CN system text, touch targets, 136px pan and reduced motion passed");
     await page.close();
@@ -178,8 +144,8 @@ try {
     await p.goto(base);
     await p.locator(".title-type").first().waitFor();
     for(const size of [...compact,[1280,720]]) await layout(p,...size);
-    await cloudLayout(p);
-    console.log("Firefox 32px minimum, CN, guest + long account, split screen and rotation passed");
+    await autoSaveLayout(p);
+    console.log("Firefox 32px minimum, CN, with and without autosave, split screen and rotation passed");
   } finally {await enlarged.close();}
   if(process.argv.includes("--screenshots")) {
     for (const [width,height] of [[390,844],[844,390],[1280,720]]) {

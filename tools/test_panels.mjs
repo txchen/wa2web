@@ -49,9 +49,6 @@ try {
       const layer=name==="操作说明"?p.locator("dialog[open]"):modal;
       await layer.waitFor();
       if(name==="读档") {
-        await layer.locator(".cloud-save summary").tap();
-        await verify(layer,"cloud controls");
-        await layer.locator(".cloud-save summary").tap();
         await layer.locator(".profile-transfer summary").tap();
         await p.keyboard.press("Tab");
         assert.equal(await p.evaluate(()=>document.activeElement.innerText),"导出全部进度");

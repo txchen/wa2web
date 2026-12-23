@@ -11,7 +11,6 @@ const DEFAULT_DEST = resolve(REPO_ROOT, "public");
 const ALLOWED_PREFIXES = ["assets/", "data/", "manual/"];
 const ALLOWED_EXACT = new Set(["assets", "data", "manual", "favicon.png"]);
 const TRACKED_SHELL_FILES = new Set([
-  "_routes.json",
   "app.webmanifest",
   "sw.js",
   "third-party-audio.txt",

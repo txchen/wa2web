@@ -1,6 +1,5 @@
 import { DELETED_KEY, DELETED_LIMIT, MANUAL_KEYS, isSave, readSave, writeSave, type SaveBlob } from "./store.ts";
 import { plainHistory } from "./rewind.ts";
-import { notifySave } from "./autoBackup.ts";
 
 export type DeletedSave={slot:number; deletedAt:string; save:SaveBlob};
 const changed="存档已变更，请重新选择。";
@@ -38,7 +37,6 @@ export function renameSave(slot:number,expected:SaveBlob,note:string) {
   if (!isSave(next)) throw new Error("备注格式无效。");
   // A note edit must preserve the original timestamp and consume no checkpoint.
   localStorage.setItem(MANUAL_KEYS[slot],JSON.stringify(next));
-  notifySave("manual");
 }
 
 function writeBin(list:DeletedSave[]) {
@@ -64,7 +62,6 @@ export function deleteSave(slot:number, expected:SaveBlob) {
     else localStorage.setItem(DELETED_KEY,before);
     throw error;
   }
-  notifySave("manual");
 }
 
 export function restoreDeleted(entry:DeletedSave) {
@@ -73,14 +70,13 @@ export function restoreDeleted(entry:DeletedSave) {
   if (i<0) throw new Error(changed);
   const slot=matchesSlot(entry.slot,null) ? entry.slot : MANUAL_KEYS.findIndex(key=>localStorage.getItem(key)===null);
   if (slot<0) throw new Error("手动存档已满，请先导出此存档。");
-  if (!writeSave(slot,entry.save,{deferNotification:true})) throw new Error(unavailable);
+  if (!writeSave(slot,entry.save)) throw new Error(unavailable);
   list.splice(i,1);
   try { writeBin(list); }
   catch(error) {
     localStorage.removeItem(MANUAL_KEYS[slot]);
     throw error;
   }
-  notifySave("manual");
   return slot;
 }
 

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { DEFAULT_SETTINGS, cursorAt } from "../src/engine/store.ts";
 import { newRoute } from "../src/engine/flow.ts";
 import { noteChoice } from "../src/engine/journey.ts";
-import { backupProfile, previousProfile, previewProfile, ProfileChecks, PROFILE_LIMIT } from "../src/engine/profile.ts";
+import { backupProfile, previousProfile, previewProfile, PROFILE_LIMIT } from "../src/engine/profile.ts";
 
 const scenes=JSON.parse(readFileSync("public/data/manifest.json")).scripts.root;
 const data=new Map([["unrelated-key","safe"]]);
@@ -87,7 +87,6 @@ console.log("Profile: complete + empty restore, undo, quota rollback, concurrent
 {
   const before=new Map(data),realTimer=globalThis.setTimeout;
   const normalFetch=globalThis.fetch;
-  const memo=new ProfileChecks();
   let requests=0,aborts=0;
   try {
     // One shared response stalls after its headers while four saves await it.
@@ -98,28 +97,24 @@ console.log("Profile: complete + empty restore, undo, quota rollback, concurrent
         signal.addEventListener("abort",()=>{aborts++;reject(signal.reason);},{once:true});
       })};
     };
-    await assert.rejects(previewProfile(complete,scenes,memo),{name:"AbortError"});
+    await assert.rejects(previewProfile(complete,scenes),{name:"AbortError"});
     assert.equal(requests,1);
     assert.equal(aborts,1);
     assert.deepEqual(data,before);
     globalThis.fetch=async(...args)=>{requests++;return normalFetch(...args);};
-    const ticks=[];
-    await previewProfile(complete,scenes,memo,(done,total)=>ticks.push([done,total]));
-    assert.deepEqual(ticks,[[0,4],[1,4],[2,4],[3,4],[4,4]]);
+    const retry=await previewProfile(complete,scenes);
     assert.equal(requests,2);
-    const warm=await previewProfile(complete,scenes,memo);
-    assert.equal(requests,2);
+    await previewProfile(complete,scenes);
+    assert.equal(requests,3,"local file imports perform independent checks");
     write("wa2.flags",[12]);
-    assert.throws(()=>warm.restore());
+    assert.throws(()=>retry.restore());
     assert.equal(data.get("wa2.flags"),"[12]");
     const altered=JSON.parse(complete);
     altered.entries["wa2.journey.v1"][0].picked=[{text:"",value:999}];
-    await assert.rejects(previewProfile(JSON.stringify(altered),scenes,memo));
-    await previewProfile(complete,scenes);
-    assert.equal(requests,3,"local file imports perform independent checks");
+    await assert.rejects(previewProfile(JSON.stringify(altered),scenes));
   } finally {
     globalThis.setTimeout=realTimer;
     globalThis.fetch=normalFetch;
   }
-  console.log("Profile: shared stalled body aborted, fresh retry, warm checks and stale restore protection passed");
+  console.log("Profile: shared stalled body aborted, fresh retry, independent checks and stale restore protection passed");
 }

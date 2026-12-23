@@ -101,26 +101,7 @@ function commit(keys:string[], target:Raw, initial:Raw) {
   }
 }
 
-// Only remember byte-identical saves validated against this running build.
-// Never retain a restore closure, a whole script, or a cross-session trust flag.
-export class ProfileChecks {
-  private verified=new Map<string,Option[]|null>();
-  private size=0;
-  find(raw:string){return this.verified.get(raw);}
-  remember(raw:string,choice:Option[]|null){
-    if(this.verified.has(raw))return;
-    this.verified.set(raw,choice);
-    this.size+=raw.length;
-    while(this.size>4*1024*1024){
-      const first=this.verified.keys().next().value!;
-      this.verified.delete(first);
-      this.size-=first.length;
-    }
-  }
-}
-
-export async function previewProfile(raw:string, scenes:string[], memo?:ProfileChecks,
-  progress?:(done:number,total:number)=>void) {
+export async function previewProfile(raw:string, scenes:string[]) {
   check(new TextEncoder().encode(raw).length<=PROFILE_LIMIT);
   const file:unknown=JSON.parse(raw);
   object(file);
@@ -139,17 +120,10 @@ export async function previewProfile(raw:string, scenes:string[], memo?:ProfileC
   function validateSave(value:unknown,accept:(save:SaveBlob,choice:Option[]|null)=>void) {
     check(isSave(value));
     const source=exportSave(value);
-    const known=memo?.find(source);
-    if(known!==undefined){
-      accept(value,known);
-      return;
-    }
     jobs.push(async()=>{
       const save=await importSave(source,scenes,programs,scripts,reads);
       const op=programs.get(save.scene)?.ops[save.idx];
-      const options=op?.t==="choice"?op.options:null;
-      accept(save,options);
-      if(memo && source===exportSave(save)) memo.remember(source,options);
+      accept(save,op?.t==="choice"?op.options:null);
     });
   }
 
@@ -214,16 +188,12 @@ export async function previewProfile(raw:string, scenes:string[], memo?:ProfileC
     }
   }
   if(jobs.length){
-    let next=0,done=0,cancelled=false;
-    progress?.(0,jobs.length);
+    let next=0;
     const worker=async()=>{
-      while(next<jobs.length){
-        await jobs[next++]();
-        if(!cancelled)progress?.(++done,jobs.length);
-      }
+      while(next<jobs.length) await jobs[next++]();
     };
     try {await Promise.all(Array.from({length:Math.min(jobs.length,4)},worker));}
-    catch(error){cancelled=true;next=jobs.length;reads.cancel();throw error;}
+    catch(error){next=jobs.length;reads.cancel();throw error;}
   }
   // Serialize arrays only after all nested saves have been normalized.
   for(const [key,value] of Object.entries(file.entries))
@@ -231,12 +201,8 @@ export async function previewProfile(raw:string, scenes:string[], memo?:ProfileC
   return { at:file.at, counts, deleted, restore:()=>commit(keys,entries,original) };
 }
 
-export function localProfile(scenes:string[]) {
-  return encode(snapshot(allowed(scenes)));
-}
-
 export async function backupProfile(scenes:string[]) {
-  const raw=localProfile(scenes);
+  const raw=encode(snapshot(allowed(scenes)));
   // Refuse to promise a backup that the same client would not restore.
   await previewProfile(raw,scenes);
   return raw;

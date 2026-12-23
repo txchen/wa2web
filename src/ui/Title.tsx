@@ -2,7 +2,6 @@ import { mediaURL } from "../engine/mediaReader";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { readAuto, type SaveBlob } from "../engine/store";
 import { extraSeries } from "../engine/extras";
-import { CloudSave,useCloud } from "./CloudSave";
 import { SaveLibrary } from "./SaveLibrary";
 import { trapTab } from "./focus";
 import { Startup } from "./Startup";
@@ -15,7 +14,6 @@ import { PortCredits } from "./PortCredits";
 import "./extras.css";
 
 interface Props {
-  profileKey:number;
   titleAssets?: Manifest["titleAssets"];
   scenes: string[];
   startup: string | null;
@@ -51,8 +49,6 @@ export default function Title(props: Props) {
         if (!image.complete) image.removeAttribute("src");
     };
   },[]);
-  const [cloud,setCloud]=useState(false);
-  const account=useCloud();
   const [library, setLibrary] = useState(false);
   const auto = readAuto();
   const {onPrepare}=props;
@@ -93,18 +89,17 @@ export default function Title(props: Props) {
   // Restore during the same React commit that removes the focused dialog.
   // A passive effect can run after the gamepad has polled a new press.
   useLayoutEffect(() => {
-    if (library || chOpen || exOpen || cloud || credits) return;
+    if (library || chOpen || exOpen || credits) return;
     trigger.current?.focus();
     trigger.current = null;
-  }, [library, chOpen, exOpen, cloud, credits]);
+  }, [library, chOpen, exOpen, credits]);
   useEffect(() => {
     document.title = "WHITE ALBUM 2 ～closing chapter～";
   }, []);
   useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !e.repeat) {
-        if (cloud) setCloud(false);
-        else if (library) setLibrary(false);
+        if (library) setLibrary(false);
         else if (exOpen) setExOpen(false);
         else if (chOpen) setChOpen(false);
         else if (credits==="notice") setCredits(null);
@@ -119,7 +114,7 @@ export default function Title(props: Props) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [props.onNew, library, exOpen, chOpen, cloud, credits]);
+  }, [props.onNew, library, exOpen, chOpen, credits]);
   const item=(name:string, label:string, action:React.MouseEventHandler<HTMLButtonElement>)=>
     <button className="title-item" aria-label={name} onClick={action} {...(action===props.onNew ? interest("1001") : {})}>
       <span className="title-type" aria-hidden="true">{label}</span>
@@ -154,15 +149,6 @@ export default function Title(props: Props) {
             <svg viewBox="0 0 24 24"><path d="M12 6q-4-3-10-1v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></svg>
           </button>
           <ControlsButton icon />
-          <button className="title-cloud" aria-label="云存档" data-conflict={account.conflict?true:undefined}
-            aria-description={account.conflict?"待确认":account.name||"登录"}
-            title={account.conflict?"待确认":account.name||"登录"}
-            onClick={e=>{trigger.current=e.currentTarget;setCloud(true);}}>
-            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18a4.5 4.5 0 0 1-.45-9A6.5 6.5 0 0 1 18 8a5 5 0 0 1 0 10"/>
-              {account.conflict ? <path d="M12 9v4m0 2.5v.1" strokeWidth="2.2"/> :
-                account.name ? <path d="m8 15 3 3 5-6"/>:<path d="M12 20v-9m-4 4 4-4 4 4"/>}</svg>
-            <span>{account.conflict?"待确认":account.name||"登录"}</span>
-          </button>
         </div>
       </div>
       <img className="title-credit" alt="©2009,2011 Leaf / AQUAPLUS" src={mediaURL("assets/bgs/root/T0020.png")} />
@@ -172,17 +158,11 @@ export default function Title(props: Props) {
         setCredits("notice");
         requestAnimationFrame(()=>manualLink.current?.focus());
       }}/>}
-      {cloud && <div className="overlay" onClick={()=>setCloud(false)} onKeyDown={trapTab}>
-        <div className="panel cloud-panel" role="dialog" aria-modal="true" aria-label="云存档" onClick={e=>e.stopPropagation()}>
-          <h2>云存档<button autoFocus className="close" onClick={()=>setCloud(false)}>关闭</button></h2>
-          <CloudSave standalone/>
-        </div>
-      </div>}
       {library && (
         <div className="overlay" onClick={() => setLibrary(false)} onKeyDown={trapTab}>
           <div className="panel save-panel" role="dialog" aria-modal="true" aria-label="读档" onClick={e => e.stopPropagation()}>
             <h2>读档<button autoFocus className="close" onClick={() => setLibrary(false)}>关闭</button></h2>
-            <SaveLibrary key={props.profileKey} scenes={props.scenes} load={props.onContinue} />
+            <SaveLibrary scenes={props.scenes} load={props.onContinue} />
           </div>
         </div>
       )}

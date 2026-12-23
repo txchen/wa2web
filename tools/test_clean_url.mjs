@@ -1,5 +1,5 @@
 // node tools/test_clean_url.mjs [--all]
-// BASE and WA2_EXPECT_BUILD may pin a Pages release. Never contact account APIs.
+// BASE and WA2_EXPECT_BUILD may pin a Pages release.
 import assert from "node:assert/strict";
 import {existsSync} from "node:fs";
 import {chromium,firefox,webkit} from "playwright-core";
@@ -24,10 +24,6 @@ async function exercise(engine) {
     p.setDefaultTimeout(process.env.BASE?30000:10000);
     const errors=[],unexpected=[];
     p.on("pageerror",e=>errors.push(e.message));
-    await p.route(url=>url.pathname==="/api/save",route=>{
-      errors.push("unexpected cloud request");
-      return route.abort();
-    });
     // Observe every main-frame navigation, including transient pushState /
     // replaceState writes. Only an incoming bookmark may contain #scene.
     let expected=base, incoming;

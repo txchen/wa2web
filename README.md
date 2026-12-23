@@ -21,7 +21,7 @@ Forked from [CharAznable98/white-album-2-web](https://github.com/CharAznable98/w
 
 ## 存档与换设备
 
-游客存档保存在当前浏览器中。请用同一浏览器打开原来的网址继续游玩。登录「云存档」后可跨设备同步，建议使用独立密码。
+存档保存在当前浏览器中。请用同一浏览器打开原来的网址继续游玩。
 
 换设备或清除浏览器数据前，可在标题页选择「继续游戏」→「跨设备备份与恢复」→「导出全部进度」。在新设备上从同一位置选择「导入整包」。**导入会覆盖当前浏览器中的游戏进度。**
 
@@ -48,6 +48,6 @@ Game assets under `public/` (`assets/`, `data/`, `manual/`, `film/`, `favicon.pn
 
 > **Note:** `wa2web-assets.tar.zst` places the 6 high-bitrate CRF-16 movies directly in `assets/movies/` (`59–245 MiB` each) for local development and self-hosted deployments. If deploying to Cloudflare Pages Direct Upload (which enforces a 20 MiB per-file limit), use `npm run assets:sync` instead so fallback `<20 MiB` MP4s and chunked `film/` streams are kept separate.
 
-[剧本与分支条件（含剧透）](docs/FLOW.md) · [云存档](docs/CLOUD.md) · [部署](docs/PAGES.md) · [更新记录](CHANGELOG.md)
+[剧本与分支条件（含剧透）](docs/FLOW.md) · [部署](docs/PAGES.md) · [更新记录](CHANGELOG.md)
 
 原作及游戏素材版权归 Leaf 所有。请使用正版游戏。代码及工具部分采用 [MITNC-1.0](./LICENSE) 许可。

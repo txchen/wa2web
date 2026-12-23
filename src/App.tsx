@@ -1,6 +1,5 @@
 import { Component, useCallback, useEffect, useState, type ReactNode, useRef } from "react";
 import { loadManifest, movieUrl, ReleaseMismatch, type Manifest } from "./engine/manifest";
-import { startCloud,titleSync,trackReader } from "./engine/cloudSync";
 import { SceneLibrary } from "./engine/scenes";
 import { registerOffline, retryBoot } from "./engine/bootRecovery";
 import { clearPendingChoice, pendingChoice, type PendingChoice } from "./engine/pendingChoice";
@@ -213,24 +212,6 @@ export default function App() {
     setScreen("title");
   },[]);
 
-  const [profileKey,setProfileKey]=useState(0);
-  useEffect(()=>{
-    if (!manifest) return;
-    const reset=()=>{
-      setSettings(loadSettings());
-      setProfileKey(k=>k+1);
-      setShowSettings(false);setShowGallery(false);setShowManual(false);
-      exit();
-    };
-    window.addEventListener("wa2-cloud-restored",reset);
-    const stop=startCloud(manifest.scripts.root);
-    return ()=>{stop();window.removeEventListener("wa2-cloud-restored",reset);};
-  },[manifest,exit]);
-  useEffect(()=>{
-    if(screen==="game") return trackReader();
-    if(screen==="title") titleSync();
-  },[screen]);
-
   // Old bookmarks remain valid. Adjacent legacy entries can have the
   // same visible address after the incoming fragment has been consumed.
   useEffect(() => {
@@ -269,7 +250,7 @@ export default function App() {
   return (
     <div className="app">
       {screen === "title" && (
-        <Title profileKey={profileKey}
+        <Title
           titleAssets={manifest.titleAssets}
           scenes={manifest.scripts.root}
           startup={movieUrl(manifest, 0)}

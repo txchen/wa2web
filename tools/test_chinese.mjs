@@ -1,9 +1,5 @@
-// node tools/test_chinese.mjs [--archive [GAME_DIR or path/to/ck-gal.pak]]
-// The optional archive check uses the extractor in memory and never rewrites public.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
 import { cleanText } from "../src/engine/text.ts";
 
 const root = new URL("../", import.meta.url);
@@ -77,22 +73,3 @@ for (const scene of scripts) {
 console.log("Chinese scenario audit", count, "Known source exceptions", known);
 assert.equal(errors.length, 0, errors.slice(0, 20).join("\n"));
 assert.deepEqual(count, { scripts: 187, scenes: 182, line: 71135, characters: 1695650, speaker: 45788, choice: 65 });
-
-if (process.argv[2] === "--archive") {
-  const run=spawnSync(process.env.PYTHON || (process.platform === "win32" ? "py" : "python3"), ["-B", "-X", "utf8", "-c", String.raw`
-import sys, json
-sys.path.insert(0, sys.argv.pop(1))
-from game_paths import game_args, game_parser
-from extract2 import read_scripts, decode_script
-args = game_args(game_parser("Verify Chinese script exports against ck-gal.pak"), allow_archive=True)
-files = read_scripts(args.archive)
-names = {s + ".txt" for s in json.loads((args.out/"data/manifest.json").read_bytes())["scripts"]["root"]}
-assert names == {n for n in files if n.endswith(".txt")}
-for name in sorted(names):
-    actual = (args.out/"data/scripts/root"/name).read_bytes()
-    assert decode_script(files[name], True).encode("utf8") == actual, name
-print("Chinese archive matches all", len(names), "exported scripts")
-`, fileURLToPath(new URL("./", import.meta.url)), ...process.argv.slice(3)], { stdio: "inherit" });
-  if(run.error) throw run.error;
-  if(run.status!==0) process.exitCode=run.status??1;
-}

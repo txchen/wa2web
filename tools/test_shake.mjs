@@ -1,6 +1,4 @@
-/** Compare the presentation function with the native fixed-point update rules.
- * The companion verify_shake.py checks those rules against both local clients.
- */
+/** Compare the presentation function with the native fixed-point update rules. */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { shakeOffset } from "../src/engine/shake.ts";

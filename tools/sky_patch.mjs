@@ -1,5 +1,5 @@
 // Only the two opaque CATCH plates verified against both bak.pak archives
-// by verify_interludes.py are eligible. Leave other editions untouched.
+// are eligible. Leave other editions untouched.
 import {createHash} from "node:crypto";
 import {readFile,writeFile} from "node:fs/promises";
 import {join} from "node:path";

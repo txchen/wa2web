@@ -19,8 +19,8 @@ const load=save=>importSave(exportSave(save),scenes,programs,scripts);
 const stop=(scene,idx)=>({scene,idx,scope:"root",route:newRoute([0,21]),label:"",at:"",
   bg:null,filter:null,sprites:{}});
 
-// Reconstruct the pre-timing instruction stream using recompile.py's
-// offset contract, then compare actual playthroughs by source token.
+// Reconstruct the pre-timing instruction stream from the recorded insertions,
+// then compare actual playthroughs by source token.
 function play(scene,program) {
   const runner=new Runner(), stops=new Map();
   runner.load(scene,script(scene).join(","),program,newRoute([0,21]));

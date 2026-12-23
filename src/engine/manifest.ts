@@ -122,7 +122,7 @@ function lookup(names: string[] | undefined, name: string) {
 }
 
 // Both clients search the root picture archive before IC, even in chapter
-// 1001. The audio bank selector is separate. See tools/test_art_scope.py.
+// 1001. The audio bank selector is separate.
 export function spriteUrl(m: Manifest, _scope: string, name: string): string | null {
   for (const sc of ["root","ic"]) {
     const file = lookup(m.sprites[sc], name);

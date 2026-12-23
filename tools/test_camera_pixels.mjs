@@ -1,5 +1,5 @@
 /** Scripted camera targets on an asymmetric test pattern. No artwork, server
- * or persistent files. verify_camera.py checks the supplied program & pak. */
+ * or persistent files. */
 import assert from "node:assert/strict";
 import {readFileSync,existsSync} from "node:fs";
 import {chromium} from "playwright-core";

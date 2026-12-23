@@ -180,8 +180,8 @@ export function resumeSpeaker(blob: SaveBlob, program: Scenario, idx: number): n
   for (let i=idx-1;i>=program.inserted[0];i--) {
     const op=program.ops[i];
     if (op.t==="speaker") {
-      // 2001's token 595 replaced an explicit zero at the same PC. See
-      // recompile.py. All repaired speaker ranges are straight-line code.
+      // 2001's token 595 replaced an explicit zero at the same PC.
+      // All repaired speaker ranges are straight-line code.
       if (program.inserted.includes(i) || (blob.scene==="2001" && op.token===595)) return op.token;
       break;
     }

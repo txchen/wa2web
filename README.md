@@ -27,23 +27,14 @@ Forked from [CharAznable98/white-album-2-web](https://github.com/CharAznable98/w
 
 ## 本地开发
 
-项目使用 React、TypeScript 和 Vite。仓库只提供代码和工具。**游戏剧本、图像、字库、声音、影片及手册需从本机游戏提取。**
+项目使用 React、TypeScript 和 Vite。请安装 Node.js 24，在项目根目录运行 `npm ci`。游戏资源不随仓库提供，首次启动前请选择一种方式准备 `public/`：
 
-准备 Node.js 24、Python 3.12 和 FFmpeg，并将它们加入 PATH。以下命令使用 Windows 上的 Git Bash。将 `WA2_GAME` 改为 Leaf 中文硬盘版的安装目录，其中应包含 `ck-gal.pak`、`script.pak`、`IC/` 和 `grp/`。
+- 已有 `../wa2web-assets.tar.zst`：运行 `npm run assets:unpack`。
+- 从线上站点同步：运行 `npm run assets:sync`。
 
-```bash
-git clone https://github.com/CharAznable98/white-album-2-web.git
-cd white-album-2-web
-npm ci
-python -m pip install Pillow
-export WA2_GAME='D:/Games/WHITE ALBUM2'
-npm run extract
-npm run dev
-```
+运行 `npm run dev`，打开终端显示的本地网址。
 
-首次提取需要数 GB 磁盘空间。完成后打开终端显示的本地网址。后续启动只需运行 `npm run dev`。
-
-- `npm run test:story` 检查剧情分支和结局。
+- 直接编辑 `public/data/scripts/root/*.txt`（文本）或 `public/data/scenario/*.json`（场景指令），[更新清单](docs/FLOW.md#修改剧本)后运行 `node tools/check_scenes.mjs` 和 `npm run test:story`。
 - `npm run build` 生成可部署的 `dist/`。
 
 ## Asset Overlay Workflow

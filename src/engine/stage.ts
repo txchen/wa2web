@@ -563,7 +563,7 @@ export class Stage {
     const inStack=this.hasLayers && field && (field.state.kind===3 || field.state.kind===1);
     // 0x42527c / 0x4254dd: the last operand keeps a drawable on the
     // screen instead of attaching it to both scene targets. In the shipped
-    // scripts this exactly matches z>=12 (checked in verify_overlays.py).
+    // scripts this exactly matches z>=12.
     const foreground=stack.findIndex(item=>item.layer.z>=12);
     const local=foreground<0 ? stack : stack.slice(0,foreground);
     this.redrawLayers=drawOverlays(ctx,m,local,r.layerMs,animated,inStack ? {

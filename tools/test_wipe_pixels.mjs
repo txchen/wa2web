@@ -1,5 +1,4 @@
-/** Full-grid shader comparison, including mobile settings. verify_transitions.py
- * independently compares all 12 grayscale PNGs to the original KCAP channels.
+/** Full-grid shader comparison, including mobile settings.
  * No story pictures, screenshots, server, or real client execution. */
 import assert from "node:assert/strict";
 import {existsSync,readFileSync} from "node:fs";

@@ -1,5 +1,5 @@
-// Run with node tools/python.mjs test_art_scope [GAME_DIR] [OUT_DIR].
-// Emit only the assets selected by the production helpers for native comparison.
+// node tools/test_art_scope.mjs public
+// List the assets selected by the production helpers for each scene.
 import {readFileSync} from "node:fs";
 import {join} from "node:path";
 import {assetScope,bgUrl,spriteUrl} from "../src/engine/manifest.ts";

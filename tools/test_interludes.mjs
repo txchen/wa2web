@@ -14,8 +14,7 @@ for(const scene of manifest.scripts.root){
     r.load(scene,read("scripts/root/"+scene+".txt"),program,newRoute(),Number(idx));
     const plain=new Runner();
     plain.load(scene,r.tokens.join(","),{...program,interludes:{}},newRoute(),Number(idx));
-    // Five prefixes share a PC with the CATCH2/3 call. Their immediate
-    // predecessors are verified from LSCR in verify_interludes.py.
+    // Five prefixes share a PC with the CATCH2/3 call.
     const key=scene+"/"+idx;
     const fade={"2312/1972":120,"2513/2364":150,"3905/1560":120}[key];
     if (key==="2001/1209") r.layers[0]={name:"lid"};

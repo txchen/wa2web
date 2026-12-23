@@ -138,7 +138,7 @@ for (const id of ids) {
 }
 console.table(rows);
 console.log("Movies with a trailing moov box",tailIndex.length);
-assert.deepEqual(tailIndex, [],"Run tools/faststart.py for existing pre-upgrade files");
+assert.deepEqual(tailIndex, [],"Move the MP4 index to the front: ffmpeg -i input.mp4 -c copy -movflags +faststart output.mp4");
 if (audio) for(const r of rows) {
   assert(r.hdVsSd>0.9 && r.hdVsWeb>0.9 && r.sdVsWeb>0.9, "Investigate audio envelopes "+JSON.stringify(r));
 }

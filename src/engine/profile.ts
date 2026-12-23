@@ -25,13 +25,13 @@ function fields(v: unknown, names: string) {
 }
 function settings(s: unknown) {
   object(s);
+  delete s.lang;
   const ranges: Record<string,number[]> = {
     bgm:[0,1],se:[0,1],voice:[0,1],textSize:[90,150],textSpeed:[1,48],autoDelay:[400,3000],
     lineSpacing:[90,150],dialogOpacity:[40,100],
   };
   for (const [key,value] of Object.entries(s)) {
-    if (key==="lang") check(value==="cn" || value==="jp");
-    else if (key==="movieQuality") check(value==="high" || value==="standard" || value==="auto");
+    if (key==="movieQuality") check(value==="high" || value==="standard" || value==="auto");
     else if (key==="skipUnread" || key==="timedDialogue") check(typeof value==="boolean");
     else if (key==="voiceMix") check(validMix(value));
     else if (key==="fontFamily") check(value==="serif" || value==="sans");
@@ -57,6 +57,7 @@ function snapshot(keys:string[]): Raw {
 function encode(data:Raw) {
   const entries = Object.fromEntries([...data].map(([key,value])=>
     [key,key.startsWith("wa2.read.") ? value : JSON.parse(value)]));
+  if (entries["wa2.settings"]) delete entries["wa2.settings"].lang;
   const raw=JSON.stringify({format:"wa2-web-profile",version:1,at:new Date().toISOString(),entries});
   check(new TextEncoder().encode(raw).length<=PROFILE_LIMIT);
   return raw;

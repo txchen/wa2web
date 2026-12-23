@@ -8,12 +8,12 @@ import {newRoute} from "../src/engine/flow.ts";
 const base=process.env.BASE??"http://localhost:4174/";
 assert(["localhost","127.0.0.1"].includes(new URL(base).hostname));
 const {titleAssets:a}=await (await fetch(new URL("data/manifest.json",base))).json();
-assert(a?.rootPreview && a.icPreview && a.logo && !a.cn && !a.jp,"Use production media");
+assert(a?.rootPreview && a.icPreview && a.logo,"Use production media");
 const browser=await chromium.launch({executablePath:process.env.CHROME??[
   "C:/Program Files/Google/Chrome/Application/chrome.exe","/usr/bin/chromium","/usr/bin/google-chrome",
 ].find(existsSync)});
 const png=path=>path.replace(/\.webp$/,".png");
-async function verify(bank,lang,mode) {
+async function verify(bank,mode) {
   const mobile=bank==="ic";
   const c=await browser.newContext({hasTouch:mobile,isMobile:mobile,serviceWorkers:"block",
     viewport:mobile?{width:390,height:844}:{width:1366,height:768}});
@@ -34,11 +34,10 @@ async function verify(bank,lang,mode) {
     if(mode==="broken" && key!==a[bank]) return r.fulfill({status:200,contentType:"image/webp",body:"broken"});
     await r.continue();
   });
-  await p.addInitScript(({mode,lang,save})=>{
+  await p.addInitScript(({mode,save})=>{
     if (save) localStorage.setItem("wa2.save.auto",JSON.stringify(save));
-    localStorage.setItem("wa2.settings",JSON.stringify({lang}));
     if(mode==="saver") Object.defineProperty(navigator,"connection",{value:{saveData:true}});
-  },{mode,lang,save:mobile?{scene:"1007",scope:"root",idx:4598,route:newRoute(),sprites:{},bg:null,
+  },{mode,save:mobile?{scene:"1007",scope:"root",idx:4598,route:newRoute(),sprites:{},bg:null,
     filter:null,at:"",label:""}:null});
   try {
     await p.goto(base,{waitUntil:"domcontentloaded"});
@@ -100,12 +99,12 @@ async function verify(bank,lang,mode) {
     },art.map(png));
     assert.equal(mismatch,null);
     assert.deepEqual(errors,[]);
-    console.log(bank,lang,mode,"title camera, hit test, transfer counts, alpha and light/dark composites passed");
+    console.log(bank,mode,"title camera, hit test, transfer counts, alpha and light/dark composites passed");
   } finally {gate.resolve();await c.close();}
 }
 try {
-  await verify("root","cn","normal");
-  await verify("ic","jp","normal");
-  await verify("root","jp","saver");
-  await verify("ic","cn","broken");
+  await verify("root","normal");
+  await verify("ic","normal");
+  await verify("root","saver");
+  await verify("ic","broken");
 } finally {await browser.close();}

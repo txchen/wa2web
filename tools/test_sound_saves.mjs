@@ -31,7 +31,7 @@ const mix=Object.fromEntries(performers.map(([id],i)=>[id,i===0 ? 0 : i===1 ? 1 
 loadSettings().voiceMix[1]=.2;
 assert.deepEqual(loadSettings().voiceMix,{});
 put({lang:"jp"});
-assert.deepEqual(loadSettings().voiceMix,{});
+assert.deepEqual(loadSettings(),DEFAULT_SETTINGS);
 put({bgm:-1,voice:"NaN",se:0,voiceMix:{9:1}});
 assert.deepEqual(loadSettings(),{...DEFAULT_SETTINGS,se:0});
 saveSettings({...DEFAULT_SETTINGS,voice:Infinity,voiceMix:{1:NaN}});
@@ -58,12 +58,12 @@ assert(writeSave(5,save));
 assert.deepEqual(await importSave(exportSave(save),scenes),save);
 const source=await backupProfile(scenes);
 data.clear();
-put({voice:.3,lang:"jp"});
+put({voice:.3});
 (await previewProfile(source,scenes)).restore();
 assert.deepEqual(readSave(5),save);
 assert.deepEqual(loadSettings(),{...DEFAULT_SETTINGS,bgm:0,voiceMix:mix});
 (await previewProfile(previousProfile(),scenes)).restore();
-assert.deepEqual(loadSettings(),{...DEFAULT_SETTINGS,voice:.3,lang:"jp"});
+assert.deepEqual(loadSettings(),{...DEFAULT_SETTINGS,voice:.3});
 assert.equal(readSave(5),null);
 
 const before=new Map(data);

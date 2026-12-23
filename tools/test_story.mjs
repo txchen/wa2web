@@ -12,14 +12,13 @@ for (const id of ids) {
   const p = JSON.parse(read("scenario/"+id+".json"));
   const text = read("scripts/root/"+id+".txt");
   scripts.set(id,text);
-  const cn = text.split(","), jp = read("scripts/root_jp/"+id+".txt").split(",");
-  assert.equal(cn.length,jp.length,id);
+  const cn = text.split(",");
   assert(!/[\u0000-\u0009\u000b-\u001f\ufffd]|兵衣，剳积/.test(text),id);
   for (const op of p.ops) {
     if (op.t==="choice") groups++;
     if (op.t==="line") {
       lineCount++;
-      assert(cn[op.token]!==undefined && jp[op.token]!==undefined,id);
+      assert(cn[op.token]!==undefined,id);
       assert(!/\\[nk]|<[^>]*>/.test(cleanText(cn[op.token])),id);
     }
   }
@@ -29,7 +28,7 @@ for (const id of ids) {
     if (op.t==="branch") assert(op.to>index && op.to<=p.ops.length, id+" branch "+index);
     if (op.t==="line") assert(cleanText(cn[op.token]).length>0, id+" blank "+index);
     if (op.t==="choice") for(const opt of op.options){
-      assert(cn[opt.token]?.trim() && jp[opt.token]?.trim(),id+" missing label");
+      assert(cn[opt.token]?.trim(),id+" missing label");
     }
   }
   const at = [], ops = [];

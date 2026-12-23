@@ -1,5 +1,5 @@
 import { Component, useCallback, useEffect, useState, type ReactNode, useRef } from "react";
-import { loadManifest, movieUrl, ReleaseMismatch, scriptScope, type Manifest } from "./engine/manifest";
+import { loadManifest, movieUrl, ReleaseMismatch, type Manifest } from "./engine/manifest";
 import { startCloud,titleSync,trackReader } from "./engine/cloudSync";
 import { SceneLibrary } from "./engine/scenes";
 import { registerOffline, retryBoot } from "./engine/bootRecovery";
@@ -55,7 +55,6 @@ export default function App() {
     prepared?:SceneLibrary;
     session: number;
     scene: string;
-    scope: string;
     idx: number;
     blob?: import("./engine/store").SaveBlob | null;
   } | null>(null);
@@ -63,8 +62,8 @@ export default function App() {
   const prepare=useCallback((id:string)=>{
     if (!manifest || !permitsPreload() || document.querySelector(".startup video")) return;
     const library=titleLibrary.current ??= new SceneLibrary(manifest);
-    library.prepare(id,scriptScope(manifest,id,settings.lang));
-  },[manifest,settings.lang]);
+    library.prepare(id);
+  },[manifest]);
   useEffect(()=>{
     if (screen!=="title") return;
     return watchPreload(()=>titleLibrary.current?.cancelPending());
@@ -109,10 +108,9 @@ export default function App() {
         // Only session restoration and browser traversal resume the reader.
         const nav=performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming|undefined;
         const hs = legacyScene() ?? (nav?.type==="reload" || nav?.type==="back_forward" ? readerScene() : null);
-        if (hs && /^[1235]\d{3}(?:_\d+)*$/.test(hs) && (m.scripts.root.includes(hs) || m.scripts.ic.includes(hs))) {
+        if (hs && /^[1235]\d{3}(?:_\d+)*$/.test(hs) && m.scripts.root.includes(hs)) {
           const resume = resumeTab(hs);
-          begin(hs, resume?.scope ?? (m.scripts.ic.includes(hs) ? "ic" : "root"), resume?.idx, resume,
-            pendingChoice(m,resume));
+          begin(hs, resume?.idx, resume, pendingChoice(m,resume));
         } else {
           clearPendingChoice();
           setReaderScene(null);
@@ -134,11 +132,6 @@ export default function App() {
     audio.applyVolumes();
   }, [settings,manifest]);
 
-  // keep <html lang> honest so screen readers pick the right voice
-  useEffect(() => {
-    document.documentElement.lang = settings.lang === "jp" ? "ja" : "zh-CN";
-  }, [settings.lang]);
-
   // service worker: cache-first so a played session survives offline
   useEffect(() => {
     if ("serviceWorker" in navigator) {
@@ -154,7 +147,7 @@ export default function App() {
         const title=background?.complete && background.naturalWidth ? background.getAttribute("src") : null;
         const scene=readerScene();
         navigator.serviceWorker.controller?.postMessage({
-          type:"cache-current-scene",scene,lang:document.documentElement.lang,title,
+          type:"cache-current-scene",scene,title,
           logo:document.querySelector(".title-logo")?.getAttribute("src"),
           build:__PAGES__ ? String(__BUILD__) : undefined,
         });
@@ -196,7 +189,6 @@ export default function App() {
   const begin = useCallback(
     (
       scene: string,
-      scope: string,
       idx = 0,
       blob?: import("./engine/store").SaveBlob | null,
       selection?:PendingChoice,
@@ -207,7 +199,7 @@ export default function App() {
       setReaderScene(scene);
       const prepared=titleLibrary.current;
       titleLibrary.current=undefined;
-      setStart(prev => ({ scene, scope, idx, blob, prepared, selection, session:(prev?.session ?? 0)+1 }));
+      setStart(prev => ({ scene, idx, blob, prepared, selection, session:(prev?.session ?? 0)+1 }));
       setScreen("game");
     },
     [],
@@ -247,8 +239,7 @@ export default function App() {
       const id = event.type==="hashchange" ? legacyScene() : (event as CustomEvent).detail;
       if (id===null) return exit();
       if (typeof id!=="string") return;
-      if (manifest.scripts.ic.includes(id)) begin(id,"ic");
-      else if (manifest.scripts.root.includes(id)) begin(id,"root");
+      if (manifest.scripts.root.includes(id)) begin(id);
       else setReaderScene(readerScene());
     };
     window.addEventListener("hashchange",navigate);
@@ -280,19 +271,18 @@ export default function App() {
       {screen === "title" && (
         <Title profileKey={profileKey}
           titleAssets={manifest.titleAssets}
-          lang={settings.lang}
           scenes={manifest.scripts.root}
           startup={movieUrl(manifest, 0)}
           firstVisit={!start}
           onPrepare={prepare}
-          onNew={() => begin("1001", "root")}
-          onContinue={(s) => begin(s.scene, s.scope, s.idx, s)}
-          onChapter={(sc) => begin(sc, sc < "2001" ? "ic" : "root")}
+          onNew={() => begin("1001")}
+          onContinue={(s) => begin(s.scene, s.idx, s)}
+          onChapter={begin}
           onGallery={() => openOverlay(() => setShowGallery(true))}
-          onExtra={(sc) => begin(sc, "root")}
+          onExtra={begin}
           onAuto={() => {
             const s = readAuto();
-            if (s) begin(s.scene, s.scope, s.idx, s);
+            if (s) begin(s.scene, s.idx, s);
           }}
           onSettings={() => openOverlay(() => setShowSettings(true))}
           onManual={() => openOverlay(() => setShowManual(true))}
@@ -304,7 +294,6 @@ export default function App() {
             key={start.session}
             prepared={start.prepared}
             manifest={manifest}
-            scope={start.scope}
             startScene={start.scene}
             startIdx={start.idx}
             startBlob={start.blob}

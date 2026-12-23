@@ -1,4 +1,5 @@
 /** Download live Pages assets and losslessly reconstruct the public/ source tree. */
+import { removeLegacyScripts, trimSceneManifest } from "./scene_manifest.mjs";
 import { createHash } from "node:crypto";
 import { copyFile, link, mkdir, readFile, readdir, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { dirname, join, normalize } from "node:path";
@@ -520,6 +521,7 @@ async function main() {
   if (!manifest?.scripts || !manifest?.mediaIndexes) {
     throw new Error("Incomplete live manifest.json");
   }
+  trimSceneManifest(manifest);
   const indexEntries = Object.entries(manifest.mediaIndexes);
   const mediaIndexes = {};
   await runPool(indexEntries, concurrency, async ([section, hash]) => {
@@ -627,6 +629,7 @@ async function main() {
   const sourceManifest = buildSourceManifest(manifest);
   const manifestJson = Buffer.from(JSON.stringify(sourceManifest));
   await writeAtomic(join(publicDir, "data/manifest.json"), manifestJson);
+  await removeLegacyScripts(publicDir);
   console.log(`Wrote clean public/data/manifest.json (${manifestJson.length} B, keys: ${Object.keys(sourceManifest).join(", ")})`);
 
   const elapsed = ((Date.now() - started) / 1000).toFixed(1);

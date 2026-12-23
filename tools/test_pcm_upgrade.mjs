@@ -78,7 +78,7 @@ const server=createServer((req,res)=>{
   if (path==="sw.js") return send("text/javascript",worker);
   if (path==="app.webmanifest") return send("application/json","{}");
   if (path==="favicon.png") return send("image/png",readFileSync("public/favicon.png"));
-  if (path==="data/manifest.json") return send("application/json",JSON.stringify({build,scripts:{root:[],ic:[]},
+  if (path==="data/manifest.json") return send("application/json",JSON.stringify({build,scripts:{root:[]},icScenes:[],
     pcmStreams:build===String(release)?old:current,mediaIndexes:{se:indexHash}}));
   if (path==="data/media-"+indexHash+".json") return send("application/json",index);
   if (media.has(path)) return send("application/octet-stream",media.get(path));

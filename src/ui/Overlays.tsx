@@ -68,7 +68,7 @@ export function SettingsPanel(props: { manifest: Manifest | null; settings: Sett
               style={{ ...readingStyle(s), backgroundImage: 'url("'+(props.manifest?.titleAssets?.root ?? 'assets/bgs/root/T0000.png')+'")' }}>
               <div className="preview-card">
                 <div className="window-plate" aria-hidden="true"/>
-                {s.lang === "jp" ? "「あ…」\nとうとう、降ってきた。" : "「啊…」\n终于，还是下起来了。"}
+                {"「啊…」\n终于，还是下起来了。"}
               </div>
             </div>
             <div className="slider" role="group" aria-label="阅读样式">
@@ -88,14 +88,6 @@ export function SettingsPanel(props: { manifest: Manifest | null; settings: Sett
             </div>
             <SettingRange {...controls} setting="lineSpacing" label="正文行距" bounds={[90,150,5]} show={percent} />
             <SettingRange {...controls} setting="dialogOpacity" label="不透明度" bounds={[40,100,5]} show={percent} />
-
-            <div className="slider" role="group" aria-label="文本语言">
-              <span>文本</span>
-              <div className="tabs">
-                <button aria-pressed={s.lang === "cn"} onClick={() => set({lang:"cn"})}>中文</button>
-                <button aria-pressed={s.lang === "jp"} onClick={() => set({lang:"jp"})}>日本語</button>
-              </div>
-            </div>
           </section>
           <section aria-label="播放">
             <h3>播放</h3>

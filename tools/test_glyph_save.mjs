@@ -46,9 +46,9 @@ assert.equal(legacy.history[0].text,old);
 const custom=save(old);
 custom.history[0].stop.label="自定义标签";
 assert.equal((await load(custom)).history[0].stop.label,"自定义标签");
-const japanese=save(cleanText(read("data/scripts/root_jp/3103.txt").split(",")[473]));
-japanese.history[0].stop.scope="root_jp";
-assert.deepEqual(await load(japanese),japanese);
+const translated={...save("旧文本"),lang:"jp"};
+translated.scope=translated.history[0].stop.scope="root_jp";
+assert.deepEqual(await load(translated),current);
 const points=new WeakMap();
 const rows=unpackHistory(migrated.history,points);
 const stop=points.get(rows[0]);
@@ -67,7 +67,7 @@ assert.deepEqual(JSON.parse(memory.get("wa2.checkpoints")),[current]);
 for(const blob of [
   save(old+"。"),save(old.replace("雪菜","其他")),save(original.replace("罅隙","间隙")),
   save(old,{speaker:"雪菜"}),save(old,{stop:{...point(473,old),paragraph:1}}),
-  save(old,{stop:point(472,old)}),save(old,{stop:{...point(473,old),scope:"root_jp"}}),
+  save(old,{stop:point(472,old)}),save(old,{stop:{...point(473,old),scope:"unknown"}}),
   save(old,{voice:"assets/audio/voice/root/v30347.ogg"}),
 ]){
   await assert.rejects(load(blob));

@@ -108,7 +108,7 @@ def census(out):
 
     affected=set()
     for scene in manifest["scripts"]["root"]:
-        bank="ic" if scene in manifest["scripts"]["ic"] else "root"
+        bank="ic" if scene in manifest["icScenes"] else "root"
         p=json.loads((out/"data/scenario"/(scene+".json")).read_bytes())
         joins={op["to"] for op in p["ops"] if op["t"]=="branch"} | set(p["entry"].values())
         cast,slots,pending={},{},{}

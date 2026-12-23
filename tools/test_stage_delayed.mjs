@@ -76,7 +76,7 @@ async function exercise(shot,mode) {
     if (blob.label==="manual") performance.setResourceTimingBufferSize(0);
     Object.defineProperty(navigator,"connection",{value:{effectiveType:"3g",saveData:true}});
     localStorage.setItem("wa2.save.auto",JSON.stringify(blob));
-    localStorage.setItem("wa2.settings",JSON.stringify({lang:"cn",textSpeed:48,autoDelay:600}));
+    localStorage.setItem("wa2.settings",JSON.stringify({textSpeed:48,autoDelay:600}));
     const proto=CanvasRenderingContext2D.prototype,clear=proto.clearRect;
     window.clears=0;
     proto.clearRect=function(...args) {

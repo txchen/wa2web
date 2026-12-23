@@ -10,8 +10,8 @@ const read=path=>readFileSync("public/data/"+path,"utf8");
 const scenes=JSON.parse(read("manifest.json")).scripts.root;
 const programs=new Map(scenes.map(id=>[id,JSON.parse(read("scenario/"+id+".json"))]));
 const scripts=new Map();
-const script=(scene,scope="root")=>{
-  const path="data/scripts/"+scope+"/"+scene+".txt";
+const script=scene=>{
+  const path="data/scripts/root/"+scene+".txt";
   if(!scripts.has(path)) scripts.set(path,readFileSync("public/"+path,"utf8").split(","));
   return scripts.get(path);
 };
@@ -58,25 +58,23 @@ assert.equal(corrections.length,8);
 for(const [scene,old,speaker,idx,expected] of corrections) {
   const p=programs.get(scene);
   const cursor=cursorAt(p.ops[idx]);
-  for(const scope of ["root","root_jp"]) {
-    const tokens=script(scene,scope),name=n=>cleanText(tokens[n])||null;
-    const legacy={...stop(scene,old),speaker,scope};
-    legacy.route.g[7]=3;
-    legacy.route.pick=2;
-    const migrated=await load(legacy);
-    assert.equal(migrated.speaker,expected,scene+"/"+idx);
-    assert.equal(migrated.idx,idx);
-    assert.deepEqual(migrated.route,legacy.route);
-    assert.deepEqual(await load(migrated),migrated);
-    // A previous import can already have remapped the cursor but kept the
-    // wrong speaker. Rewind rows also contain the old name in plain text.
-    const row={stop:{...legacy,version:1,cursor,idx},text:cleanText(tokens[cursor.token]),speaker:name(speaker)};
-    const result=await load({...migrated,history:[row]});
-    assert.equal(result.history[0].speaker,name(expected));
-    assert.equal(result.history[0].stop.speaker,expected);
-    await assert.rejects(load({...migrated,history:[{...row,speaker:"forged"}]}));
-    assert.deepEqual(await load(result),result);
-  }
+  const tokens=script(scene),name=n=>cleanText(tokens[n])||null;
+  const legacy={...stop(scene,old),speaker};
+  legacy.route.g[7]=3;
+  legacy.route.pick=2;
+  const migrated=await load(legacy);
+  assert.equal(migrated.speaker,expected,scene+"/"+idx);
+  assert.equal(migrated.idx,idx);
+  assert.deepEqual(migrated.route,legacy.route);
+  assert.deepEqual(await load(migrated),migrated);
+  // A previous import can already have remapped the cursor but kept the
+  // wrong speaker. Rewind rows also contain the old name in plain text.
+  const row={stop:{...legacy,version:1,cursor,idx},text:cleanText(tokens[cursor.token]),speaker:name(speaker)};
+  const result=await load({...migrated,history:[row]});
+  assert.equal(result.history[0].speaker,name(expected));
+  assert.equal(result.history[0].stop.speaker,expected);
+  await assert.rejects(load({...migrated,history:[{...row,speaker:"forged"}]}));
+  assert.deepEqual(await load(result),result);
 }
 
 // Resume inside each native subroutine. Both callers of each Coda scene
@@ -122,7 +120,7 @@ for(const [scene,program] of programs) for(const [i,op] of program.ops.entries()
   await assert.rejects(load({...save,route:{...save.route,stack:[frame,frame]}}));
 }
 assert.equal(calls,5);
-console.log("Legacy saves: 968 dialogue stops, 8 speaker fixes in both languages, rewind and 5 call/return paths passed");
+console.log("Legacy saves: 968 dialogue stops, 8 speaker fixes, rewind and 5 call/return paths passed");
 
 // Both 3014 and 3015 call the same two subroutines. Walk the real route
 // from 3001 for both values of the repeat flag. Silence presentation only,
@@ -211,20 +209,18 @@ if(process.argv.includes("--browser")) {
       const p=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,reducedMotion:"reduce"});
       p.setDefaultTimeout(10000);
       const save={...stop(scene,old),speaker};
-      const lang=old%2?"cn":"jp";
-      const scope=lang==="cn"?"root":"root_jp";
-      await p.addInitScript(({save,lang})=>{
+      await p.addInitScript(save=>{
         localStorage.setItem("wa2.save.auto",JSON.stringify(save));
-        localStorage.setItem("wa2.settings",JSON.stringify({timedDialogue:false,lang}));
-      },{save,lang});
+        localStorage.setItem("wa2.settings",JSON.stringify({timedDialogue:false}));
+      },save);
       await p.goto(base+"?title=1");
       await p.getByRole("button",{name:/自动档/}).tap();
       await p.waitForFunction(idx=>window.__wa2?.idx===idx && !!window.__wa2.line,idx);
       const result=await p.evaluate(()=>JSON.parse(localStorage.getItem("wa2.save.auto")));
       assert.equal(result.speaker,expected);
-      assert.equal(result.scope,scope);
+      assert.equal(result.scope,"root");
       const names=await p.locator(".dialogue-speaker").allTextContents();
-      assert.deepEqual(names,expected?[cleanText(script(scene,scope)[expected])]:[]);
+      assert.deepEqual(names,expected?[cleanText(script(scene)[expected])]:[]);
       await p.close();
     }
     console.log("Phone auto-load: 8 corrected speaker labels and updated local autosaves passed");

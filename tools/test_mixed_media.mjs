@@ -31,7 +31,7 @@ async function release(buildId,pixels,token) {
   const sound=read(token===0?voice:voice.replace("00000","00001"));
   const audioIndex=JSON.stringify({[voice]:hash(sound)});
   const audioRev=hash(audioIndex,"hex");
-  const catalog=JSON.stringify({build:buildId,integrity,scripts:{root:["2019"],ic:[]},mediaIndexes:{sprites:rev,voice:audioRev,bgs:shared},
+  const catalog=JSON.stringify({build:buildId,integrity,scripts:{root:["2019"]},icScenes:[],mediaIndexes:{sprites:rev,voice:audioRev,bgs:shared},
     sprites:{root:["set003101"],ic:[]},bgs:{},movies:{},sound:{}});
   const code=await build({write:false,bundle:true,platform:"browser",format:"iife",globalName:"probe",
     define:{__BUILD__:JSON.stringify(buildId),__PAGES__:"true"},

@@ -17,8 +17,8 @@ const browser=await chromium.launch({executablePath:process.env.CHROME??[
   "/usr/bin/chromium","/usr/bin/google-chrome"].find(existsSync)});
 const data=/\/data\/(?:scenario\/[^/]+\.json|scripts\/[^/]+\/[^/]+\.txt)(?:\?|$)/;
 async function run(touch,mode) {
-  const handoff=mode==="handoff",jp=mode==="jp",retry=mode==="retry";
-  const expected=["scenario/1008.json","scripts/"+(jp?"root_jp":"root")+"/1008.txt"];
+  const handoff=mode==="handoff",retry=mode==="retry";
+  const expected=["scenario/1008.json","scripts/root/1008.txt"];
   const context=await browser.newContext({locale:"zh-CN",serviceWorkers:"block",reducedMotion:"reduce",
     viewport:touch?{width:390,height:844}:{width:1366,height:768},hasTouch:touch,isMobile:touch});
   const page=await context.newPage();
@@ -47,7 +47,6 @@ async function run(touch,mode) {
     await route.continue();
   });
   await page.addInitScript(({mode,touch})=>{
-    if(mode==="jp") localStorage.setItem("wa2.settings",JSON.stringify({lang:"jp"}));
     Object.defineProperty(navigator,"connection",{value:{
       saveData:mode==="saver",effectiveType:mode==="3g"?"3g":"4g",type:"wifi",
     }});
@@ -110,7 +109,7 @@ async function run(touch,mode) {
       return;
     }
     assert.equal(before.idx,4598);
-    const warm=!baseline && (mode==="wifi" || handoff || jp);
+    const warm=!baseline && (mode==="wifi" || handoff);
     assert.deepEqual(early.map(e=>e.key).sort(),warm || retry ? expected:[],name);
     for(const e of early) {
       assert.equal(e.priority,"low");
@@ -158,7 +157,6 @@ try {
     await run(true,"handoff");
     await run(false,"retry");
   }
-  await run(false,"jp");
   await run(true,"choice");
 } finally {
   await browser.close();

@@ -74,7 +74,7 @@ async function run(example,mode) {
       effectiveType:mode==="3g"?"3g":"4g",saveData:mode==="saveData",downlink:10,rtt:50,
     }});
     localStorage.setItem("wa2.save.auto",JSON.stringify(blob));
-    localStorage.setItem("wa2.settings",JSON.stringify({lang:"cn",skipUnread:true,textSpeed:48}));
+    localStorage.setItem("wa2.settings",JSON.stringify({skipUnread:true,textSpeed:48}));
     const probe=window.imageProbe={sources:[],old:0,advance:0,paint:0};
     const proto=HTMLImageElement.prototype;
     const src=Object.getOwnPropertyDescriptor(proto,"src");

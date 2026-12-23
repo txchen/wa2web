@@ -209,7 +209,6 @@
   .title-credit { display: none; }
 }
 @media (max-width:540px) and (orientation:landscape) {
-  /* Seven Japanese glyphs at the browser's 32px minimum font size. */
   .title-wrap { --logo: min(51vw,calc(100vw - max(242px,45vw) - var(--safe-l) - var(--safe-r))); }
   .title-wrap .title-item { width: max(238px,45vw); }
 }

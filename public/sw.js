@@ -64,7 +64,7 @@ async function inspectManifest(response, expected, canonical=false) {
   if (response?.status!==200 || response.redirected || !validType(manifestURL,response)) return "invalid";
   try {
     const data=await response.clone().json();
-    if (!Array.isArray(data?.scripts?.root) || !Array.isArray(data?.scripts?.ic)) return "invalid";
+    if (!Array.isArray(data?.scripts?.root) || !Array.isArray(data?.icScenes)) return "invalid";
     return data.build===expected || (canonical && data.build===version) ? "ok" : "mismatch";
   } catch { return "invalid"; }
 }
@@ -242,7 +242,7 @@ async function fetchScene(req) {
 // A player can enter a scene while the worker is installing. The URL of
 // its WindowClient is not necessarily updated by history.replaceState().
 const priming=new Map();
-async function primeScene(id,lang,release) {
+async function primeScene(id,release) {
   if (release!==undefined && (typeof release!=="string" || !/^[\w.-]+$/.test(release))) return;
   const cacheName=release ? namespace+release+":shell" : shell;
   const manifest=await caches.match(manifestURL,{cacheName});
@@ -250,10 +250,8 @@ async function primeScene(id,lang,release) {
   if (catalog?.build!==release && !(release===undefined && catalog?.build===version)) return;
   const digests=catalog?.integrity;
   if (!digests) return;
-  const scopes=lang==="ja" ? ["root_jp","root","ic"] : ["root","ic","root_jp"];
-  const bank=scopes.find(key=>catalog.scripts?.[key]?.includes(id));
-  if (!bank) return;
-  const paths=["scenario/"+id+".json","scripts/"+bank+"/"+id+".txt"];
+  if (!catalog.scripts.root.includes(id)) return;
+  const paths=["scenario/"+id+".json","scripts/root/"+id+".txt"];
   await Promise.allSettled(paths.map(async path=>{
     const integrity=digests[path];
     if (typeof integrity!=="string" || !sceneDigest.test(integrity)) return;
@@ -284,7 +282,7 @@ self.addEventListener("message", event=>{
   const scene="scene" in event.data ? event.data.scene :
     new URLSearchParams(new URL(event.source.url).hash.slice(1)).get("scene");
   if (typeof scene==="string" && /^[1235]\d{3}(?:_\d+)*$/.test(scene))
-    event.waitUntil(primeScene(scene,event.data.lang,event.data.build).catch(()=>{}));
+    event.waitUntil(primeScene(scene,event.data.build).catch(()=>{}));
   // Only recover the title artwork this document actually displayed.
   // A deep link needs neither title background nor the logo.
   const {title}=event.data;

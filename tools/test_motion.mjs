@@ -1,4 +1,4 @@
-// Regression tests for switching scripts without bypassing authored waits.
+// Regression tests for resuming dialogue and choices without bypassing authored waits.
 // Use a separate context and the normal presentation clock, not reduced motion.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
@@ -17,11 +17,11 @@ const read = file => readFileSync(new URL("../public/"+file,import.meta.url),"ut
 const scenes = ["1008","2003","2019","2501"];
 const programs = new Map(scenes.map(id=>[id, JSON.parse(read("data/scenario/"+id+".json"))]));
 const scripts = new Map();
-for (const scene of scenes) for (const scope of ["root","root_jp"]) {
-  const path="data/scripts/"+scope+"/"+scene+".txt";
+for (const scene of scenes) {
+  const path="data/scripts/root/"+scene+".txt";
   scripts.set(path,read(path).split(","));
 }
-const tokenText = (scope,scene,token)=>cleanText(scripts.get("data/scripts/"+scope+"/"+scene+".txt")[token]);
+const tokenText = (scene,token)=>cleanText(scripts.get("data/scripts/root/"+scene+".txt")[token]);
 const route = newRoute([0,1,4]);
 route.g[8]=route.g[9]=route.g[10]=3;
 
@@ -41,23 +41,21 @@ try {
   const resume = async()=>{ await button("关闭").tap(); await button("继续").tap(); };
   const flags = ()=>p.evaluate(()=>JSON.parse(localStorage.getItem("wa2.flags")));
   const options = p.locator(".story-choices button");
-  const at = async (scene,token,scope)=>{
-    await p.waitForFunction(([scene,token,scope])=>{
+  const at = async (scene,token)=>{
+    await p.waitForFunction(([scene,token])=>{
       const s=JSON.parse(localStorage.getItem("wa2.save.auto"));
       return window.__wa2?.scene===scene && s?.version===1 && s.scene===scene &&
-        s.cursor.token===token && s.scope===scope && s.idx===window.__wa2.idx;
-    },[scene,token,scope]);
+        s.cursor.token===token && s.scope==="root" && s.idx===window.__wa2.idx;
+    },[scene,token]);
     const s=await save();
-    assert.equal(await p.locator("html").getAttribute("lang"),scope==="root"?"zh-CN":"ja");
+    assert.equal(await p.locator("html").getAttribute("lang"),"zh-CN");
     if (s.cursor.kind==="line") {
-      const text=tokenText(scope,scene,token);
+      const text=tokenText(scene,token);
       assert.equal(s.label,text.slice(0,48));
       assert.equal(await p.locator(".dialogue-body").textContent(),text);
       assert.deepEqual(await p.locator(".dialogue-speaker").allTextContents(),
-        s.speaker ? [tokenText(scope,scene,s.speaker)] : []);
+        s.speaker ? [tokenText(scene,s.speaker)] : []);
     }
-    // The normal import verifier checks every persisted rewind point against
-    // its own source language, including selections made before a switch.
     await importSave(exportSave(s),scenes,programs,scripts);
     return s;
   };
@@ -68,66 +66,44 @@ try {
     await p.evaluate(blob=>{
       localStorage.setItem("wa2.save.auto",JSON.stringify(blob));
       localStorage.setItem("wa2.flags",JSON.stringify(blob.route.flags));
-      localStorage.setItem("wa2.settings",JSON.stringify({lang:"cn",textSpeed:48}));
+      localStorage.setItem("wa2.settings",JSON.stringify({textSpeed:48}));
     },blob);
     await p.goto(base+"?motion="+scene+"-"+token);
     await p.getByRole("button",{name:/自动档/}).tap();
-    return at(scene,token,"root");
-  };
-  const translated = async (stop,scope)=>{
-    await button(scope==="root"?"中文":"日本語").tap();
-    const s=await at(stop.scene,stop.cursor.token,scope);
-    for (const field of ["idx","cursor","speaker","route","history"]) assert.deepEqual(s[field],stop[field],field);
-    assert.equal(s.sound?.voice0?.url,stop.sound?.voice0?.url);
-    return s;
+    return at(scene,token);
   };
   await p.goto(base);
 
   // The client keeps the first row dimmed. Enter must select original ID 2.
-  const locked=await seed("2003",245,{route:newRoute()});
+  await seed("2003",245,{route:newRoute()});
   assert.deepEqual(await options.allTextContents(),["这家伙，难对付啊","和她在一起总觉得很舒服"]);
   assert.deepEqual(await options.evaluateAll(bs=>bs.map(b=>b.disabled)),[true,false]);
-  await controls();
-  await translated(locked,"root_jp");
-  assert.deepEqual(await options.evaluateAll(bs=>bs.map(b=>b.disabled)),[true,false]);
-  await translated(locked,"root");
-  await resume();
   await key("Enter");
   await p.waitForFunction(()=>JSON.parse(localStorage.getItem("wa2.save.auto"))?.route?.g[14]===2);
   assert.equal((await save()).route.g[9],1);
   assert.deepEqual(await flags(),[]);
 
-  // A real speaker whose CN and JP names differ. Changing language must
-  // replace the current line, never append another copy of it.
-  const shop=await seed("2019",5,{speaker:4});
-  await controls();
-  await translated(shop,"root_jp");
-  assert.equal(await p.locator(".dialogue-speaker").textContent(),"店員");
-  await translated(shop,"root");
+  await seed("2019",5,{speaker:4});
   assert.equal(await p.locator(".dialogue-speaker").textContent(),"店员");
-  await resume();
   await p.locator(".dialogue.revealed").waitFor();
   await key("Space");
-  const next=await at("2019",7,"root");
+  const next=await at("2019",7);
   assert.equal(next.history.length,1);
   assert.equal(next.history[0].speaker,"店员");
   assert(next.sound.voice0.url.endsWith("/v05317.ogg"));
   await controls();
-  await translated(next,"root_jp");
   await p.reload();
-  const resumed=await at("2019",7,"root_jp");
+  const resumed=await at("2019",7);
   assert.deepEqual(resumed.history,next.history);
   assert.deepEqual(resumed.route,route);
   assert.equal(resumed.sound.voice0.url,next.sound.voice0.url);
 
-  // Hold the translated response after a music-synchronized wait. No stale
-  // line may appear in history, on screen or in autosave while it loads.
+  // A music-synchronized wait cannot become a new save point.
   const synced=await seed("1008",402,{clockMs:0});
   await p.locator(".dialogue.revealed").waitFor();
   await key("Space");
   await p.waitForFunction(i=>window.__wa2.idx>i,synced.idx);
   await controls();
-  await button("日本語").tap();
   await button("关闭").tap();
   await button("存档").tap();
   await menu.getByRole("button",{name:"存",exact:true}).first().tap();
@@ -135,64 +111,47 @@ try {
   assert.deepEqual(await save(),synced);
   await button("关闭").tap();
   await button("继续").tap();
-  const path="**/scripts/root_jp/1008.txt";
-  const {promise,resolve}=Promise.withResolvers();
-  await p.route(path,async request=>{await promise; await request.continue();},{times:1});
-  try {
-    const request=p.waitForRequest(path);
-    await key("Space");
-    await request;
-    assert.deepEqual(await save(),synced);
-    assert(!(await p.locator(".stage").textContent()).includes("排山倒海"));
-  } finally { resolve(); }
-  const afterWait=await at("1008",403,"root_jp");
+  await key("Space");
+  const afterWait=await at("1008",403);
   assert(afterWait.clockMs>=12850);
-  assert.deepEqual(afterWait.history.map(h=>h.text),[tokenText("root","1008",402)]);
+  assert.deepEqual(afterWait.history.map(h=>h.text),[tokenText("1008",402)]);
   assert.deepEqual(afterWait.route,route);
   await p.reload();
-  const reloaded=await at("1008",403,"root_jp");
+  const reloaded=await at("1008",403);
   assert(reloaded.clockMs>=afterWait.clockMs);
   assert.deepEqual(reloaded.history,afterWait.history);
 
-  // Restoring an active choice can default to the first option. Once the
-  // player highlights another entry, switching languages must retain it.
   await seed("2019",1496);
   await p.locator(".dialogue.revealed").waitFor();
   await key("Space");
-  const decision=await at("2019",1497,"root");
+  const decision=await at("2019",1497);
   assert.equal(decision.cursor.kind,"choice");
   await p.reload();
-  await at("2019",1497,"root");
+  await at("2019",1497);
   const cn=["给千晶打电话","去编辑部露面","那种事情，怎么能够去考虑"];
-  const jp=["千晶に電話する","編集部に顔を出す","そんなこと、思っていいわけがない"];
   assert.deepEqual(await options.allTextContents(),cn);
   await key("ArrowDown");
   await controls();
-  for (const scope of ["root_jp","root","root_jp"]) {
-    await translated(decision,scope);
-    assert.deepEqual(await options.allTextContents(),scope==="root"?cn:jp);
-    assert.equal(await options.nth(1).getAttribute("data-highlighted"),"true");
-  }
+  assert.equal(await options.nth(1).getAttribute("data-highlighted"),"true");
   await resume();
   await key("Enter");
   await options.first().waitFor({state:"detached"});
   await controls();
-  await button("中文").tap();
   const previous=await save();
   assert.equal(previous.cursor.kind,"choice");
-  assert.equal(previous.scope,"root_jp");
+  assert.equal(previous.scope,"root");
   await resume();
   await key("Space");
-  const chosen=await at("2501",5,"root");
+  const chosen=await at("2501",5);
   assert.equal(chosen.route.trail.value,2);
   assert.deepEqual(chosen.route.flags,route.flags);
-  assert.deepEqual(chosen.history.map(l=>l.text),[tokenText("root","2019",1496),"▶ "+jp[1]]);
+  assert.deepEqual(chosen.history.map(l=>l.text),[tokenText("2019",1496),"▶ "+cn[1]]);
   await p.reload();
-  assert.deepEqual((await at("2501",5,"root")).history,chosen.history);
+  assert.deepEqual((await at("2501",5)).history,chosen.history);
   await button("阅读历史").tap();
   assert.equal(await p.locator(".history-line").count(),3);
   await button("重选").tap();
-  const replay=await at("2019",1497,"root");
+  const replay=await at("2019",1497);
   assert.deepEqual(replay.history,decision.history);
   assert.deepEqual(replay.route,decision.route);
   assert.deepEqual(await options.allTextContents(),cn);
@@ -211,18 +170,18 @@ try {
     !window.__wa2.choices && !window.__wa2.line,replay.idx);
   assert.deepEqual(await save(),replay);
   await key("Space");
-  const completed=await at("2501",5,"root");
+  const completed=await at("2501",5);
   assert.deepEqual(await p.evaluate(()=>[location.hash,history.state?.__wa2Scene]),["","2501"]);
   assert.deepEqual(completed.route,chosen.route);
-  assert.deepEqual(completed.history.map(l=>l.text),[tokenText("root","2019",1496),"▶ "+cn[1]]);
+  assert.deepEqual(completed.history.map(l=>l.text),[tokenText("2019",1496),"▶ "+cn[1]]);
   assert.equal(completed.history.filter(l=>l.stop?.cursor.kind==="choice").length,1);
   await key("PageUp");
-  const interrupted=await at("2019",1497,"root");
+  const interrupted=await at("2019",1497);
   assert.deepEqual(interrupted.history,decision.history);
   assert.deepEqual(interrupted.route,decision.route);
   assert.deepEqual(await options.allTextContents(),cn);
   assert.deepEqual(await p.evaluate(()=>[location.hash,history.state?.__wa2Scene]),["","2019"]);
   assert.deepEqual(await flags(),route.flags);
   assert.deepEqual(errors,[]);
-  console.log("CN/JP speaker, locked option IDs, waits, delayed translation, selection highlight, reload and rewind passed");
+  console.log("Speaker, locked option IDs, waits, selection highlight, reload and rewind passed");
 } finally { await browser.close(); await server?.close(); }

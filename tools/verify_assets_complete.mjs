@@ -1,4 +1,7 @@
-/** 3-layer read-only completeness audit for public/ and dist/ against the live site. */
+/** Audit public/ locally. Add --live to compare a production build with the live site. */
+import { manifest } from "./check_scenes.mjs";
+import { checkSceneManifest, trimSceneManifest } from "./scene_manifest.mjs";
+import { assetScope, bgUrl, spriteUrl, musicUrls, soundUrl, movieUrl, voiceUrl } from "../src/engine/manifest.ts";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,15 +24,6 @@ async function fetchJson(url) {
   const res = await fetch(url, { cache: "no-cache", signal: AbortSignal.timeout(30000) });
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
   return res.json();
-}
-
-async function existsOnLive(relPath) {
-  const url = LIVE_BASE + relPath.split("/").map(encodeURIComponent).join("/");
-  const res = await fetch(url, { cache: "no-cache", signal: AbortSignal.timeout(15000) });
-  if (!res.ok) return false;
-  const buf = Buffer.from(await res.arrayBuffer());
-  const head = buf.subarray(0, 512).toString("utf8").trimStart().toLowerCase();
-  return !(head.startsWith("<!doctype html") && head.includes("wa2-build"));
 }
 
 function setDiff(a, b) {
@@ -74,7 +68,7 @@ function runLayer1() {
     if (/assets\/audio\/voice\//.test(text)) dynamicFamilies.add("assets/audio/voice/{ic,root}/v*.ogg");
     if (/assets\/movies\//.test(text)) dynamicFamilies.add("assets/movies/*.mp4");
     if (/assets\/fonts\//.test(text)) dynamicFamilies.add("assets/fonts/*.png");
-    if (/data\/scripts\//.test(text)) dynamicFamilies.add("data/scripts/{ic,root,root_jp}/*.txt");
+    if (/data\/scripts\//.test(text)) dynamicFamilies.add("data/scripts/root/*.txt");
     if (/data\/scenario\//.test(text)) dynamicFamilies.add("data/scenario/*.json");
     if (/manual\//.test(text)) dynamicFamilies.add("manual/*.htm & manual/image/*");
     if (/film\/index\.json/.test(text)) dynamicFamilies.add("film/index.json & film/<name>/<n>.bin");
@@ -118,6 +112,9 @@ async function runLayer2() {
   ]);
   const localManifest = JSON.parse(readFileSync(join(DIST_DIR, "data/manifest.json"), "utf8"));
   const localFilm = JSON.parse(readFileSync(join(DIST_DIR, "film/index.json"), "utf8"));
+
+  trimSceneManifest(liveManifest);
+  checkSceneManifest(localManifest);
 
   // 1. integrity
   const liveIntKeys = new Set(Object.keys(liveManifest.integrity));
@@ -191,13 +188,13 @@ async function runLayer2() {
     liveFilmKeys.every(id => JSON.stringify(liveFilm[id]) === JSON.stringify(localFilm[id]));
   console.log(`film/index.json: live=${liveFilmKeys.length} local=${localFilmKeys.length} exactMatch=${filmExact}`);
 
-  return { intHashDiffs, vpDiffs, aliasExact, pcmDiff, streamKeyDiff, sectionResults, filmExact };
+  return { intOnlyLive, intOnlyLocal, intHashDiffs, vpDiffs, aliasExact, pcmDiff, streamKeyDiff, sectionResults, filmExact };
 }
 
 /** Layer 3: Manifest & all-scenario reverse reference check. */
-async function runLayer3() {
+function runLayer3() {
   console.log("\n=== LAYER 3: Manifest & All-Scenario Reverse Reference Check ===");
-  const m = JSON.parse(readFileSync(join(PUBLIC_DIR, "data/manifest.json"), "utf8"));
+  const m = manifest;
 
   // Part A: Every resource registered in public/data/manifest.json exists and is non-empty.
   let manifestChecked = 0;
@@ -208,10 +205,7 @@ async function runLayer3() {
     if (!existsSync(full) || statSync(full).size === 0) manifestMissing.push(rel);
   };
 
-  for (const [scope, ids] of Object.entries(m.scripts)) {
-    for (const id of ids) checkPublic(`data/scripts/${scope}/${id}.txt`);
-  }
-  for (const id of m.scripts.root) checkPublic(`data/scenario/${id}.json`);
+  for (const path of Object.keys(m.integrity)) checkPublic("data/" + path);
   for (const rel of Object.values(m.movies)) if (rel) checkPublic(rel);
   for (const [scope, names] of Object.entries(m.sprites)) {
     for (const name of names) checkPublic(`assets/sprites/${scope}/${name}.png`);
@@ -232,69 +226,21 @@ async function runLayer3() {
   if (manifestMissing.length) console.log("  MISSING:", manifestMissing.slice(0, 10));
 
   // Part B: Reverse-check every op across all scenario/*.json files.
-  const icScripts = new Set(m.scripts.ic ?? []);
-  const bgMaps = Object.fromEntries(Object.entries(m.bgs).map(([sc, list]) => [sc, new Map(list.map(n => [n.toLowerCase(), n]))]));
-  const sprMaps = Object.fromEntries(Object.entries(m.sprites).map(([sc, list]) => [sc, new Map(list.map(n => [n.toLowerCase(), n]))]));
-
-  function resolveBg(scope, name) {
-    if (/^tv\d+$/i.test(name)) return null;
-    const scopeOrder = scope === "ic" ? ["ic", "root"] : ["root", "ic"];
-    const order = /^b\d+$/i.test(name) ? ["bak", "ic_bak"]
-      : /^[vh]\d+$/i.test(name) ? ["patch", "root", "ic"]
-      : ["patch", ...scopeOrder];
-    const lower = name.toLowerCase();
-    for (const sc of order) {
-      const hit = bgMaps[sc]?.get(lower);
-      if (hit) return `assets/bgs/${sc}/${hit}.png`;
-    }
-    return null;
-  }
-
-  function resolveSprite(name) {
-    const stem = name.replace(/\.tga$/i, "").toLowerCase();
-    for (const sc of ["root", "ic"]) {
-      const hit = sprMaps[sc]?.get(stem);
-      if (hit) return `assets/sprites/${sc}/${hit}.png`;
-    }
-    return null;
-  }
-
-  function resolveBgm(scope, track) {
-    const order = scope === "ic" ? ["ic", "root"] : ["root", "ic"];
-    for (const sc of order) {
-      const names = m.sound.bgm[sc]?.[track];
-      if (names) return names.map(n => `assets/audio/bgm/${sc}/${n}.ogg`);
-    }
-    return null;
-  }
-
-  function resolveSe(scope, id) {
-    const order = scope === "ic" ? ["ic", "root"] : ["root", "ic"];
-    for (const sc of order) {
-      const name = m.sound.se[sc]?.[id];
-      if (name) return `assets/audio/se/${sc}/${name}.ogg`;
-    }
-    return null;
-  }
-
-  function resolveMovie(id) {
-    const key = String(id * 10).padStart(3, "0");
-    return m.movies[key] || m.movies["ic" + key] || null;
-  }
-
   const refCounts = { bg: 0, sprite: 0, bgm: 0, se: 0, voice: 0, movie: 0 };
-  const unresolved = new Map(); // key -> { kind, ref, scene, sampleCandidate }
+  const unresolved = new Map();
 
   const scenarioDir = join(PUBLIC_DIR, "data/scenario");
   const scenarioFiles = readdirSync(scenarioDir).filter(f => f.endsWith(".json")).sort();
   for (const file of scenarioFiles) {
     const sceneId = file.slice(0, -5);
-    const scope = icScripts.has(sceneId) ? "ic" : "root";
-    const { ops } = JSON.parse(readFileSync(join(scenarioDir, file), "utf8"));
+    const scope = assetScope(m, sceneId);
+    const { ops, visuals, audioBefore } = JSON.parse(readFileSync(join(scenarioDir, file), "utf8"));
+    for (const rec of Object.values(visuals ?? {}).flat()) ops.push({ rec });
+    for (const rec of Object.values(audioBefore ?? {}).flat()) ops.push({ rec });
     for (const op of ops) {
       if (op.t === "movie") {
         refCounts.movie++;
-        const rel = resolveMovie(op.id);
+        const rel = movieUrl(m, op.id * 10);
         if (!rel || !existsSync(join(PUBLIC_DIR, rel))) {
           unresolved.set(`movie:${op.id}`, { kind: "movie", ref: String(op.id), scene: sceneId, candidate: rel || `assets/movies/mv${String(op.id).padStart(3, "0")}.mp4` });
         }
@@ -306,37 +252,37 @@ async function runLayer3() {
         for (const list of [rec.stems, rec.alternateStems]) {
           if (!Array.isArray(list) || !list.length) continue;
           refCounts.bg++;
-          const resolved = list.map(s => resolveBg(scope, s)).find(Boolean);
-          if (!resolved || !existsSync(join(PUBLIC_DIR, resolved))) {
+          const resolved = list.map(s => bgUrl(m, scope, s)).find(Boolean);
+          if (!resolved || !existsSync(join(PUBLIC_DIR, decodeURIComponent(resolved)))) {
             const key = `bg:${scope}:${list.join("|")}`;
             if (!unresolved.has(key)) unresolved.set(key, { kind: "bg", ref: list.join("|"), scene: sceneId, candidate: `assets/bgs/${scope}/${list[0]}.png` });
           }
         }
       } else if (rec.ev === "spr" && rec.file) {
         refCounts.sprite++;
-        const rel = resolveSprite(rec.file);
-        if (!rel || !existsSync(join(PUBLIC_DIR, rel))) {
+        const rel = spriteUrl(m, scope, rec.file.replace(/\.tga$/i, ""));
+        if (!rel || !existsSync(join(PUBLIC_DIR, decodeURIComponent(rel)))) {
           const key = `spr:${rec.file}`;
           if (!unresolved.has(key)) unresolved.set(key, { kind: "sprite", ref: rec.file, scene: sceneId, candidate: `assets/sprites/root/${rec.file.replace(/\.tga$/i, "")}.png` });
         }
       } else if (rec.ev === "bgm" && rec.track !== undefined) {
         refCounts.bgm++;
-        const rels = resolveBgm(scope, rec.track);
-        if (!rels || rels.some(r => !existsSync(join(PUBLIC_DIR, r)))) {
+        const rels = musicUrls(m, scope, rec.track);
+        if (!rels.length || rels.some(r => !existsSync(join(PUBLIC_DIR, r)))) {
           const key = `bgm:${scope}:${rec.track}`;
           if (!unresolved.has(key)) unresolved.set(key, { kind: "bgm", ref: String(rec.track), scene: sceneId, candidate: rels?.[0] || null });
         }
       } else if ((rec.ev === "se" || rec.ev === "seCh") && rec.id !== undefined) {
         refCounts.se++;
-        const rel = resolveSe(scope, rec.id);
+        const rel = soundUrl(m, scope, rec.id);
         if (!rel || !existsSync(join(PUBLIC_DIR, rel))) {
           const key = `se:${scope}:${rec.id}`;
           if (!unresolved.has(key)) unresolved.set(key, { kind: "se", ref: String(rec.id), scene: sceneId, candidate: rel || null });
         }
-      } else if (rec.ev === "voice" && rec.clip) {
+      } else if (rec.ev === "voice") {
         refCounts.voice++;
-        const rel = `assets/audio/voice/${rec.clip}.ogg`;
-        if (!existsSync(join(PUBLIC_DIR, rel))) {
+        const rel = voiceUrl(rec.clip);
+        if (!rel || !existsSync(join(PUBLIC_DIR, rel))) {
           const key = `voice:${rec.clip}`;
           if (!unresolved.has(key)) unresolved.set(key, { kind: "voice", ref: rec.clip, scene: sceneId, candidate: rel });
         }
@@ -348,30 +294,33 @@ async function runLayer3() {
   console.log(`Scenario ops scanned (${scenarioFiles.length} scenes): ${totalRefs} total refs`, refCounts);
   console.log(`Unresolved unique refs: ${unresolved.size}`);
   for (const item of unresolved.values()) {
-    const liveExists = item.candidate ? await existsOnLive(item.candidate) : false;
-    console.log(`  UNRESOLVED [${item.kind}] ref=${item.ref} (e.g. scene ${item.scene}) liveExists=${liveExists}`);
+    console.log("  UNRESOLVED", item);
   }
   return { manifestChecked, manifestMissing, refCounts, totalRefs, unresolved: [...unresolved.values()] };
 }
 
 async function main() {
   const l1 = runLayer1();
-  const l2 = await runLayer2();
-  const l3 = await runLayer3();
+  const l3 = runLayer3();
 
   const hardFailures = [];
   if (l1.missing.length) hardFailures.push(`Layer 1 missing paths: ${l1.missing.length}`);
-  if (l2.intHashDiffs.length) hardFailures.push(`Layer 2 integrity hash diffs: ${l2.intHashDiffs.length}`);
-  if (l2.vpDiffs.length) hardFailures.push(`Layer 2 voicePacks revision diffs: ${l2.vpDiffs.join(",")}`);
-  if (!l2.aliasExact) hardFailures.push("Layer 2 audioAliases mismatch");
-  if (l2.pcmDiff) hardFailures.push(`Layer 2 pcmEffects diff: ${l2.pcmDiff}`);
-  if (l2.streamKeyDiff) hardFailures.push(`Layer 2 pcmStreams key diff: ${l2.streamKeyDiff}`);
-  if (!l2.filmExact) hardFailures.push("Layer 2 film/index.json mismatch");
-  for (const s of l2.sectionResults) {
-    if (s.onlyLive.length || s.onlyLocal.length) {
-      hardFailures.push(`Layer 2 mediaIndexes[${s.section}] path set diff: onlyLive=${s.onlyLive.length}, onlyLocal=${s.onlyLocal.length}`);
+  if (process.argv.includes("--live")) {
+    const l2 = await runLayer2();
+    if (l2.intOnlyLive.length || l2.intOnlyLocal.length) hardFailures.push("Layer 2 integrity key mismatch");
+    if (l2.intHashDiffs.length) hardFailures.push(`Layer 2 integrity hash diffs: ${l2.intHashDiffs.length}`);
+    if (l2.vpDiffs.length) hardFailures.push(`Layer 2 voicePacks revision diffs: ${l2.vpDiffs.join(",")}`);
+    if (!l2.aliasExact) hardFailures.push("Layer 2 audioAliases mismatch");
+    if (l2.pcmDiff) hardFailures.push(`Layer 2 pcmEffects diff: ${l2.pcmDiff}`);
+    if (l2.streamKeyDiff) hardFailures.push(`Layer 2 pcmStreams key diff: ${l2.streamKeyDiff}`);
+    if (!l2.filmExact) hardFailures.push("Layer 2 film/index.json mismatch");
+    for (const s of l2.sectionResults) {
+      if (s.onlyLive.length || s.onlyLocal.length) {
+        hardFailures.push(`Layer 2 mediaIndexes[${s.section}] path set diff: onlyLive=${s.onlyLive.length}, onlyLocal=${s.onlyLocal.length}`);
+      }
     }
   }
+  if (l3.unresolved.length) hardFailures.push(`Layer 3 unresolved references: ${l3.unresolved.length}`);
   if (l3.manifestMissing.length) hardFailures.push(`Layer 3 manifest missing: ${l3.manifestMissing.length}`);
 
   console.log("\n=== AUDIT SUMMARY ===");
@@ -379,7 +328,7 @@ async function main() {
     console.error("FAILURES:", hardFailures);
     process.exit(1);
   }
-  console.log("ALL 3 LAYERS PASSED (0 missing source assets, 0 live-vs-local path set diffs)");
+  console.log("PASS: no missing assets or unresolved scenario references");
 }
 
 main().catch(err => {

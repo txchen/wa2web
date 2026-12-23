@@ -147,67 +147,32 @@ async function exercise(browser) {
   await p.waitForFunction(()=>window.__wa2.paragraph===0);
   await checkEnd();
 
-  // This token has three Chinese stops but two Japanese stops. A switch
-  // must not overwrite either language's current paragraph or text offset.
   await p.emulateMedia({reducedMotion:"reduce"});
-  const language=async scope=>{
-    await tap("菜单");
-    await tap("设定");
-    await tap(scope==="root"?"中文":"日本語",settings);
-    await p.waitForFunction(s=>JSON.parse(localStorage.getItem("wa2.save.auto")).scope===s,scope);
-    await tap("关闭",settings);
-    await tap("继续");
-    await p.waitForFunction(()=>!history.state?.__wa2Back);
-    return inspect();
-  };
   const finish=async()=>{
     for(let i=0;i<10 && (await inspect()).more;i++) await body.tap();
     const state=await inspect();
     assert.equal(state.more,false);
     return state;
   };
-  assert.equal((await language("root_jp")).paragraph,0);
-  assert.equal((await save()).readOffset,undefined);
-  await body.tap();
-  assert((await save()).readOffset>0);
-  assert.deepEqual(await language("root"),end);
   await body.tap();
   await p.waitForFunction(()=>window.__wa2.paragraph===1);
-  assert.equal((await language("root_jp")).paragraph,1,"advancing must forget the old Japanese stop");
-  assert.equal((await save()).readOffset,undefined);
-  assert.equal((await language("root")).paragraph,1);
   await finish();
   await body.tap();
   await p.waitForFunction(()=>window.__wa2.paragraph===2);
-  const cn=await finish();
-  assert.equal(cn.paragraph,2);
-  assert.equal((await save()).readOffset,cn.total);
+  const last=await finish();
+  assert.equal(last.paragraph,2);
+  assert.equal((await save()).readOffset,last.total);
   await menu(2,"存");
-  assert.equal((await language("root_jp")).paragraph,1);
-  assert.equal((await save()).readOffset,undefined);
-  await body.tap();
-  const jp=await inspect(), mark=await save();
-  assert(jp.more && mark.readOffset>0 && mark.readOffset!==cn.total);
-  assert.deepEqual(await language("root"),cn);
-  assert.equal((await save()).readOffset,cn.total);
-  assert.deepEqual(await language("root_jp"),jp);
-  await p.reload();
-  assert.deepEqual(await inspect(),jp);
-  const loaded=await save();
-  assert.equal(loaded.scope,"root_jp");
-  assert.equal(loaded.readOffset,mark.readOffset);
-  assert.equal(loaded.history.length,mark.history.length);
-  assert.equal((await save(1)).readOffset,end.total);
-  // A Chinese slot opened in Japanese must replace the previous Japanese
-  // offset while keeping the original Chinese stop available for return.
+  await menu(1,"读");
+  await p.waitForFunction(()=>window.__wa2.paragraph===0);
+  await checkEnd();
   await menu(2,"读");
-  await p.waitForFunction(at=>JSON.parse(localStorage.getItem("wa2.save.auto")).at!==at,loaded.at);
-  assert.equal((await save()).readOffset,undefined);
-  assert.deepEqual(await language("root"),cn);
-  assert.equal((await save()).readOffset,cn.total);
+  await p.waitForFunction(()=>window.__wa2.paragraph===2);
+  assert.deepEqual(await inspect(),last);
+  assert.equal((await save()).readOffset,last.total);
   assert.deepEqual(errors,[]);
   await p.close();
-  console.log(browser.browserType().name(),"novel mid-page, bottom, slots, auto, reload, rewind, reflow and language switches passed");
+  console.log(browser.browserType().name(),"novel mid-page, bottom, slots, auto, reload, rewind and reflow passed");
 }
 try {
   for(const engine of [chromium,firefox]){

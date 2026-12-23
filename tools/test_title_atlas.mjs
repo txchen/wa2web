@@ -121,14 +121,13 @@ async function pan(page,width,height) {
   assert(Math.abs(paused[1]-crops[2].top)<.1,"reduced motion shows final crop");
 }
 
-async function sample(page,lang,gold) {
+async function sample(page,gold) {
   const rows=await page.locator(".title-type").evaluateAll(nodes=>nodes.map(n=>{
     const s=getComputedStyle(n);
     return {text:n.textContent,style:[s.fontFamily,s.fontSize,s.fontWeight,s.lineHeight,s.letterSpacing,
       s.webkitTextStroke,s.textShadow],color:s.color,image:s.backgroundImage};
   }));
-  assert.deepEqual(rows.map(r=>r.text),lang==="jp"?["はじめから","つづきから","オプション","スペシャル","デジタルノベル","移植について"]
-      :["开始游戏","继续游戏","系统设置","回想","电子小说","移植说明"]);
+  assert.deepEqual(rows.map(r=>r.text),["开始游戏","继续游戏","系统设置","回想","电子小说","移植说明"]);
   assert.match(rows[0].style[0],/system-ui/);
   for(const [i,r] of rows.entries()) {
     assert.deepEqual(r.style,rows[0].style);
@@ -145,52 +144,42 @@ try {
     const errors=[];
     page.on("request",r=>{if(r.url().includes("/T0100.")) errors.push("obsolete atlas request");});
     page.on("pageerror",e=>errors.push(e.message));
-    for (const lang of ["cn","jp"]) {
-      await page.goto(base);
-      await page.evaluate(lang=>localStorage.setItem("wa2.settings",JSON.stringify({lang})),lang);
-      await page.reload();
-      await page.waitForFunction(()=>document.querySelectorAll(".title-type").length===6);
-      await page.locator(".title-bg").evaluate(img=>img.decode());
-      {
-        const sizes=mobile?[[320,568],[390,844],[580,620],[490,310],[568,320],[844,390],[768,1024]]:
-          [[1024,768],[1280,720],[1366,768],[1920,1080],[2560,1440],[3840,2160]];
-        for (const size of sizes) await layout(page,...size);
-        if(mobile) for(const size of compact) await layout(page,...size);
-        for (const size of mobile?[[390,844],[844,390]]:[[1280,720]]) await pan(page,...size);
-      }
-      for (const [width,height] of mobile?[[390,844],[568,320]]:[[1280,720],[2560,1440]]) {
-        await layout(page,width,height);
-        await page.mouse.move(0,0);
-        await sample(page,lang,-1);
-        if (!mobile) {
-          await page.locator(".title-item").nth(2).hover();
-          await sample(page,lang,2);
-          if(lang==="cn") {
-            await page.locator(".title-item").nth(3).hover();
-            await sample(page,lang,3);
-          }
-        }
+    await page.goto(base);
+    await page.waitForFunction(()=>document.querySelectorAll(".title-type").length===6);
+    await page.locator(".title-bg").evaluate(img=>img.decode());
+    {
+      const sizes=mobile?[[320,568],[390,844],[580,620],[490,310],[568,320],[844,390],[768,1024]]:
+        [[1024,768],[1280,720],[1366,768],[1920,1080],[2560,1440],[3840,2160]];
+      for (const size of sizes) await layout(page,...size);
+      if(mobile) for(const size of compact) await layout(page,...size);
+      for (const size of mobile?[[390,844],[844,390]]:[[1280,720]]) await pan(page,...size);
+    }
+    for (const [width,height] of mobile?[[390,844],[568,320]]:[[1280,720],[2560,1440]]) {
+      await layout(page,width,height);
+      await page.mouse.move(0,0);
+      await sample(page,-1);
+      if (!mobile) {
+        await page.locator(".title-item").nth(2).hover();
+        await sample(page,2);
+        await page.locator(".title-item").nth(3).hover();
+        await sample(page,3);
       }
     }
     if(mobile) await cloudLayout(page);
     assert.deepEqual(errors,[]);
-    console.log(mobile?"Touch":"Desktop","CN/JP system text, touch targets, 136px pan and reduced motion passed");
+    console.log(mobile?"Touch":"Desktop","CN system text, touch targets, 136px pan and reduced motion passed");
     await page.close();
   }
   const enlarged=await firefox.launch({firefoxUserPrefs:{
-    "font.minimum-size.zh-CN":32,"font.minimum-size.x-western":32,"font.minimum-size.ja":32,
+    "font.minimum-size.zh-CN":32,"font.minimum-size.x-western":32,
   }});
   try {
     const p=await enlarged.newPage({hasTouch:true,serviceWorkers:"block",locale:"zh-CN",reducedMotion:"reduce"});
-    for (const lang of ["cn","jp"]) {
-      await p.goto(base);
-      await p.evaluate(lang=>localStorage.setItem("wa2.settings",JSON.stringify({lang})),lang);
-      await p.reload();
-      await p.locator(".title-type").first().waitFor();
-      for(const size of [...compact,[1280,720]]) await layout(p,...size);
-    }
+    await p.goto(base);
+    await p.locator(".title-type").first().waitFor();
+    for(const size of [...compact,[1280,720]]) await layout(p,...size);
     await cloudLayout(p);
-    console.log("Firefox 32px minimum, CN/JP, guest + long account, split screen and rotation passed");
+    console.log("Firefox 32px minimum, CN, guest + long account, split screen and rotation passed");
   } finally {await enlarged.close();}
   if(process.argv.includes("--screenshots")) {
     for (const [width,height] of [[390,844],[844,390],[1280,720]]) {

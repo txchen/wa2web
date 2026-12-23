@@ -42,7 +42,7 @@ async function release(id) {
 }
 try {
   await mkdir(join(source,"data/scenario"),{recursive:true});
-  await put(join(source,"data/manifest.json"),'{"scripts":{"ic":[],"root":[]}}');
+  await put(join(source,"data/manifest.json"),'{"scripts":{"root":[]},"icScenes":[]}');
   for (const path of ["assets/bgs/root/T0020.png","assets/bgs/ic/weather.png",unicode,sprite,
     "assets/audio/bgm/root/bgm00024.ogg","assets/audio/se/root/se00569.ogg"])
     await put(join(source,path),await readFile(join("public",path)));

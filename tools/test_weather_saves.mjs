@@ -126,7 +126,7 @@ if(process.argv.includes("--browser")) {
       const isSnow=stop===snow,idx=stop.idx;
       await p.addInitScript(({stop,sheet})=>{
         localStorage.setItem("wa2.save.auto",JSON.stringify(stop));
-        localStorage.setItem("wa2.settings",JSON.stringify({lang:"cn",textSpeed:48}));
+        localStorage.setItem("wa2.settings",JSON.stringify({textSpeed:48}));
         window.draws=0;
         const proto=CanvasRenderingContext2D.prototype,draw=proto.drawImage;
         const clear=proto.clearRect,store=Storage.prototype.setItem;

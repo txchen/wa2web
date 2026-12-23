@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {existsSync,readFileSync} from "node:fs";
 import {chromium} from "playwright-core";
+import {trimSceneManifest} from "./scene_manifest.mjs";
 import {assetScope,bgUrl,spriteUrl,voiceUrl} from "../src/engine/manifest.ts";
 import {VoicePacks} from "../src/engine/voicePacks.ts";
 import {maskName} from "../src/engine/transitions.ts";
@@ -27,6 +28,7 @@ try {
   assert.equal(response.status(),200);
   assert.equal(response.url(),new URL("data/manifest.json",base).href);
   const bytes=await response.body(),live=JSON.parse(bytes);
+  trimSceneManifest(live);
   const html=await p.evaluate(async url=>{
     const r=await fetch(url,{credentials:"omit",redirect:"error"});
     if(!r.ok) throw Error("HTML "+r.status);

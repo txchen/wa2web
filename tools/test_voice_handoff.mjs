@@ -22,7 +22,7 @@ async function check(browser,mode) {
   p.setDefaultTimeout(6500);
   try {
     await p.addInitScript(()=>{
-      localStorage.setItem("wa2.settings",JSON.stringify({textSpeed:48,lang:"cn"}));
+      localStorage.setItem("wa2.settings",JSON.stringify({textSpeed:48}));
       const AC=window.AudioContext??window.webkitAudioContext;
       if (!AC) return;
       const start=AudioBufferSourceNode.prototype.start;

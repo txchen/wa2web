@@ -53,7 +53,7 @@ function release(number) {
     indexes[group]=hash(json,"hex");
     bodies.set("data/media-"+indexes[group]+".json",json);
   }
-  return {build,number,bodies,manifest:{scripts:{root:["1007"],ic:[]},build,mediaIndexes:indexes},
+  return {build,number,bodies,manifest:{scripts:{root:["1007"]},icScenes:[],build,mediaIndexes:indexes},
     path:group=>"data/media-"+indexes[group]+".json"};
 }
 let current=release(1);

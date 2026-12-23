@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import { newRoute } from "../src/engine/flow.ts";
 const base=process.env.BASE??"http://localhost:4174/";
-const exe = ["C:/Program Files/Google/Chrome/Application/chrome.exe",
+const exe = process.env.CHROME ?? ["C:/Program Files/Google/Chrome/Application/chrome.exe",
   "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"].find(existsSync);
 const browser=await chromium.launch({executablePath:exe});
 try {
@@ -15,6 +15,7 @@ try {
  const btn = name=>page.getByRole("button",{name,exact:true});
  const state = ()=>page.evaluate(()=>window.__wa2);
  const save = ()=>page.evaluate(()=>JSON.parse(localStorage.getItem("wa2.save.auto")));
+ await page.addInitScript(()=>localStorage.setItem("wa2.settings",JSON.stringify({lang:"jp"})));
  await page.goto(base);
  await btn("新游戏").click();
  await page.locator("video").waitFor();
@@ -62,15 +63,11 @@ try {
  await page.waitForTimeout(350);
  await page.screenshot({path:"tools/shots/story-choices.png"});
  const before=await save();
+ assert.equal(before.scope,"root");
  await btn("菜单").click();
  await btn("设定").click();
- await btn("日本語").click();
- await page.waitForFunction(()=>window.__wa2?.options?.length===3 && window.__wa2.options[0]!=="给千晶打电话");
- const jp=await save();
- assert.equal(jp.idx,before.idx);
- assert.deepEqual(jp.route,before.route);
- await btn("中文").click();
- await page.waitForFunction(()=>window.__wa2?.options?.[0]==="给千晶打电话");
+ assert.equal(await page.getByRole("group",{name:"文本语言"}).count(),0);
+ assert.deepEqual(await save(),before);
  await btn("关闭").click();
  if(await btn("继续").isVisible()) await btn("继续").click();
  await btn("菜单").click();

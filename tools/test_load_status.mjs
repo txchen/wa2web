@@ -87,7 +87,7 @@ async function verifyLayouts() {
     await p.addInitScript(blob=>{
       Object.defineProperty(navigator,"connection",{value:{effectiveType:"3g",saveData:true}});
       localStorage.setItem("wa2.save.auto",JSON.stringify(blob));
-      localStorage.setItem("wa2.settings",JSON.stringify({lang:"cn",textSpeed:48}));
+      localStorage.setItem("wa2.settings",JSON.stringify({textSpeed:48}));
     },save);
     let attempts=0;
     await p.route(/\/assets\/bgs\/[^/]+\/b100501\.(png|webp)/,async route=>{

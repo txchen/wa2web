@@ -21,7 +21,7 @@ async function audit(all) {
     clips.add(url);
     cues++;
   }
-  const scenes=all ? manifest.scripts.root : manifest.scripts.ic;
+  const scenes=all ? manifest.scripts.root : manifest.icScenes;
   for(const id of scenes) {
     const scene=JSON.parse(await readFile("dist/data/scenario/"+id+".json","utf8"));
     for (const op of scene.ops) {

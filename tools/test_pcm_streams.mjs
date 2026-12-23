@@ -103,7 +103,7 @@ function checkAccumulator(block) {
 try {
   await mkdir(output);
   await mkdir(join(source,"data/scenario"),{recursive:true});
-  await writeFile(join(source,"data/manifest.json"),'{"scripts":{"ic":[],"root":[]}}');
+  await writeFile(join(source,"data/manifest.json"),'{"scripts":{"root":[]},"icScenes":[]}');
   await writeFile(join(output,"index.html"),'<meta name="wa2-build" content="test">');
   for (const bank of ["ic","root"]) {
     for (const group of ["se","voice"])

@@ -20,7 +20,7 @@ const cursor=cursorAt(ops[idx]);
 const screens=[[320,568],[568,320],[240,432],[432,240],[280,653],[653,280],
   [200,320],[320,200],[844,390],[390,844],[500,500],[320,320],[360,640]];
 
-async function check(browser,lang) {
+async function check(browser) {
   const page=await browser.newPage({hasTouch:true,viewport:{width:320,height:568},
     reducedMotion:"reduce",serviceWorkers:"block"});
   page.setDefaultTimeout(9500);
@@ -28,15 +28,14 @@ async function check(browser,lang) {
   page.on("pageerror",e=>errors.push(e.message));
   const view=page.locator(".story-choices");
   const rows=view.locator("button");
-  const scope=lang==="cn"?"root":"root_jp";
   const open=async unlocked=>{
     const route=newRoute();
     if(unlocked) route.g[9]=route.g[10]=3;
-    const save={idx,scope,cursor,route,scene:"2019",at:"",label:"",sprites:{},filter:null,bg:null};
-    await page.evaluate(({save,lang})=>{
+    const save={idx,scope:"root",cursor,route,scene:"2019",at:"",label:"",sprites:{},filter:null,bg:null};
+    await page.evaluate(save=>{
       localStorage.setItem("wa2.save.auto",JSON.stringify(save));
-      localStorage.setItem("wa2.settings",JSON.stringify({textSize:150,lineSpacing:150,lang}));
-    },{save,lang});
+      localStorage.setItem("wa2.settings",JSON.stringify({textSize:150,lineSpacing:150}));
+    },save);
     await page.goto(base+"?fold="+Number(unlocked),{waitUntil:"domcontentloaded"});
     await page.getByRole("button",{name:/自动档/}).tap();
     await view.waitFor();
@@ -59,7 +58,7 @@ async function check(browser,lang) {
         clear:(bar.top>=a.bottom-.5 || bar.bottom<=a.top+.5 || bar.left>=a.right-.5 || bar.right<=a.left+.5),
         widthOk:[...el.children].every(b=>b.clientWidth>=44 && b.scrollWidth<=b.clientWidth+1)};
     });
-    const where=[lang,width,height,JSON.stringify(hit)].join(" ");
+    const where=[width,height,JSON.stringify(hit)].join(" ");
     assert.equal(hit.selected,2,where);
     assert(hit.target && hit.clear && hit.widthOk && hit.font>=26 && hit.visible>=44,where);
     assert(hit.visible>=Math.min(hit.h,hit.room-10)-1,where);
@@ -100,14 +99,14 @@ async function check(browser,lang) {
     await page.keyboard.press("Enter");
     await page.waitForFunction(()=>window.__wa2?.scene==="2501");
     assert.deepEqual(errors,[]);
-    console.log(browser.browserType().name(),lang,"locked and previously selected answer visible and tappable",screens.length,"sizes");
+    console.log(browser.browserType().name(),"locked and previously selected answer visible and tappable",screens.length,"sizes");
   } finally {await page.close();}
 }
 
 try {
   for(const engine of process.argv.includes("--all")?[chromium,firefox,webkit]:[chromium]){
     const browser=await engine.launch(engine===chromium?{executablePath:chrome}:{});
-    try {for(const lang of ["cn","jp"]) await check(browser,lang);}
+    try {await check(browser);}
     finally {await browser.close();}
   }
 } finally {await server?.close();}

@@ -1,9 +1,13 @@
 /** node tools/test_scene_library.mjs
- * Deterministic network handoff tests, then real LSCR-derived scripts in both languages.
+ * Deterministic network handoff tests, then real LSCR-derived scripts.
  * No browser, real server, timers for simulating latency or writes to public/. */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { trimExtractedScripts } from "./scene_manifest.mjs";
 import { setImmediate as flush } from "node:timers/promises";
 import { newRoute } from "../src/engine/flow.ts";
 import { castAfterDialogue, entryPlate, frameAfterWait, indexedPlate, savedFrame, upcomingScene, voicedChapterExit } from "../src/engine/lookahead.ts";
@@ -14,17 +18,16 @@ import { Runner } from "../src/engine/runner.ts";
 import { SceneLibrary } from "../src/engine/scenes.ts";
 
 const digest=body=>"sha256-"+createHash("sha256").update(body).digest("base64");
-const script=(id,scope="root")=>"scripts/"+scope+"/"+id+".txt";
+const script=id=>"scripts/root/"+id+".txt";
 const scenario=id=>"scenario/"+id+".json";
 const program=op=>JSON.stringify({entry:{0:0},ops:[op]});
-const load=(library,id,scope="root",signal=new AbortController().signal)=>library.load(id,scope,signal);
+const load=(library,id,signal=new AbortController().signal)=>library.load(id,signal);
 const abort={name:"AbortError"};
 
 function fixture(build="A") {
   const files={};
   for (const id of ["1001","1002","1003"]) {
     files[script(id)]="对白,"+id+build;
-    files[script(id,"root_jp")]="台詞,"+id+build;
     files[scenario(id)]=program({t:"line",token:build==="A"?0:1});
   }
   const integrity=Object.fromEntries(Object.entries(files).map(([k,v])=>[k,digest(v)]));
@@ -42,9 +45,8 @@ function fixture(build="A") {
       signal.addEventListener("abort",()=>reject(signal.reason),{once:true});
     });
   };
-  function take(id,priority,scope="root",reuseProgram=false) {
-    const keys=[script(id,scope)];
-    if (!reuseProgram) keys.push(scenario(id));
+  function take(id,priority) {
+    const keys=[script(id),scenario(id)];
     assert.deepEqual(requests.map(r=>r.key).sort(),keys.sort());
     assert(requests.every(r=>r.priority===priority));
     const pending=requests.splice(0);
@@ -59,20 +61,20 @@ function fixture(build="A") {
 
 async function handoff() {
   const {library:l,take,requests,integrity}=fixture();
-  new SceneLibrary({}).prepare("1001","root");
-  new SceneLibrary({integrity:{[scenario("1001")]:integrity[scenario("1001")]}}).prepare("1001","root");
-  await assert.rejects(load(l,"1001","root",AbortSignal.abort()),abort);
+  new SceneLibrary({}).prepare("1001");
+  new SceneLibrary({integrity:{[scenario("1001")]:integrity[scenario("1001")]}}).prepare("1001");
+  await assert.rejects(load(l,"1001",AbortSignal.abort()),abort);
   assert.equal(requests.length,0);
 
   const ready=[];
-  l.prepare("1001","root",p=>ready.push(p));
-  l.prepare("1001","root");
+  l.prepare("1001",p=>ready.push(p));
+  l.prepare("1001");
   const cancelled=take("1001","low");
   l.cancelPending();
   cancelled.aborted(true);
-  l.prepare("1001","root",p=>ready.push(p));
+  l.prepare("1001",p=>ready.push(p));
   const stale=take("1001","low");
-  l.prepare("1002","root",p=>ready.push(p));
+  l.prepare("1002",p=>ready.push(p));
   stale.aborted(true);
   const shared=take("1002","low");
   await flush(); // cancellation of the old hints cannot discard their replacement
@@ -87,9 +89,9 @@ async function handoff() {
   l.commit(data);
 
   const controller=new AbortController();
-  l.prepare("1001","root");
+  l.prepare("1001");
   const taken=take("1001","low");
-  const stopped=load(l,"1001","root",controller.signal);
+  const stopped=load(l,"1001",controller.signal);
   controller.abort();
   await assert.rejects(stopped,abort);
   taken.aborted(true);
@@ -98,11 +100,11 @@ async function handoff() {
   take("1001","auto").complete();
   assert.equal((await retry).id,"1001");
 
-  l.prepare("1003","root");
+  l.prepare("1003");
   const unwanted=take("1003","low");
   assert.equal(await load(l,"1002"),data);
   unwanted.aborted(true);
-  l.prepare("1001","root",p=>ready.push(p));
+  l.prepare("1001",p=>ready.push(p));
   take("1001","low").complete();
   await flush();
   l.cancelPending(); // a finished, validated hint is still usable
@@ -128,24 +130,15 @@ async function cache() {
   try {
     l.commit(cn);
     l.commit(cn);
-    l.prepare("1001","root");
+    l.prepare("1001");
     assert.equal(await load(l,"1001"),cn);
-    l.prepare("1001","root_jp");
-    take("1001","low","root_jp",true).complete();
-    const jp=await load(l,"1001","root_jp");
-    assert.equal(jp.txt,"台詞,1001A");
-    assert.equal(jp.program,cn.program);
-    l.commit(jp);
-    assert.equal(await load(l,"1001"),cn);
-    assert.deepEqual(messages,[{type:"cache-current-scene",scene:"1001",lang:"zh-CN",build:"A"}]);
+    assert.deepEqual(messages,[{type:"cache-current-scene",scene:"1001",build:"A"}]);
     const second=await fetchScene("1002");
     await fetchScene("1003",false); // rejected cursor ticket must not evict either
     assert.equal(await load(l,"1002"),second);
-    assert.equal(await load(l,"1001","root_jp"),jp);
-    l.commit(jp);
+    l.commit(cn);
     await fetchScene("1003");
     assert.equal(await load(l,"1001"),cn);
-    assert.equal(await load(l,"1001","root_jp"),jp);
     await fetchScene("1002"); // least recently committed scene was evicted
     assert.equal(requests.length,0);
   } finally { delete navigator.serviceWorker; }
@@ -189,7 +182,7 @@ async function corruption() {
   }
   for (const adopted of [true,false]) {
     const {library:l,take}=fixture();
-    l.prepare("1001","root");
+    l.prepare("1001");
     const failed=take("1001","low");
     const foreground=adopted && load(l,"1001");
     failed.pending[0].reject(new TypeError("digest mismatch"));
@@ -330,9 +323,21 @@ function voicedExits(manifest,sources) {
 async function scripts() {
   const dir=new URL("../public/data/",import.meta.url);
   const manifest=JSON.parse(readFileSync(new URL("manifest.json",dir)));
+  const dest=await mkdtemp(join(tmpdir(),"wa2-unpack-"));
+  try {
+    for (const bank of ["root","ic","root_jp"]) {
+      const folder=join(dest,"data/scripts",bank);
+      await mkdir(folder,{recursive:true});
+      await writeFile(join(folder,"1001.txt"),bank);
+    }
+    const path=join(dest,"data/manifest.json"), raw=JSON.stringify(manifest)+"\n";
+    await writeFile(path,raw);
+    await trimExtractedScripts(dest);
+    assert.deepEqual(readdirSync(join(dest,"data/scripts")),["root"]);
+    assert.equal(readFileSync(path,"utf8"),raw);
+  } finally { await rm(dest,{recursive:true,force:true}); }
   const ids=readdirSync(new URL("scenario/",dir)).filter(x=>x.endsWith(".json")).map(x=>x.slice(0,-5));
   assert.deepEqual(ids.sort(),[...manifest.scripts.root].sort());
-  assert.deepEqual(ids,[...manifest.scripts.root_jp].sort());
   const reads=new Set(),sources=new Map(),returns=new Map();
   globalThis.fetch=async (url,{integrity})=>{
     const bytes=readFileSync(new URL("../public/"+url,import.meta.url));
@@ -345,15 +350,12 @@ async function scripts() {
   for (const id of ids) {
     const cn=await load(library,id);
     library.commit(cn);
-    const jp=await load(library,id,"root_jp");
-    assert.equal(jp.program,cn.program);
-    library.commit(jp);
     sources.set(id,cn);
     for (const [idx,op] of cn.program.ops.entries()) if (op.t==="call") {
       returns.set(op.scene,{scene:id,idx:idx+1,pick:2});
     }
   }
-  assert.equal(reads.size,ids.length*3);
+  assert.equal(reads.size,ids.length*2);
   manifest.entryPlates=await indexPlates(fileURLToPath(new URL("../",dir)),manifest);
   voicedExits(manifest,sources);
   let verified=0;
@@ -455,7 +457,7 @@ async function scripts() {
   }
   assert.deepEqual(totals,{line:71135,interlude:219,goto:149,call:3,return:2,cardGoto:128});
   assert.equal(plates,226);
-  console.log(ids.length+" bilingual scripts, validated navigation predictions",{...totals,plates});
+  console.log(ids.length+" scripts, validated navigation predictions",{...totals,plates});
 }
 
 const original=globalThis.fetch;

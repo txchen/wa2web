@@ -10,7 +10,7 @@ import { usePlateMask } from "./usePlateMask";
 import "./reading-touch.css";
 import "./classic-window.css";
 
-type Typography = Pick<Settings, "textSize" | "fontFamily" | "windowStyle" | "lineSpacing" | "dialogOpacity" | "lang">;
+type Typography = Pick<Settings, "textSize" | "fontFamily" | "windowStyle" | "lineSpacing" | "dialogOpacity">;
 
 // Preview and scene use the same CSS values. Keep the original two-stop
 // gradient at 90% and make the entire panel opaque at the upper limit.
@@ -20,16 +20,9 @@ export function readingStyle(s: Typography, mask?:string): React.CSSProperties {
   // Custom property URLs resolve against the built stylesheet in /assets/.
   // Resolve from the document first so nested deployments work too.
   const plate=(name:string)=>'url("'+new URL("assets/bgs/root/"+name+".png",document.baseURI).href+'")';
-  const serif = s.lang === "jp"
-    ? '"Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", "Noto Serif CJK JP", serif'
-    : '"Songti SC", "SimSun", "Noto Serif SC", "Source Han Serif SC", serif';
-  // The UI's Simplified Chinese faces also cover Japanese code points,
-  // so lang="ja" alone won't select the Japanese forms of 直 or 骨.
-  const sans = s.lang === "jp"
-    ? '"Hiragino Sans", "Yu Gothic", "Meiryo", "Noto Sans JP", "Noto Sans CJK JP", sans-serif'
-    : "inherit";
+  const serif = '"Songti SC", "SimSun", "Noto Serif SC", "Source Han Serif SC", serif';
   return {
-    fontFamily: s.fontFamily === "serif" ? serif : sans,
+    fontFamily: s.fontFamily === "serif" ? serif : "inherit",
     "--type-ratio": s.textSize / 100,
     "--line-ratio": s.lineSpacing / 100,
     "--dialog-start": alpha + .04 * contrast,
@@ -183,7 +176,7 @@ export const ReadingLayer = forwardRef<ReadingHandle, ReadingProps>(function Rea
   const notifyOffset=useRef(onReadOffset);
   notifyOffset.current=onReadOffset;
   const bookmark=useRef<(flush?:boolean)=>number|undefined>(()=>undefined);
-  const chapter=line?.novel ? extraChapter(line.scene,typography.lang) : null;
+  const chapter=line?.novel ? extraChapter(line.scene) : null;
   const mask=usePlateMask(typography.windowStyle==="modern" && (line?.novel??held?.novel)===false);
 
   // A prompt can open with two disabled rows before its only valid answer.

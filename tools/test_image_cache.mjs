@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { Runner } from "../src/engine/runner.ts";
 import { newRoute } from "../src/engine/flow.ts";
 
-const m={scripts:{ic:["1002"]},bgs:{ic_bak:["b101","b102"]},sprites:{ic:["Foo"]}};
+const m={icScenes:["1002"],bgs:{ic_bak:["b101","b102"]},sprites:{ic:["Foo"]}};
 const runner=new Runner(),line={t:"line",token:0};
 const pic={ev:"img",stems:["tv001","b101"],alternateStems:["b102"]};
 const cue={t:"effect",rec:pic};

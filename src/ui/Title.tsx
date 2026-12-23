@@ -17,7 +17,6 @@ import "./extras.css";
 interface Props {
   profileKey:number;
   titleAssets?: Manifest["titleAssets"];
-  lang?: "cn" | "jp";
   scenes: string[];
   startup: string | null;
   firstVisit: boolean;
@@ -40,7 +39,6 @@ function useTitleImage(png:string,variant?:string) {
 
 export default function Title(props: Props) {
 
-  const lang = props.lang ?? "cn";
   const logo=useTitleImage("assets/bgs/root/T0010.png",props.titleAssets?.logo);
   const [backgroundReady,setBackgroundReady]=useState(false);
   const title=useRef<HTMLDivElement>(null);
@@ -122,9 +120,9 @@ export default function Title(props: Props) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [props.onNew, library, exOpen, chOpen, cloud, credits]);
-  const item=(name:string, cn:string, jp:string, action:React.MouseEventHandler<HTMLButtonElement>)=>
+  const item=(name:string, label:string, action:React.MouseEventHandler<HTMLButtonElement>)=>
     <button className="title-item" aria-label={name} onClick={action} {...(action===props.onNew ? interest("1001") : {})}>
-      <span className="title-type" aria-hidden="true">{lang==="jp"?jp:cn}</span>
+      <span className="title-type" aria-hidden="true">{label}</span>
     </button>;
   return (
     <div className="title-wrap" ref={title}>
@@ -136,12 +134,12 @@ export default function Title(props: Props) {
       <TitleSnow />
       <Startup src={props.startup} firstVisit={props.firstVisit} logo={logo} />
       <div className="menu">
-        {item("新游戏","开始游戏","はじめから",props.onNew)}
-        {item("读档","继续游戏","つづきから",e=>{trigger.current=e.currentTarget;setLibrary(true);})}
-        {item("设定","系统设置","オプション",props.onSettings)}
-        {item("回想","回想","スペシャル",props.onGallery)}
-        {item("追加","电子小说","デジタルノベル",e=>{trigger.current=e.currentTarget;setExOpen(true);})}
-        {item(lang==="jp"?"移植について":"移植说明","移植说明","移植について",e=>{
+        {item("新游戏","开始游戏",props.onNew)}
+        {item("读档","继续游戏",e=>{trigger.current=e.currentTarget;setLibrary(true);})}
+        {item("设定","系统设置",props.onSettings)}
+        {item("回想","回想",props.onGallery)}
+        {item("追加","电子小说",e=>{trigger.current=e.currentTarget;setExOpen(true);})}
+        {item("移植说明","移植说明",e=>{
           trigger.current=e.currentTarget;
           setCredits("notice");
         })}
@@ -168,7 +166,7 @@ export default function Title(props: Props) {
         </div>
       </div>
       <img className="title-credit" alt="©2009,2011 Leaf / AQUAPLUS" src={mediaURL("assets/bgs/root/T0020.png")} />
-      {credits==="notice" && <PortCredits lang={lang} close={()=>setCredits(null)}
+      {credits==="notice" && <PortCredits close={()=>setCredits(null)}
         manualLink={manualLink} openManual={()=>setCredits("manual")} />}
       {credits==="manual" && <ManualView initialPage="thanks" onClose={()=>{
         setCredits("notice");
@@ -191,19 +189,16 @@ export default function Title(props: Props) {
       {exOpen && (
         <div className="overlay" onClick={() => setExOpen(false)} onKeyDown={trapTab}>
           <div className="panel extras-panel" role="dialog" aria-modal="true" aria-label="追加短篇" onClick={(e) => e.stopPropagation()}>
-            <h2 lang="zh-CN">追加短篇<button className="close" onClick={() => setExOpen(false)}>关闭</button></h2>
+            <h2>追加短篇<button className="close" onClick={() => setExOpen(false)}>关闭</button></h2>
             <div className="exlist">
               {extraSeries.map(book => (
                 <section key={book.edition} aria-labelledby={"extra-" + book.edition}>
                   <div className="extra-edition">{book.edition} 特典</div>
-                  <h3 id={"extra-" + book.edition}>{book[lang]}</h3>
-                  <div className="extra-subtitle" lang={lang === "cn" ? "ja" : "zh-CN"}>
-                    {lang === "cn" ? book.jp : book.cn}
-                  </div>
+                  <h3 id={"extra-" + book.edition}>{book.title}</h3>
                   {book.chapters.map(item => {
-                    const [number, title] = item[lang].split("　");
+                    const [number, title] = item.title.split("　");
                     return (
-                      <button key={item.scene} data-scene={item.scene} aria-label={item[lang]}
+                      <button key={item.scene} data-scene={item.scene} aria-label={item.title}
                         autoFocus={item === extraSeries[0].chapters[0]} onClick={() => props.onExtra(item.scene)}>
                         <span>{number}</span>{title}
                       </button>

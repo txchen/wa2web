@@ -32,17 +32,17 @@ for (const engine of process.argv.includes("--all")?[chromium,firefox,webkit]:[c
     const auto=()=>p.evaluate(()=>JSON.parse(localStorage.getItem("wa2.save.auto")));
     await p.goto(base+"?title=1",{waitUntil:"domcontentloaded"});
     let serial=0;
-    async function open(scene,g={},flags=[],lang="cn",group=0) {
+    async function open(scene,g={},flags=[],group=0) {
       const ops=JSON.parse(readFileSync("public/data/scenario/"+scene+".json")).ops;
       const idx=ops.flatMap((op,i)=>op.t==="choice"?[i]:[])[group];
       const route=newRoute(flags);
       Object.assign(route.g,g);
-      const save={scene,idx,scope:lang==="cn"?"root":"root_jp",label:"",at:"",sprites:{},bg:null,
+      const save={scene,idx,scope:"root",label:"",at:"",sprites:{},bg:null,
         filter:null,route,cursor:cursorAt(ops[idx])};
-      await p.evaluate(({save,lang})=>{
+      await p.evaluate(save=>{
         localStorage.setItem("wa2.save.auto",JSON.stringify(save));
-        localStorage.setItem("wa2.settings",JSON.stringify({lang,textSize:130}));
-      },{save,lang});
+        localStorage.setItem("wa2.settings",JSON.stringify({textSize:130}));
+      },save);
       await p.goto(base+"?slot=decision"+(++serial),{waitUntil:"domcontentloaded"});
       await p.getByRole("button",{name:/自动档/}).tap();
       await rows.first().waitFor();
@@ -65,12 +65,12 @@ for (const engine of process.argv.includes("--all")?[chromium,firefox,webkit]:[c
     await p.keyboard.press("Enter");
     await p.waitForFunction(()=>!!window.__wa2?.line);
     assert.equal((await auto()).route.g[14],2);
-    await open("2003",{},[1],"jp");
+    await open("2003",{},[1]);
     assert.deepEqual(await disabled(),[false,false]);
     assert.equal(await rows.last().getAttribute("data-seen"),"true");
     assert.equal(await rows.first().getAttribute("data-seen"),null);
     assert.match(await rows.last().evaluate(b=>getComputedStyle(b,"::before").backgroundImage),/sys_00011\.png/);
-    await open("2003",{},[1],"cn",1);
+    await open("2003",{},[1],1);
     assert(!await p.locator(".story-choices [data-seen]").count(),"mark leaked to the next prompt");
     await open("2019",{9:3});
     assert.deepEqual(await disabled(),[false,true,false]);
@@ -96,6 +96,6 @@ for (const engine of process.argv.includes("--all")?[chromium,firefox,webkit]:[c
     await rows.nth(1).tap();
     await p.waitForFunction(()=>window.__wa2?.scene==="2501" && !!window.__wa2?.line);
     assert.deepEqual(errors,[]);
-    console.log(engine.name(),"locked, unlocked, prior selections, cross-language, mouse, touch, keyboard & gamepad passed");
+    console.log(engine.name(),"locked, unlocked, prior selections, mouse, touch, keyboard & gamepad passed");
   } finally {await browser.close();}
 }

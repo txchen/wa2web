@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { trimExtractedScripts } from "./scene_manifest.mjs";
 
 // The WindowsApps python.exe alias may exit without running the script.
 const [task,...args]=process.argv.slice(2);
@@ -12,6 +13,9 @@ for(const bin of candidates) {
   if(check.status!==0 || check.stdout.trim()!=="ok") continue;
   const run=spawnSync(bin,["-B","-X","utf8",script,...args],{stdio:"inherit",windowsHide:true});
   if(run.error) throw run.error;
+  if (task==="extract" && run.status===0 && !args.includes("--help") && !args.includes("-h")) {
+    await trimExtractedScripts(args[1] ?? fileURLToPath(new URL("../public",import.meta.url)));
+  }
   process.exit(run.status??1);
 }
 throw new Error("Cannot find Python. Set PYTHON to the full path of a Python 3 interpreter.");

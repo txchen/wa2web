@@ -42,12 +42,6 @@
   font-weight: 500;
   text-wrap: balance;
 }
-.extra-subtitle {
-  color: var(--dim);
-  font-size: 13px;
-  margin-bottom: 6px;
-  line-height: 1.5;
-}
 .extras-panel .exlist button {
   display: grid;
   grid-template-columns: 3.4em 1fr;
@@ -67,5 +61,4 @@
   .extras-panel h2 { margin-bottom: 2px; }
   .extras-panel section { gap: 4px; }
   .extras-panel h3 { font-size: 16px; }
-  .extras-panel .extra-subtitle { display: none; }
 }

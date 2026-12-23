@@ -25,7 +25,7 @@ if (process.argv[3]==="--changes") {
     .map(line=>line.split(" ")[0].replace(/^public\//,"")));
   // Reconstruct the old IC-first lookup independently of the new helper.
   const previous=rows.map(([id,kind,name,path])=>{
-    if (!m.scripts.ic.includes(id)) return path;
+    if (!m.icScenes.includes(id)) return path;
     const type=kind==="char"?"sprites":"bgs",bank=kind==="bak"?"ic_bak":"ic";
     const file=m[type][bank].find(n=>name.toLowerCase()===n.toLowerCase());
     return file ? "assets/"+type+"/"+bank+"/"+file+".png" : path;

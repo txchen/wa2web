@@ -27,14 +27,8 @@ export function passage(runner:Runner) {
 
 // Old readers knew only whole tokens. The extras use tokens 0..122.
 // Reserve bits from 256 for their own paragraph-level read receipts.
-function receipts(runner:Runner,token:number) {
-  if (!(runner.paragraphs>1)) return [token];
-  const bit=256+16*token+runner.paragraph;
-  // 5000's newspaper passage is the only unequal split. The second
-  // Japanese stop covers BOTH Chinese stops. Old bit 481 alone cannot
-  // distinguish a completed Japanese passage from half a translation.
-  return runner.scene==="5000" && token===14 && runner.paragraphs===2 && runner.paragraph===1
-    ? [bit,bit+1] : [bit];
+function receipt(runner:Runner,token:number) {
+  return runner.paragraphs>1 ? 256+16*token+runner.paragraph : token;
 }
 
 type Page={bits:Uint8Array; raw?:string|null; dirty:boolean};
@@ -110,7 +104,7 @@ export function hasRead(runner:Runner) {
   const p=page("wa2.read."+runner.scene);
   if (!p) return false;
   const read=(bit:number)=>!!(p.bits[bit>>>3] & (1<<(bit%8)));
-  return read(op.token) || receipts(runner,op.token).every(read);
+  return read(op.token) || read(receipt(runner,op.token));
 }
 
 export function finishReading(runner:Runner, timed=false) {
@@ -118,9 +112,9 @@ export function finishReading(runner:Runner, timed=false) {
   if (op?.t!=="line") return;
   const key="wa2.read."+runner.scene, p=page(key);
   if (p) {
-    for (const bit of receipts(runner,op.token)) {
-      const i=bit>>>3, mask=1<<(bit%8);
-      if (p.bits[i]&mask) continue;
+    const bit=receipt(runner,op.token);
+    const i=bit>>>3, mask=1<<(bit%8);
+    if (!(p.bits[i]&mask)) {
       if (p.bits.length<=i) {
         const expanded=new Uint8Array(i+32);
         expanded.set(p.bits);

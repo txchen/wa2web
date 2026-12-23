@@ -7,6 +7,7 @@ import {validSoundState} from "../src/engine/sound.ts";
 
 const read = f=>readFileSync("public/data/"+f,"utf8");
 const m=JSON.parse(read("manifest.json"));
+assert.deepEqual(m.scripts.root.filter(id=>assetScope(m,id)==="ic").sort(),[...m.icScenes].sort());
 const roles=Object.fromEntries(Object.entries(m.sound.voiceRoles).map(([bank,ids])=>[bank,atob(ids)]));
 const files=new Set();
 for(const kind of ["voice","bgm","se"]) for(const bank of ["ic","root"]) {

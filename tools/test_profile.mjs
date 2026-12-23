@@ -46,8 +46,13 @@ assert(!data.has("wa2.flags"));
 assert.equal(data.get("unrelated-key"),"safe");
 (await previewProfile(previousProfile(),scenes)).restore();
 assert.deepEqual(JSON.parse(await backupProfile(scenes)).entries,JSON.parse(complete).entries);
+write("wa2.settings",{lang:"jp",textSpeed:40});
+assert.deepEqual(JSON.parse(await backupProfile(scenes)).entries["wa2.settings"],{textSpeed:40});
+const legacy=JSON.parse(complete);
+legacy.entries["wa2.settings"]={lang:"jp",textSpeed:40};
+(await previewProfile(JSON.stringify(legacy),scenes)).restore();
+assert.deepEqual(JSON.parse(data.get("wa2.settings")),{textSpeed:40});
 write("wa2.flags",[10]);
-write("wa2.settings",{lang:"jp"});
 data.delete("wa2.save.0");
 for(const key of ["wa2.save.0","wa2.restore.v1"]){
   const original=new Map(data);
@@ -62,7 +67,7 @@ write("wa2.flags",[11]);
 assert.throws(()=>preview.restore());
 for(const [key,value] of [
   ["wa2.settings",{windowStyle:"not-a-window"}],
-  ["wa2.settings",{fontFamily:"web",lang:"jp"}],["wa2.restore.v1",{}],["wa2.read.2019","!!"],
+  ["wa2.settings",{fontFamily:"web"}],["wa2.restore.v1",{}],["wa2.read.2019","!!"],
   ["wa2.read../invalid","Cg=="],["wa2.gallery.v1",["https://example.invalid/"]],
   ["wa2.save.0",{...blob,camera:{x:0,y:3001,zoom:2}}],["wa2.save.auto",{...blob,bg:"../invalid"}],
   ["wa2.save.0",{...blob,sound:{bgm:{...blob.sound.bgm,position:{part:1,seconds:-4}}}}],

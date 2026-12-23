@@ -2,7 +2,7 @@
 
 ## 修改剧本
 
-首次运行请先[提取游戏资源](../README.md#本地开发)。中文文本位于 `public/data/scripts/root/`，日文文本位于 `public/data/scripts/root_jp/`。同名文件对应同一场景。
+首次运行请先[提取游戏资源](../README.md#本地开发)。简体中文文本位于 `public/data/scripts/root/`。`public/data/manifest.json` 中的 `icScenes` 记录使用 IC 资源的场景。
 
 修改文本时保留分隔符和顺序。设置好 `WA2_GAME` 后运行 `npm run recompile`，再用 `npm run test:story` 检查分支。**重新运行 `npm run extract` 会覆盖本地文本修改。**
 

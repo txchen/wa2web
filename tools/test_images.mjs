@@ -1,6 +1,6 @@
 /** Read-only audit. Run node tools/test_images.mjs [--details] from the project root. */
 import { readdirSync, openSync, closeSync, readSync, readFileSync, fstatSync } from "node:fs";
-import { assetScope, bgUrl, scriptScope, spriteUrl } from "../src/engine/manifest.ts";
+import { assetScope, bgUrl, spriteUrl } from "../src/engine/manifest.ts";
 import { maskName } from "../src/engine/transitions.ts";
 import { interludeAssets } from "../src/engine/interludeScript.ts";
 import { weatherSheets, rainSheet } from "../src/engine/weather.ts";
@@ -83,8 +83,7 @@ for (const scene of ids) {
       if(["goto","return","end"].includes(op.t)) break;
     }
   }
-  const scripts = ["cn","jp"].map(lang=>readFileSync(
-    "public/data/scripts/"+scriptScope(m,scene,lang)+"/"+scene+".txt","utf8").split(","));
+  const tokens = readFileSync("public/data/scripts/root/"+scene+".txt","utf8").split(",");
   const effect = (r,at) => {
     if (r?.ev==="weather" && r.set) {
       for (const name of weatherSheets(r.kind)) reference(scene,at,"weather",[name]);
@@ -109,9 +108,8 @@ for (const scene of ids) {
   for (const [i,op] of program.ops.entries()) {
     if (op.t==="effect") effect(op.rec,i);
     if (op.t!=="filter") continue;
-    const keys = scripts.map(tokens=>tokens[op.token]?.replace(/\.amp$/i,"").toLowerCase());
-    const [key] = keys;
-    if (key===undefined || keys[1]!==key) errors.push({scene,at:i,keys,reason:"missing or inconsistent filter token"});
+    const key = tokens[op.token]?.replace(/\.amp$/i,"").toLowerCase();
+    if (key===undefined) errors.push({scene,at:i,reason:"missing filter token"});
     if (!key) { count(counts,"filterOff"); continue; }
     count(curves,key);
     const lut = m.curves?.[key];

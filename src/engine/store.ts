@@ -25,7 +25,6 @@ export interface Settings {
   voiceMix: VoiceMix;
   timedDialogue: boolean;
   autoDelay: number; // ms
-  lang: "cn" | "jp"; // cn = Chinese patch, jp = original Japanese scripts
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -43,7 +42,6 @@ export const DEFAULT_SETTINGS: Settings = {
   voiceMix: {},
   timedDialogue: true,
   autoDelay: 1400,
-  lang: "cn",
 };
 
 const SET_KEY = "wa2.settings";
@@ -78,7 +76,10 @@ export function loadSettings(): Settings {
         typeof value === "number" && Number.isFinite(value)
           ? Math.max(min, Math.min(max, Math.round(value))) : fallback;
       return {
-        ...DEFAULT_SETTINGS, ...saved, ...volumeSettings(saved),
+        ...volumeSettings(saved),
+        textSpeed: saved.textSpeed ?? DEFAULT_SETTINGS.textSpeed,
+        autoDelay: saved.autoDelay ?? DEFAULT_SETTINGS.autoDelay,
+        skipUnread: saved.skipUnread === true,
         timedDialogue: saved.timedDialogue!==false,
         movieQuality: saved.movieQuality==="high" || saved.movieQuality==="standard" ? saved.movieQuality : "auto",
         textSize: percent(saved.textSize, 90, 150, DEFAULT_SETTINGS.textSize),
@@ -474,6 +475,12 @@ export async function importSave(raw: string, scenes: string[], cache = new Map<
     return program;
   };
   const validateStop = async (point:SaveBlob, row?:HistoryLine) => {
+    if ("lang" in point) delete point.lang;
+    const legacy = point.scope !== "root";
+    if (legacy) {
+      point.scope = "root";
+      delete point.readOffset;
+    }
     validateFields(point);
     const program=await getProgram(point.scene);
     const route=point.route;
@@ -492,13 +499,18 @@ export async function importSave(raw: string, scenes: string[], cache = new Map<
         ? [{scene,idx:i+1,label:op.label}] : []);
     });
     if (!row && point.paragraph===undefined && point.readOffset===undefined) return;
-    const path="data/scripts/"+point.scope+"/"+point.scene+".txt";
+    const path="data/scripts/root/"+point.scene+".txt";
     let tokens=scripts.get(path);
     if (!tokens) {
       tokens=await reads.read(path,async r=>(await r.text()).split(","));
       scripts.set(path,tokens);
     }
     if (op.t==="choice") {
+      if (legacy && row) {
+        // The old history stored only the displayed answer, not its option ID.
+        delete row.stop;
+        return;
+      }
       check(row && op.options.some(o=>available(o,route) &&
         row.text==="▶ "+cleanText(tokens[o.token]).replace(/^[０-９0-9]+[．.]\s*/, "")));
     } else {
@@ -516,9 +528,15 @@ export async function importSave(raw: string, scenes: string[], cache = new Map<
       }
       if (row) {
         const text=cleanText(parts[paragraph]);
+        if (legacy) {
+          row.text=text;
+          row.speaker=cleanText(tokens[speaker]) || null;
+          point.label=text.slice(0,48);
+          return;
+        }
         // The old Chinese patch substituted 隙 for 罅 in this one narration.
         // Match the entire previous line, never a substring of imported text.
-        if (point.scope==="root" && point.scene==="3103" && op.token===473 &&
+        if (point.scene==="3103" && op.token===473 &&
             paragraph===0 && oldSpeaker===0 && row.text!==text &&
             row.text===text.replace("之间的罅隙","之间的隙隙")) {
           if (point.label===row.text.slice(0,48)) point.label=text.slice(0,48);

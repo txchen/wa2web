@@ -32,7 +32,7 @@ async function exercise(browser,extra) {
   p.on("pageerror",e=>errors.push(e.message));
   await p.addInitScript(({blob,sheet})=>{
     localStorage.setItem("wa2.save.auto",JSON.stringify(blob));
-    localStorage.setItem("wa2.settings",JSON.stringify({lang:"cn",textSpeed:48}));
+    localStorage.setItem("wa2.settings",JSON.stringify({textSpeed:48}));
     window.weatherDraws=0;
     const proto=CanvasRenderingContext2D.prototype,draw=proto.drawImage;
     proto.drawImage=function(image,...args){

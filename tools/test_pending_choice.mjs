@@ -111,18 +111,17 @@ try {
   await shared.close();
   // The second tab has changed the shared automatic slot. This tab must
   // still recover its own selection after the visible scripted wait.
-  await waiting.evaluate(()=>localStorage.setItem("wa2.settings",JSON.stringify({lang:"jp"})));
   await waiting.emulateMedia({reducedMotion:"reduce"});
   await waiting.reload();
   await landed(waiting,"2501");
-  const translated=await read(waiting);
-  oneSelection(translated,2);
-  assert.equal(translated.scope,"root_jp");
-  assert.equal(translated.history.at(-1).stop.scope,"root");
-  assert.equal(translated.history.at(-1).text,"▶ "+chosenText);
+  const resumedChoice=await read(waiting);
+  oneSelection(resumedChoice,2);
+  assert.equal(resumedChoice.scope,"root");
+  assert.equal(resumedChoice.history.at(-1).stop.scope,"root");
+  assert.equal(resumedChoice.history.at(-1).text,"▶ "+chosenText);
   assert.deepEqual(await marker(waiting),[false,false,42]);
   await waiting.context().close();
-  console.log("Interrupted wait, selection language and same-address tab isolation passed");
+  console.log("Interrupted wait, selection replay and same-address tab isolation passed");
 
   const opening=await branch();
   await opening.emulateMedia({reducedMotion:"no-preference"});

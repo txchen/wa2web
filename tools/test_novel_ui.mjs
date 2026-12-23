@@ -73,36 +73,35 @@ try{
  await p.waitForFunction(()=>JSON.parse(localStorage.getItem("wa2.save.auto")).cursor.token===397);
  const s=readFileSync("public/data/scripts/root/1002.txt","utf8").split(",");
  assert.equal(await rendered(),cleanText(s[396]+s[397]));
- // 5000/14 is split into 3 stops in the patch, but only 2 in the original.
  const novel=JSON.parse(readFileSync("public/data/scenario/5000.json")).ops;
  const pc=novel.findIndex(o=>o.t==="line" && o.token===14);
- async function openPaper(lang,paragraph) {
+ async function openPaper(paragraph) {
    await p.goto(base+"?title=1");
-   const snap={...blob,scene:"5000",scope:lang==="cn"?"root":"root_jp",
+   const snap={...blob,scene:"5000",scope:"root",
      idx:pc,cursor:{kind:"line",token:14},paragraph};
-   await p.evaluate(({lang,snap})=>{
+   await p.evaluate(snap=>{
      localStorage.setItem("wa2.save.auto",JSON.stringify(snap));
-     localStorage.setItem("wa2.settings",JSON.stringify({lang,textSpeed:48}));
-   },{lang,snap});
-   await p.goto(base+"?paper="+lang+paragraph);
+     localStorage.setItem("wa2.settings",JSON.stringify({textSpeed:48}));
+   },snap);
+   await p.goto(base+"?paper="+paragraph);
    await p.getByRole("button",{name:/自动档/}).tap();
    await wait(paragraph);
    await p.locator(".novel-page .dialogue.revealed").waitFor();
    assert.equal((await save()).idx,pc);
  }
- await openPaper("cn",1);
+ await openPaper(1);
  await p.keyboard.press("Space");
  await wait(2);
- await openPaper("jp",1);
+ await openPaper(2);
  await p.keyboard.press("s");
  await p.locator(".toast").filter({hasText:"未读剧情已保护"}).waitFor();
  assert.equal((await save()).idx,pc);
  await p.keyboard.press("Space");
  await p.waitForFunction(pc=>window.__wa2?.idx!==pc && !!window.__wa2.line,pc);
- await openPaper("cn",2);
+ await openPaper(2);
  await p.keyboard.press("s");
  await p.waitForFunction(pc=>window.__wa2?.idx!==pc && !!window.__wa2.line,pc);
- console.log("5000 bilingual restore protects the unread half and skips only after both halves");
+ console.log("5000 restore protects the unread third paragraph until completed");
  assert.deepEqual(errors,[]);
  console.log("Novel click stops, refresh, history, skip, rotation and split dialogue verified");
 }finally{await browser.close()}

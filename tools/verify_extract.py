@@ -28,6 +28,7 @@ def verify(game, out, sample):
     manifest = json.loads((out / "data/manifest.json").read_bytes())
     expected = set()
     counts = Counter()
+    require(set(manifest["scripts"]) == {"root"}, "script banks")
     checks = scene_integrity(out / "data", manifest["scripts"])
     require(manifest.get("integrity") == checks, "scenario or text digest mismatch")
     counts["digests"] = len(checks)
@@ -99,21 +100,21 @@ def verify(game, out, sample):
                     require(actual.convert("RGBA").tobytes() == generated.convert("RGBA").tobytes(),
                             "Font differs from validated source palette: " + rel)
             counts["fonts"] += 1
-    for key, archive in PAKS.items():
-        files = read_scripts(game / archive)
-        scenes = [name[:-4] for name in files if name.endswith(".txt")]
-        require(Counter(scenes) == Counter(manifest["scripts"][key]), key)
-        for scene in scenes:
-            rel = f"data/scripts/{key}/{scene}.txt"
-            expected.add(rel)
-            text = decode_script(files[scene + ".txt"], key == "root")
-            require(text.encode() == (out / rel).read_bytes(), rel)
-            counts["scripts"] += 1
-            if key == "root":
-                rel = f"data/scenario/{scene}.json"
-                expected.add(rel)
-                json.loads((out / rel).read_bytes())
-                counts["scenarios"] += 1
+    files = read_scripts(game / PAKS["root"])
+    scenes = [name[:-4] for name in files if name.endswith(".txt")]
+    require(Counter(scenes) == Counter(manifest["scripts"]["root"]), "root")
+    for scene in scenes:
+        rel = f"data/scripts/root/{scene}.txt"
+        expected.add(rel)
+        text = decode_script(files[scene + ".txt"], chinese=True)
+        require(text.encode() == (out / rel).read_bytes(), rel)
+        counts["scripts"] += 1
+        rel = f"data/scenario/{scene}.json"
+        expected.add(rel)
+        json.loads((out / rel).read_bytes())
+        counts["scenarios"] += 1
+    ic_scenes = [name[:-4] for name in read_scripts(game / PAKS["ic"]) if name.endswith(".txt")]
+    require(Counter(ic_scenes) == Counter(manifest["icScenes"]), "icScenes")
     table = {}
     for key, src, rel in movies(game):
         table[key] = rel

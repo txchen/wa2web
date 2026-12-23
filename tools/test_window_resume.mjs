@@ -37,7 +37,7 @@ try {
       cursor:cursorAt(ops[idx]),history:[],...(scene==="5000"?{paragraph:3}:{})};
     await page.evaluate(blob=>{
       localStorage.setItem("wa2.save.auto",JSON.stringify(blob));
-      localStorage.setItem("wa2.settings",JSON.stringify({lang:"cn",textSpeed:48,skipUnread:true}));
+      localStorage.setItem("wa2.settings",JSON.stringify({textSpeed:48,skipUnread:true}));
     },blob);
     await page.goto(base+"?resume="+scene+"-"+idx);
     await page.getByRole("button",{name:"自动档"}).tap();

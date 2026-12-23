@@ -1,4 +1,5 @@
 /** Pack gitignored public/ game assets into a deduplicated .tar.zst archive with HD movies. */
+import { checkSceneManifest } from "./scene_manifest.mjs";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
@@ -138,6 +139,7 @@ async function main() {
   const { outPath, level } = parseArgs(process.argv.slice(2));
   const manifest = JSON.parse(await readFile(join(PUBLIC_DIR, "data/manifest.json"), "utf8"));
 
+  checkSceneManifest(manifest);
   let filmCatalog = null;
   try {
     filmCatalog = JSON.parse(await readFile(join(PUBLIC_DIR, "film/index.json"), "utf8"));
@@ -193,6 +195,7 @@ async function main() {
       const relFiles = st.isDirectory() ? await walkSorted(PUBLIC_DIR, root) : [root];
       for (const rel of relFiles) {
         if (replacedMovies.has(rel)) continue;
+        if (rel.startsWith("data/scripts/") && !rel.startsWith("data/scripts/root/")) throw new Error("Unexpected script: " + rel);
         const srcPath = join(PUBLIC_DIR, rel);
         const dstPath = join(stageDir, rel);
         const fstat = await stat(srcPath);

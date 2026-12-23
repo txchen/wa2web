@@ -1,5 +1,6 @@
 /** Safely extract a deduplicated wa2web-assets.tar.zst archive into public/. */
 import { spawn } from "node:child_process";
+import { trimExtractedScripts } from "./scene_manifest.mjs";
 import { mkdir, stat } from "node:fs/promises";
 import { dirname, isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -79,6 +80,7 @@ async function main() {
   await mkdir(destDir, { recursive: true });
   console.log(`Extracting ${entries.length} verified entries -> ${destDir}...`);
   await runCommand("tar", ["--use-compress-program=zstd -d", "-xf", inPath, "-C", destDir]);
+  await trimExtractedScripts(destDir);
 
   const elapsed = ((Date.now() - started) / 1000).toFixed(1);
   console.log(`Unpacked ${entries.length} entries cleanly in ${elapsed}s`);

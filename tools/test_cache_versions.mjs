@@ -28,7 +28,7 @@ function release(build,count) {
   const data={ [script]:"script-"+build, [program]:JSON.stringify({build,ops:[]}) };
   const integrity=Object.fromEntries(Object.entries(data).map(([path,body])=>[path.slice(5),"sha256-"+sha(body)]));
   const revision=createHash("sha256").update(pack(count)).digest("hex").slice(0,16);
-  const manifest={build,integrity,scripts:{root:["2019"],ic:[]},voicePacks:{
+  const manifest={build,integrity,scripts:{root:["2019"]},icScenes:[],voicePacks:{
     version:2,root:[count],ic:[1],revisions:{root:[revision],ic:[revision]}}};
   return {build,data,manifest,name:prefix+count+"-"+revision+".bin",pack:pack(count)};
 }
@@ -218,7 +218,7 @@ try {
   // No fragment in WindowClient.url. Duplicate activation messages may come
   // from both the page and the freshly delivered scene.
   await stale.evaluate(()=>{
-    const message={type:"cache-current-scene",scene:"2019",build:"new",lang:"zh-CN"};
+    const message={type:"cache-current-scene",scene:"2019",build:"new"};
     navigator.serviceWorker.controller.postMessage(message);
     navigator.serviceWorker.controller.postMessage(message);
   });

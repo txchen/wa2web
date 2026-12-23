@@ -21,7 +21,8 @@ export interface Manifest {
   animations?: Record<string,import("./overlays.ts").Animation>;
   integrity?: Record<string,string>;
   scriptRevisions?: Record<string,string>;
-  scripts: Record<string, string[]>;
+  scripts: { root: string[] };
+  icScenes: string[];
   movies: Record<string, string | null>;
   sprites: Record<string, string[]>;
   bgs: Record<string, string[]>;
@@ -92,7 +93,7 @@ export async function loadManifest(): Promise<Manifest> {
     throw new Error("资源清单加载失败，请检查网络后重试");
   } finally { clearTimeout(timeout); }
   if (__PAGES__ && data?.build!==__BUILD__) data=await recoverCatalog();
-  if (!Array.isArray(data?.scripts?.root) || !Array.isArray(data?.scripts?.ic) ||
+  if (!Array.isArray(data?.scripts?.root) || !Array.isArray(data?.icScenes) ||
       !data.bgs || !data.sprites || !data.sound || !data.movies)
     throw new Error("资源清单不完整，请重新加载");
   if (__PAGES__) {
@@ -175,7 +176,7 @@ export function voiceUrl(clip: unknown): string | null {
 
 /** Chapter identity, used for audio, gallery progress and UI artwork. */
 export function assetScope(m: Manifest, sceneId: string): string {
-  return (m.scripts.ic ?? []).includes(sceneId) ? "ic" : scriptScope(m, sceneId);
+  return m.icScenes.includes(sceneId) ? "ic" : "root";
 }
 
 export function movieUrl(m: Manifest, id: number): string | null {
@@ -188,12 +189,4 @@ export function movieUrl(m: Manifest, id: number): string | null {
 
 function scopeOrder(m: Manifest, scope: string): string[] {
   return scope === "ic" ? ["ic", "root"] : ["root", "ic"];
-}
-
-export function scriptScope(m: Manifest, id: string, lang = "cn"): string {
-  if (lang === "jp" && (m.scripts["root_jp"] ?? []).includes(id)) return "root_jp";
-  if ((m.scripts["root"] ?? []).includes(id)) return "root";
-  if ((m.scripts["ic"] ?? []).includes(id)) return "ic";
-  if ((m.scripts["root_jp"] ?? []).includes(id)) return "root_jp";
-  return "root";
 }

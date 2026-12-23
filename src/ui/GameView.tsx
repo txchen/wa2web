@@ -22,7 +22,7 @@ import { RevealClock } from "../engine/text";
 import { bindReading, finishReading, hasRead, passage } from "../engine/reading";
 import { audio } from "../engine/audio";
 import { newRoute, type Route } from "../engine/flow";
-import { assetScope, movieUrl, sceneryPreview, scriptScope, voiceUrl } from "../engine/manifest";
+import { assetScope, movieUrl, sceneryPreview, voiceUrl } from "../engine/manifest";
 import { upcomingVoice } from "../engine/voicePacks";
 import { castAfterDialogue, correctedStems, entryPlate, frameAfterWait, indexedPlate, nextCalendar, nextWipe, permitsPreload, permitsConstrainedPreload, savedFrame, upcomingImage, upcomingScene, voicedChapterExit, watchPreload } from "../engine/lookahead";
 import { ChapterHandoff } from "../engine/chapterHandoff";
@@ -46,7 +46,6 @@ import { clearPendingChoice, rememberChoice, type PendingChoice } from "../engin
 interface Props {
   manifest: Manifest;
   prepared?:SceneLibrary;
-  scope: string;
   startScene: string;
   startIdx?: number;
   /** saved sprites/bg/filter state to restore on resume */
@@ -60,7 +59,6 @@ interface Props {
 const W = 1280;
 const H = 720;
 // Translations of the same passage can have different inline click stops.
-type PassagePositions = Map<string, {paragraph:number; readOffset?:number}>;
 /** render the canvas at device pixel ratio (capped) for crisp hi-DPI text */
 const DPR = typeof window !== "undefined" ? Math.min(2, window.devicePixelRatio || 1) : 1;
 
@@ -131,7 +129,6 @@ export default function GameView(props: Props) {
   const replayChoice=useRef(props.startSelection);
   const pendingChoice=useRef(!!props.startSelection);
   const resumeOffset=useRef<number>();
-  const passagePositions=useRef<PassagePositions>();
   const preserveAuto = useRef(true);
   const autoFailed = useRef(false);
   const [autoOn, setAutoOn] = useState(false);
@@ -164,13 +161,12 @@ export default function GameView(props: Props) {
   const chapter=useMemo(()=>new ChapterHandoff(manifest,library),[manifest,library]);
   const canWarm=()=>!skipOnRef.current && !menuOpenRef.current && !backlogRef.current;
   const [request,setRequest] = useState<SceneRequest|null>(null);
-  const activeScope = useRef("");
   const waitFrame = useRef<number | null>(null);
   const lastWaitFrame = useRef(0);
   const interlude = useRef<InterludeLayer | CalendarLayer | null>(null);
   const sound = useRef<SoundState>({});
   const hlRef = useRef(0);
-  const advanceRef = useRef<(highlight?:number) => void>(() => {});
+  const advanceRef = useRef<() => void>(() => {});
   const shownMs=useRef(0);
   const heldWindow=useRef<HeldWindow>();
   const timedPaused=useRef(false);
@@ -254,7 +250,6 @@ export default function GameView(props: Props) {
         return choices.length ? hlRef.current : -1;
       },
       scene: sceneRef.current,
-      get lang() { return settingsRef.current.lang; },
       get deadline() { return runner.dialogueDeadline; },
       get clockMs() { return runner.clockMs; },
       get layerMs() { return runner.layerMs; },
@@ -306,7 +301,7 @@ export default function GameView(props: Props) {
         return audio.state();
       },
     };
-  }, [manifest, props.scope]);
+  }, [manifest]);
 
   // typewriter + render loop
   useEffect(() => {
@@ -380,22 +375,22 @@ export default function GameView(props: Props) {
     };
   }, [draw, settings.textSpeed, hidden]);
 
-  const snapshot = (runner: Runner, label: string, displayed=true): SaveBlob => ({
+  const snapshot = (runner: Runner, label: string): SaveBlob => ({
     sound: captureSound(sound.current),
     clockMs: runner.clockMs,
     layerTimes: layerTimes(runner.layers,runner.layerMs),
     paragraph: runner.paragraph || undefined,
-    readOffset: displayed && lineRef.current?.novel ? lineRef.current.readOffset : undefined,
+    readOffset: lineRef.current?.novel ? lineRef.current.readOffset : undefined,
     exposure: runner.exposure,
     version: 1, cursor: cursorAt(runner.events[runner.idx]),
-    scene: runner.scene, scope: activeScope.current, idx: runner.idx,
+    scene: runner.scene, scope: "root", idx: runner.idx,
     positions: { ...runner.positions },
     weather: stageRef.current?.weatherSnapshot(runner) ?? (runner.weather ? { ...runner.weather } : null),
     spriteStyle: structuredClone(runner.spriteStyle),
     camera: stageRef.current?.snapshot(runner) ?? structuredClone(runner.camera),
     zoom: runner.camera.zoom, offsetY: -runner.camera.y,
     // The active line will be appended once when stepping the restored cursor.
-    history: packHistory(histRef.current, rewind.current, displayed && runner.events[runner.idx]?.t === "line"),
+    history: packHistory(histRef.current, rewind.current, runner.events[runner.idx]?.t === "line"),
     route: structuredClone(runner.route), speaker: runner.speaker, tod: runner.tod, chroma: runner.chroma,
     sprites: { ...runner.sprites }, bg: runner.bg, bgStems: runner.bgStems, filter: runner.filter,
     label: label.slice(0, 48), at: new Date().toISOString(),
@@ -449,7 +444,6 @@ export default function GameView(props: Props) {
 
   const loadScene = useCallback(async (
     id: string, blob?: SaveBlob | null, transition?: { route: Route; idx?: number; label?: number; chroma: Runner["chroma"] },
-    highlight?:number, positions?:PassagePositions,
   ) => {
     const ticket = ++requestId.current;
     setBuffering(null);
@@ -474,13 +468,9 @@ export default function GameView(props: Props) {
     const timeout = setTimeout(()=>controller.abort(),15000);
     const clear = () => { clearTimeout(slow); clearTimeout(timeout);sceneLoad.finish(); };
     controller.signal.addEventListener("abort",clear,{once:true});
-    // Rebuild the recorded option in the language the player selected it
-    // in. A language change during the wait applies to the following stop.
-    const scope = replayChoice.current && blob && blob===currentStop.current
-      ? blob.scope : scriptScope(manifest, id, settingsRef.current.lang);
     let checkingSave=false;
     try {
-      const pendingData=library.load(id,scope,controller.signal);
+      const pendingData=library.load(id,controller.signal);
       const first=!blob ? indexedPlate(manifest,{scene:id,label:transition?.label,idx:transition?.idx},reducedRef.current) : undefined;
       if (first && canWarm()) chapter.entry(id,first);
       const restoring=blob?.route && !transition && permitsPreload();
@@ -528,12 +518,7 @@ export default function GameView(props: Props) {
       checkingSave=false;
       // SLoad and SCall inherit 171. Starting from the title resets to 256.
       if (transition) runner.chroma=transition.chroma;
-      // Loading a slot written in another language starts a fresh set of
-      // positions. Keep its original stop before the translation clamps it.
-      if (!positions && blob?.route && blob.scope!==scope && runner.idx===blob.idx && program.pages?.[runner.idx]?.novel)
-        positions=new Map([[blob.scope,{paragraph:blob.paragraph??0,readOffset:blob.readOffset}]]);
-      const position=positions?.get(scope) ?? (blob?.scope===scope ? blob : undefined);
-      resumeOffset.current=blob?.route && runner.idx===blob.idx ? position?.readOffset : undefined;
+      resumeOffset.current=blob?.route && blob.scope==="root" && runner.idx===blob.idx ? blob.readOffset : undefined;
       if (!transition) {
         histRef.current = unpackHistory(blob?.history, rewind.current);
         preserveAuto.current = true;
@@ -544,7 +529,7 @@ export default function GameView(props: Props) {
       }
       if (blob?.route) {
         runner.restoreStop(blob.clockMs,blob.layerTimes,blob.exposure);
-        runner.paragraph = position?.paragraph ?? blob.paragraph ?? 0;
+        runner.paragraph = blob.paragraph ?? 0;
         restoreCast(runner,program,runner.idx,blob);
         runner.camera = structuredClone(blob.camera ?? {x:0, y:-(blob.offsetY ?? 0), zoom:blob.zoom ?? 1});
         runner.weather = blob.weather ? { ...blob.weather } : null;
@@ -567,11 +552,9 @@ export default function GameView(props: Props) {
       library.commit(data);
       if (!blob && !first && canWarm())
         chapter.entry(id,entryPlate(manifest,{scene:id,idx:runner.idx},program,reducedRef.current));
-      activeScope.current = scope;
       sceneRef.current = id;
       document.title = `${id < "2001" ? "IC 章" : id < "3001" ? "CC 章" : id < "5000" ? "Coda 章" : "追加小说"} · WHITE ALBUM 2 ～closing chapter～`;
       lineRef.current = null;
-      passagePositions.current=positions;
       heldWindow.current=undefined;
       choicesRef.current = [];
       setHidden(false);
@@ -579,7 +562,7 @@ export default function GameView(props: Props) {
       setMovieParts(null);
       setRequest(null);
       loading.current = false;
-      advanceRef.current(highlight);
+      advanceRef.current();
       return true;
     } catch (err) {
       if (ticket !== requestId.current) return;
@@ -596,7 +579,7 @@ export default function GameView(props: Props) {
         return;
       }
       setRequest({id,offline:!navigator.onLine,timedOut,retry:()=>{
-        if (ticket===requestId.current) void loadScene(id,blob,transition,highlight,positions);
+        if (ticket===requestId.current) void loadScene(id,blob,transition);
       }});
     } finally {
       clear();
@@ -677,8 +660,7 @@ export default function GameView(props: Props) {
           visibleMs<5000 && audio.effectLoading(3);
         if (next && !waitingForCue && visibleMs>=(limited && card===undefined ? 0 : 200) &&
             canWarm() && (permitsPreload() || limited)) {
-          chapter.prepare(next,scriptScope(manifest,next.scene,settingsRef.current.lang),
-            reducedRef.current,card!==undefined ? "card" : "pause");
+          chapter.prepare(next,reducedRef.current,card!==undefined ? "card" : "pause");
           next=undefined;
         }
         // A second tap can skip the entire logo. On 3G leave the first
@@ -734,12 +716,9 @@ export default function GameView(props: Props) {
   },[]);
 
   const advanceLoop = useCallback(
-    (highlight?:number,finishChapterPause=false) => {
+    (finishChapterPause=false) => {
       if (loading.current) return;
       redraw.current=true;
-      // A real advance ends this bookmark's lifetime, even when the next
-      // paragraph shares the same script index. Loads have cleared lineRef.
-      if (lineRef.current) passagePositions.current=undefined;
       if (lineRef.current && !sound.current.voice0?.loop) {
         audio.leaveVoiceLine();
         delete sound.current.voice0;
@@ -783,13 +762,6 @@ export default function GameView(props: Props) {
           return;
         }
         heldWindow.current=undefined;
-        // If the language changed during a wait or an outstanding request,
-        // translate this new stop before publishing it to history or autosave.
-        if ((step.kind==="line" || (step.kind==="choice" && !replayChoice.current)) &&
-            activeScope.current!==scriptScope(manifest,runner.scene,settingsRef.current.lang)) {
-          void loadScene(runner.scene,snapshot(runner,"",false),undefined,highlight,passagePositions.current);
-          return;
-        }
         const lineVoiceUrl = sound.current.voice0?.url ?? null;
         if (step.kind === "line" && parsed) {
           const ev = step;
@@ -852,7 +824,7 @@ export default function GameView(props: Props) {
           choicesRef.current = step.options;
           setSkipOn(false);
           setAutoOn(false);
-          hlRef.current = Math.max(0,step.options.findIndex(o=>o.value===highlight));
+          hlRef.current = 0;
           lineRef.current = null;
           force((x) => x + 1);
           return;
@@ -892,7 +864,7 @@ export default function GameView(props: Props) {
         return;
       }
     },
-    [loadScene, manifest, onExit, props.scope,commitChoice],
+    [loadScene, manifest, onExit,commitChoice],
   );
 
   advanceRef.current = advanceLoop;
@@ -1037,8 +1009,7 @@ export default function GameView(props: Props) {
       if (voice) voiceTimer=window.setTimeout(()=>{if (current() && painted()) audio.preloadVoice(voice);},450);
       if (url) artTimer=window.setTimeout(hint,600);
       if (scene) sceneTimer=window.setTimeout(()=>{
-        if (current() && painted()) chapter.prepare(scene,scriptScope(manifest,scene.scene,settingsRef.current.lang),
-          reducedRef.current,"reading");
+        if (current() && painted()) chapter.prepare(scene,reducedRef.current,"reading");
       },500);
     };
     let frame=requestAnimationFrame(settle);
@@ -1076,22 +1047,6 @@ export default function GameView(props: Props) {
     };
   }, [props.startScene, props.startBlob, loadScene]);
 
-  // Never turn an in-flight wait or movie into a dialogue save. Apply a
-  // pending language change on the next stable line or choice.
-  useEffect(() => {
-    const runner = runnerRef.current;
-    if (runner && !loading.current && waitFrame.current===null && !movieRef.current &&
-        activeScope.current!==scriptScope(manifest,runner.scene,settings.lang)) {
-      const positions:PassagePositions|undefined=lineRef.current?.novel
-        ? passagePositions.current ?? new Map() : undefined;
-      positions?.set(activeScope.current,{
-        paragraph:runner.paragraph,
-        readOffset:readingRef.current?.readOffset() ?? currentStop.current?.readOffset,
-      });
-      void loadScene(runner.scene,snapshot(runner,""),undefined,choicesRef.current[hlRef.current]?.value,positions);
-    }
-  });
-
   const pickChoice = (c: ChoiceUi) => {
     const runner = runnerRef.current;
     if (loading.current || !runner || !choicesRef.current.includes(c)) return;
@@ -1118,7 +1073,7 @@ export default function GameView(props: Props) {
         stageRef.current?.finishTransition(runnerRef.current ?? undefined);
       if (heldWindow.current?.novel && heldWindow.current.frames!==undefined)
         heldWindow.current=undefined;
-      advanceLoop(undefined,chapterPause.current);
+      advanceLoop(chapterPause.current);
       return;
     }
     if (loading.current || !lineRef.current) return;

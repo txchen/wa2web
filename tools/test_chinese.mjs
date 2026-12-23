@@ -19,9 +19,7 @@ const kana = new Map([["2410:179", "あいうえお"], ["3022:58", "お義母さ
 
 for (const scene of scripts) {
   const { ops } = JSON.parse(data("scenario/" + scene + ".json"));
-  const tokens = scope => data("scripts/" + scope + "/" + scene + ".txt").split(",");
-  const cn = tokens("root"), jp = tokens("root_jp");
-  assert.equal(cn.length, jp.length, scene + " token count differs from original");
+  const cn = data("scripts/root/" + scene + ".txt").split(",");
   if (ops.some(op => op.t === "line")) count.scenes++;
 
   function inspect(kind, index) {
@@ -29,7 +27,7 @@ for (const scene of scripts) {
     const fail = reason => errors.push(key + " " + kind + " " + reason);
     const raw = cn[index];
     count[kind]++;
-    if (!raw || jp[index] == null) return fail("missing source token");
+    if (!raw) return fail("missing source token");
     const text = cleanText(raw);
     if (!text || (kind === "choice" && !text.replace(/^[０-９0-9]+[．.]\s*/, ""))) fail("empty display");
     if (kind === "line") count.characters += text.length;
@@ -62,7 +60,7 @@ for (const scene of scripts) {
       else fail("question-mark run");
     }
     if (text.includes("烫烫")) {
-      if (key === "3003:801" && text === "「烫烫烫…」" && cleanText(jp[index]) === "「あちっ…」") known.hot++;
+      if (key === "3003:801" && text === "「烫烫烫…」") known.hot++;
       else fail("repeated filler glyph");
     }
     if (text.includes("|")) {

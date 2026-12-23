@@ -22,7 +22,7 @@ export function clearPendingChoice() {
 
 function identity(m:Manifest,save:SaveBlob) {
   const digest=m.integrity?.["scenario/"+save.scene+".json"];
-  const script=m.integrity?.["scripts/"+save.scope+"/"+save.scene+".txt"];
+  const script=m.integrity?.["scripts/root/"+save.scene+".txt"];
   if (!digest || !script || !save.route || save.cursor?.kind!=="choice") return;
   return JSON.stringify([save.scene,save.idx,save.cursor.token,save.at,digest,script,save.route]);
 }

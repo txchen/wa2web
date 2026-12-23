@@ -57,7 +57,7 @@ export class ChapterHandoff {
       this.current={scene,url,controller,compact:false,full:true};
   }
 
-  prepare(dest:Destination,scope:string,reduced:boolean,phase:"reading"|"pause"|"card") {
+  prepare(dest:Destination,reduced:boolean,phase:"reading"|"pause"|"card") {
     const compact=!permitsPreload();
     if (compact && (phase==="reading" || reduced || !permitsConstrainedPreload())) return;
     const first=indexedPlate(this.manifest,dest,reduced);
@@ -78,7 +78,7 @@ export class ChapterHandoff {
       else if (this.manifest.savePreviews) preloadPreview(url,signal);
     };
     warm(active.url);
-    this.library.prepare(dest.scene,scope,program=>{
+    this.library.prepare(dest.scene,program=>{
       if (signal.aborted) return;
       const url=first??entryPlate(this.manifest,dest,program,reduced);
       if (!url) return;

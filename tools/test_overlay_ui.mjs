@@ -69,7 +69,7 @@ try {
     await p.evaluate(blob=>{
       localStorage.setItem("wa2.save.auto",JSON.stringify(blob));
       localStorage.setItem("wa2.flags",JSON.stringify(blob.route.flags));
-      localStorage.setItem("wa2.settings",JSON.stringify({lang:"cn",textSpeed:48}));
+      localStorage.setItem("wa2.settings",JSON.stringify({textSpeed:48}));
     },blob);
     await p.goto(base+"?overlay="+scene+"-"+idx+"-"+reduced);
     await p.getByRole("button",{name:/自动档/}).click();

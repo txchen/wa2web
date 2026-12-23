@@ -32,12 +32,13 @@ const expected=["assets/bgs/bak/b100401.png","assets/bgs/bak/b101000.png",
 const small="assets/bgs/bak/b106022.png";
 const files=expected.map(path=>path.replace("/bgs/","/entry-previews/").replace(".png",".avif"));
 try {
-  const m={scripts:{ic:[],root:[]},bgs:{bak:[],ic_bak:[]},integrity:{}};
+  const m={scripts:{root:[]},icScenes:[],bgs:{bak:[],ic_bak:[]},integrity:{}};
   for(const [i,path] of [...expected,small].entries()) {
     const bank=path.split("/")[2],stem=path.split("/").at(-1).slice(0,-4);
     const scene=["1004","1005","1001","1008","3024"][i];
     m.bgs[bank].push(stem);
-    m.scripts[scene==="3024"?"root":"ic"].push(scene);
+    m.scripts.root.push(scene);
+    if (scene!=="3024") m.icScenes.push(scene);
     const program=JSON.parse(await readFile("public/data/scenario/"+scene+".json","utf8"));
     const image=program.ops.find(op=>op.rec?.ev==="img" && op.rec.stems?.includes(stem));
     assert(image);

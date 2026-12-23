@@ -42,7 +42,7 @@ try {
     await p.evaluate(blob=>{
       localStorage.setItem("wa2.save.auto",JSON.stringify(blob));
       localStorage.setItem("wa2.flags",JSON.stringify(blob.route.flags));
-      localStorage.setItem("wa2.settings",JSON.stringify({lang:"cn",windowStyle:"classic",textSpeed:48}));
+      localStorage.setItem("wa2.settings",JSON.stringify({windowStyle:"classic",textSpeed:48}));
     },blob);
     await p.goto(base+"?shake="+scene+"-"+idx+"-"+reduced);
     await p.getByRole("button",{name:/自动档/}).tap();

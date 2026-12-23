@@ -80,7 +80,7 @@ const server=createServer((req,res)=>{
   if (Object.hasOwn(modules,path)) return send("text/javascript",modules[path]);
   if (path==="favicon.png") return send("image/png",readFileSync("public/favicon.png"));
   if (path==="app.webmanifest") return send("application/manifest+json","{}");
-  if (path==="data/manifest.json") return send("application/json",JSON.stringify({build,pcmStreams,scripts:{ic:[],root:[]}}));
+  if (path==="data/manifest.json") return send("application/json",JSON.stringify({build,pcmStreams,scripts:{root:[]},icScenes:[]}));
   if (!files.has(path)) return res.writeHead(404).end();
   const {bytes,first}=files.get(path);
   const row={url:req.url.slice(1),mode,closed:false,leak:!!req.headers["x-wa2-reader"]};

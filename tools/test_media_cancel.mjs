@@ -57,7 +57,7 @@ const server=createServer((req,res)=>{
   if (path==="sw.js") return send("text/javascript",worker);
   if (path==="favicon.png") return send("image/png",read("public/favicon.png"));
   if (path==="app.webmanifest") return send("application/manifest+json","{}");
-  if (path==="data/manifest.json") return send("application/json",'{"build":"1797446716590","scripts":{"root":[],"ic":[]}}');
+  if (path==="data/manifest.json") return send("application/json",'{"build":"1797446716590","scripts":{"root":[]},"icScenes":[]}');
   if (!path.startsWith("assets/")) return res.writeHead(404).end();
   const row={path,bytes:0,closed:false,leak:!!req.headers["x-wa2-reader"]};
   rows.push(row);

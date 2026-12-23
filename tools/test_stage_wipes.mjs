@@ -65,7 +65,7 @@ try {
     assert(isSave(blob));
     await p.evaluate(b=>{
       localStorage.setItem("wa2.save.auto",JSON.stringify(b));
-      localStorage.setItem("wa2.settings",JSON.stringify({lang:"cn",textSpeed:48}));
+      localStorage.setItem("wa2.settings",JSON.stringify({textSpeed:48}));
     },blob);
     await p.goto(base+"?wipe="+idx);
     await p.getByRole("button",{name:/自动档/}).tap();

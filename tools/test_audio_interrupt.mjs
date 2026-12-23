@@ -54,7 +54,7 @@ async function check(browser,mode) {
           return peak;
         }finally{bus.disconnect(analyser);}
       };
-      localStorage.setItem("wa2.settings",JSON.stringify({textSpeed:48,lang:"cn"}));
+      localStorage.setItem("wa2.settings",JSON.stringify({textSpeed:48}));
     });
     await p.goto(new URL("#scene=2003",base).href,{waitUntil:"domcontentloaded"});
     await expectBuild(p);

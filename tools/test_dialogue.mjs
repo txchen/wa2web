@@ -32,26 +32,23 @@ const read=path=>readFileSync("public/data/"+path,"utf8");
 const counts={line:0,breaks:0,ruby:0,beats:0};
 for(const scene of JSON.parse(read("manifest.json")).scripts.root.filter(s=>/^[1235]/.test(s))){
   const {ops}=JSON.parse(read("scenario/"+scene+".json"));
-  for(const scope of ["root","root_jp"]){
-    const tokens=read("scripts/"+scope+"/"+scene+".txt").split(",");
-    for(const op of ops) if(op.t==="line"){
-      const d=dialogue(tokens[op.token]);
-      counts.line++;
-      if (d.text.includes("\n")) counts.breaks++;
-      let last=0;
-      for(const run of d.runs){
-        assert(run.start>=last && run.end<=d.text.length && run.end>run.start);
-        if(run.ruby){
-          counts.ruby++;
-          assert(d.text.slice(run.start,run.end).endsWith("（"+run.ruby+"）"));
-        }
-        last=run.end;
+  const tokens=read("scripts/root/"+scene+".txt").split(",");
+  for(const op of ops) if(op.t==="line"){
+    const d=dialogue(tokens[op.token]);
+    counts.line++;
+    if (d.text.includes("\n")) counts.breaks++;
+    let last=0;
+    for(const run of d.runs){
+      assert(run.start>=last && run.end<=d.text.length && run.end>run.start);
+      if(run.ruby){
+        counts.ruby++;
+        assert(d.text.slice(run.start,run.end).endsWith("（"+run.ruby+"）"));
       }
-      counts.beats+=d.beats.length;
-      for(const beat of d.beats) assert(beat.at<=d.text.length && beat.frames>=0);
+      last=run.end;
     }
+    counts.beats+=d.beats.length;
+    for(const beat of d.beats) assert(beat.at<=d.text.length && beat.frames>=0);
   }
 }
-assert.equal(counts.line,142270);
-assert(counts.ruby>=163 && counts.beats>=915 && counts.breaks>30000);
+assert.deepEqual(counts,{line:71135,breaks:38153,ruby:163,beats:915});
 console.log("Dialogue layout, pauses and read protection",counts);

@@ -5,7 +5,7 @@
 
 Forked from [CharAznable98/white-album-2-web](https://github.com/CharAznable98/white-album-2-web).
 
-[在线游玩](https://white-album-2-web.pages.dev/) · 支持电脑和手机，收录 IC、CC、Coda、追加故事和两部特典小说。可在「系统设置」中切换中文和日文、调整字号与音量。
+[在线游玩](https://white-album-2-web.pages.dev/) · 支持电脑和手机，收录 IC、CC、Coda、追加故事和两部特典小说。本地版本仅提供简体中文文本，保留原版配音。可在「系统设置」中调整字号与音量。
 
 ## 阅读操作
 
@@ -52,8 +52,8 @@ Game assets under `public/` (`assets/`, `data/`, `manual/`, `film/`, `favicon.pn
 
 - `npm run assets:unpack` — Extract `../wa2web-assets.tar.zst` into `public/` (preserves tracked shell files).
 - `npm run assets:pack` — Build a deduplicated `../wa2web-assets.tar.zst` archive from `public/` (merges the 6 high-bitrate CRF-16 `film/` streams directly into `assets/movies/*.mp4`, drops their compressed fallbacks, and deduplicates identical files via hardlinks).
-- `npm run assets:sync` — Download and losslessly reconstruct `public/` from the live Pages deployment.
-- `npm run assets:verify` — Run the 3-layer completeness audit across code references, live `dist/` manifests/indexes, and all scenarios.
+- `npm run assets:sync` — Reconstruct `public/` from the live Pages deployment, keeping only Simplified Chinese scripts.
+- `npm run assets:verify` — Audit local code references, the manifest and all scenarios. After a build, use `npm run assets:verify -- --live` to also compare `dist/` with the live deployment.
 
 > **Note:** `wa2web-assets.tar.zst` places the 6 high-bitrate CRF-16 movies directly in `assets/movies/` (`59–245 MiB` each) for local development and self-hosted deployments. If deploying to Cloudflare Pages Direct Upload (which enforces a 20 MiB per-file limit), use `npm run assets:sync` instead so fallback `<20 MiB` MP4s and chunked `film/` streams are kept separate.
 

@@ -38,6 +38,8 @@
   border-color: #8ed7ff80;
 }
 .album-group { display: flex; gap: 3px; }
+.album-bar .album-group { flex-wrap: wrap; }
+.album-music button { white-space: normal; overflow-wrap: anywhere; }
 .album-group button[aria-pressed="false"] { background: transparent; border-color: transparent; }
 .album-group button[aria-pressed="false"]:hover { background: #8ed7ff20; }
 .album-bar { font-size: 14px; flex-wrap: wrap; }

@@ -127,7 +127,7 @@ try {
     await measure();
   }
   // Compare only complete, equally warmed passes. Noise margins include JS code
-  // optimization, the 24-image LRU and the two most recent React commit trees.
+  // optimization, the 24-image LRU and temporary Vue render allocations.
   const warm=samples[1], last=samples[samples.length-1];
   assert(last.jsMiB<=warm.jsMiB+8,"retained JS heap growth");
   assert(last.embedderMiB<=warm.embedderMiB+8,"retained embedder growth");

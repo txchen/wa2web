@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { ref, computed, shallowRef, watch, onUnmounted } from "vue";
+import { ref, computed, shallowRef, watch, onUnmounted, nextTick } from "vue";
 import GalleryPhoto from "./GalleryPhoto.vue";
+import StoryMovie from "./StoryMovie.vue";
+import { extraSeries } from "../../core/extras";
 import { audio } from "../audio/audio";
 import { gallery, type Chapter } from "../io/gallery";
-import { assetScope, type Manifest } from "../io/manifest";
+import { assetScope, movieUrl, type Manifest } from "../io/manifest";
 import { readAuto } from "../io/store";
 import { trapTab } from "../../input/focus";
 import "./gallery.css";
@@ -12,6 +14,8 @@ const categories = [
   ["cg", "CG"],
   ["scenes", "场景"],
   ["music", "音乐"],
+  ["movies", "影片"],
+  ["extras", "追加"],
 ] as const;
 type Category = (typeof categories)[number][0];
 
@@ -93,13 +97,33 @@ function watchGrid(grid: HTMLDivElement, selected: number | null) {
   };
 }
 
-const props = defineProps<{ manifest: Manifest; onClose: () => void }>();
+const props = defineProps<{ manifest: Manifest; onClose: () => void; onExtra: (scene: string) => void }>();
 const saved = readAuto();
 const chapters = ["ic", "root"] as const;
 const chapter = ref<Chapter>(saved && assetScope(props.manifest, saved.scene) === "root" ? "root" : "ic");
 const category = ref<Category>("cg");
 const query = ref("");
 const zoom = ref<number | null>(null);
+// Only the two public openings, not unreached story films or endings.
+const movies = [
+  { name: "启动影片", src: movieUrl(props.manifest, 0) },
+  { name: "游戏开场", src: movieUrl(props.manifest, 10) },
+].filter((movie) => movie.src);
+const film = ref<string | null>(null);
+let filmTrigger: HTMLElement | null = null;
+function playFilm(event: MouseEvent, src: string | null) {
+  filmTrigger = event.currentTarget as HTMLElement;
+  film.value = src;
+}
+function closeFilm() {
+  film.value = null;
+  nextTick(() => filmTrigger?.focus());
+}
+watch(film, (src, _, cleanup) => {
+  if (!src) return;
+  audio.setBgmDuck(true);
+  cleanup(() => audio.setBgmDuck(false));
+});
 const now = ref(audio.state().bgm);
 const grid = shallowRef<HTMLDivElement>();
 const back = shallowRef<HTMLButtonElement>();
@@ -114,6 +138,7 @@ const pictures = computed(() =>
 );
 const music = computed(() => shelf.value.music.filter((t) => t.name.includes(term.value)));
 const active = computed(() => (zoom.value === null ? undefined : pictures.value[zoom.value]));
+const extras = computed(() => extraSeries[chapter.value === "ic" ? 0 : 1]);
 const current = computed(() => (category.value === "music" ? music.value.length : pictures.value.length));
 watch(
   [grid, pictures, () => !!active.value],
@@ -133,7 +158,11 @@ function move(step: number) {
   if (zoom.value !== null) zoom.value = (zoom.value + step + pictures.value.length) % pictures.value.length;
 }
 function key(e: KeyboardEvent) {
-  if (e.key === "Escape") {
+  if (film.value) {
+    if (e.key !== "Escape" && (![" ", "Enter"].includes(e.key) || e.target instanceof HTMLButtonElement))
+      return;
+    closeFilm();
+  } else if (e.key === "Escape") {
     if (active.value) closePhoto();
     else if (query.value) query.value = "";
     else props.onClose();
@@ -184,7 +213,7 @@ function loaded(src: string) {
       aria-modal="true"
       aria-label="回想"
       @keydown="trapTab"
-      :hidden="!!active"
+      :hidden="!!active || !!film"
     >
       <header>
         <h2>回想</h2>
@@ -204,7 +233,7 @@ function loaded(src: string) {
         <button v-focus @click="onClose">关闭</button>
       </header>
       <div class="album-bar">
-        <div class="album-group" role="group" aria-label="分类">
+        <div class="album-group" role="group" aria-label="分类" data-pad-tabs>
           <button
             v-for="[id, label] in categories"
             :key="id"
@@ -217,11 +246,23 @@ function loaded(src: string) {
             {{ label }}
           </button>
         </div>
-        <span aria-live="polite">{{ current }} {{ category === "music" ? "首" : "幅" }}</span>
-        <input type="search" aria-label="搜索回想" tabindex="0" placeholder="名称或编号" v-model="query" />
+        <template v-if="category !== 'movies' && category !== 'extras'"
+          ><span aria-live="polite">{{ current }} {{ category === "music" ? "首" : "幅" }}</span>
+          <input type="search" aria-label="搜索回想" tabindex="0" placeholder="名称或编号" v-model="query"
+        /></template>
       </div>
       <div class="album-scroll" :key="category + chapter">
-        <div v-if="!current" class="album-empty">
+        <div v-if="category === 'movies'" class="album-music">
+          <button v-for="movie in movies" :key="movie.name" @click="playFilm($event, movie.src)">
+            {{ movie.name }}
+          </button>
+        </div>
+        <div v-else-if="category === 'extras'" class="album-music">
+          <button v-for="item in extras.chapters" :key="item.scene" @click="onExtra(item.scene)">
+            {{ item.title }}
+          </button>
+        </div>
+        <div v-else-if="!current" class="album-empty">
           <svg
             viewBox="0 0 56 56"
             width="56"
@@ -275,7 +316,9 @@ function loaded(src: string) {
         </div>
       </div>
       <footer>
-        <template v-if="category === 'music'">
+        <span v-if="category === 'movies'">选择影片播放</span>
+        <span v-else-if="category === 'extras'">{{ extras.title }}</span>
+        <template v-else-if="category === 'music'">
           <span>{{ now ? "正在播放" : "选择曲目试听" }}</span>
           <button
             :disabled="!now"
@@ -289,6 +332,16 @@ function loaded(src: string) {
         ><span v-else>{{ category === "cg" ? "只展示在本篇章看过的 CG" : "收录开场与已到访的场景" }}</span>
       </footer>
     </div>
+    <StoryMovie
+      v-if="film"
+      v-focus
+      tabindex="-1"
+      role="dialog"
+      aria-label="影片"
+      :src="film"
+      @finish="closeFilm"
+      @keydown="trapTab"
+    />
     <div
       v-if="active"
       role="dialog"
@@ -301,9 +354,9 @@ function loaded(src: string) {
     >
       <GalleryPhoto :key="active.image" :picture="active" @retry="back?.focus()" @loaded="loaded" />
       <nav>
-        <button aria-label="上一张" :disabled="pictures.length < 2" @click="move(-1)">‹</button>
+        <button data-pad-prev aria-label="上一张" :disabled="pictures.length < 2" @click="move(-1)">‹</button>
         <span aria-live="polite">{{ active.name }}　{{ (zoom ?? 0) + 1 }}/{{ pictures.length }}</span>
-        <button aria-label="下一张" :disabled="pictures.length < 2" @click="move(1)">›</button>
+        <button data-pad-next aria-label="下一张" :disabled="pictures.length < 2" @click="move(1)">›</button>
         <button ref="back" v-focus @click="closePhoto">返回</button>
       </nav>
     </div>

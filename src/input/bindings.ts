@@ -4,8 +4,7 @@ import { getInputPrefs } from "./input";
 
 type Reader = Pick<GameSession, "loading" | "movie" | "panel" | "hidden" | "choices" | "selected">;
 
-/** Physical keys and the controller's synthetic keys share all the same
- * modal, focus and non-selecting paging guards. */
+/** Physical key bindings, including native focus and non-selecting paging guards. */
 export function bindGameKeys(reader: Reader, dispatch: (action: GameAction) => void) {
   function onKey(e: KeyboardEvent) {
     if (

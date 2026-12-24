@@ -132,10 +132,11 @@ const canWrite = computed(() => tab.value === "manual" && !!props.save && props.
 const browse = computed(() => tab.value === "manual" && !canWrite.value);
 const slots = computed(() => {
   const first = page.value * PAGE_SIZE;
-  const deleted = removed.value;
+  // refresh() rebuilds the index after local writes and cross-tab changes.
+  void index.value;
   if (tab.value === "manual") return Array.from({ length: PAGE_SIZE }, (_, i) => readSave(first + i));
   if (tab.value === "auto") return [readAuto(), ...checkpoints()];
-  return deleted.map((row) => row.save);
+  return removed.value.map((row) => row.save);
 });
 const rows = computed(() =>
   slots.value.map((blob, i) => {
@@ -348,7 +349,7 @@ function more(e: MouseEvent, slot: number | null) {
       </div>
       <div class="save-quick-info"><SaveSummary :blob="quickSlot" /></div>
     </section>
-    <div class="save-tabs">
+    <div class="save-tabs" data-pad-tabs>
       <button :aria-pressed="tab === 'manual'" @click="selectTab('manual')">手动存档</button>
       <button :aria-pressed="tab === 'auto'" @click="selectTab('auto')">自动与备份</button>
       <button class="journey-tab" :aria-pressed="tab === 'journey'" @click="selectTab('journey')">

@@ -122,7 +122,7 @@ const panel = shallowRef<HTMLElement | null>(null);
 const plate = shallowRef<InstanceType<typeof WindowPlate>>();
 const body = shallowRef<HTMLDivElement | null>(null);
 const textHost = shallowRef<HTMLDivElement | null>(null);
-let renderText: (length: number) => void;
+let renderText: (length: number) => void = () => {};
 let progress = -1;
 let bookmark: (flush?: boolean) => number | undefined = () => undefined;
 const chapter = computed(() => (props.line?.novel ? extraChapter(props.line.scene) : null));

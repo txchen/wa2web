@@ -30,7 +30,7 @@ async function exercise(browser,mobile) {
       buttons:Array.from({length:17},()=>({pressed:false}))};
     Object.defineProperty(navigator,"getGamepads",{value:()=>[pad]});
     localStorage.setItem(name,JSON.stringify(prefs));
-  },{name:INPUT_KEY,prefs:{...defaultInputs,keys:{...defaultInputs.keys,auto:"z",log:"j"}}});
+  },{name:INPUT_KEY,prefs:{...defaultInputs,swipe:{...defaultInputs.swipe,down:"advance"},keys:{...defaultInputs.keys,auto:"z",log:"j"}}});
   const input=(buttons=[],axes=[0,0])=>p.evaluate(async ([buttons,axes])=>{
     window.pad.buttons.forEach((button,i)=>button.pressed=buttons.includes(i));
     window.pad.axes=axes;
@@ -51,7 +51,7 @@ async function exercise(browser,mobile) {
   await p.keyboard.down("ArrowDown");
   await p.keyboard.up("ArrowDown");
   await p.keyboard.press("Shift+ArrowDown");
-  await input([], [0,.9]);
+  await input([], [0,.5]);
   await input();
   await input([6,7]);
   await input([7]);
@@ -64,7 +64,12 @@ async function exercise(browser,mobile) {
   await input();
   await pad(6);
   await at(18);
+  const plays=await p.evaluate(()=>window.__wa2.voicePlays);
   await pad(7);
+  assert.equal(await cursor(),18,"RT should replay rather than advance");
+  assert(await p.evaluate(n=>window.__wa2.voicePlays>n,plays));
+  await input([], [0,.9]);
+  await input();
   await at(21);
   await pad(4);
   assert.equal(await auto.getAttribute("aria-pressed"),"true");
@@ -153,6 +158,8 @@ async function exercise(browser,mobile) {
   await input();
   assert.deepEqual(await position(),[0,0]);
   await pad(7);
+  assert.deepEqual(await position(),[0,0],"RT on an unvoiced novel must not advance");
+  await pad(0);
   const second=await position();
   assert(second.every(n=>n>0));
   await pad(6);

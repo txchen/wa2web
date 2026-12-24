@@ -9,6 +9,7 @@ import Calendar from "./Calendar.vue";
 import { CalendarLayer } from "../video/calendarLayer";
 import { usePortrait } from "./portrait";
 import { useInputPrefs } from "./useInputPrefs";
+import { bindController } from "../../input/controller";
 import { bindGameKeys } from "../../input/bindings";
 import type { Runner } from "../../core/runner";
 import type { GameAction, Panel } from "../../core/actions";
@@ -534,6 +535,7 @@ onMounted(() => {
   onUnmounted(bindGallery(profile));
   onUnmounted(bindReading(profile));
   onUnmounted(bindGameKeys(session, dispatch));
+  onUnmounted(bindController(session, dispatch));
   onUnmounted(startLoop());
   onUnmounted(preload.watchNetwork(session));
   motion?.addEventListener("change", changed);

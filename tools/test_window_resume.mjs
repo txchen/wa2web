@@ -108,7 +108,7 @@ try {
   await pc(610);
   assert.equal(await duration(),1000);
   // Release skip in the gap between the interpreter writing the new line
-  // and React painting it. A second Playwright keypress can miss that gap.
+  // and Vue rendering it. A second Playwright keypress can miss that gap.
   await page.evaluate(()=>{
     const original=Storage.prototype.setItem;
     Storage.prototype.setItem=function(key,value){

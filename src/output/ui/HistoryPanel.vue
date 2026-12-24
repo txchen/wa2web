@@ -322,6 +322,14 @@ function find(e: globalThis.KeyboardEvent) {
 window.addEventListener("keydown", find);
 onUnmounted(() => window.removeEventListener("keydown", find));
 
+function page(direction: number) {
+  browse();
+  const el = list.value;
+  if (!el?.parentElement) return;
+  const pane = getComputedStyle(el).overflowY === "visible" ? el.parentElement : el;
+  pane.scrollTop += direction * pane.clientHeight * 0.85;
+}
+
 function keyboard(e: KeyboardEvent) {
   if (e.isComposing || e.altKey) return;
   if (["Home", "End", "PageUp", "PageDown", "ArrowUp", "ArrowDown", "Tab"].includes(e.key)) browse();
@@ -329,11 +337,8 @@ function keyboard(e: KeyboardEvent) {
   // The close button receives initial focus outside the scrolling area.
   // Page keys should still browse the log without changing the story.
   if (!field && !(e.target instanceof HTMLSelectElement) && (e.key === "PageDown" || e.key === "PageUp")) {
-    const el = list.value;
-    if (!el || !el.parentElement) return;
     e.preventDefault();
-    const pane = getComputedStyle(el).overflowY === "visible" ? el.parentElement : el;
-    pane.scrollTop += (e.key === "PageDown" ? 1 : -1) * pane.clientHeight * 0.85;
+    page(e.key === "PageDown" ? 1 : -1);
     return;
   }
   if (
@@ -400,6 +405,7 @@ function replayKey(e: KeyboardEvent, id: number) {
     aria-label="历史"
     @click="close"
     @keydown="keyboard"
+    @pad-page="page(($event as CustomEvent<number>).detail)"
   >
     <div class="panel history-panel" @click.stop>
       <header>

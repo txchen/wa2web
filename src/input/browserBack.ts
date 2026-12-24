@@ -43,7 +43,7 @@ function topLayer() {
     .find((el) => !el.hidden && !el.closest("[hidden]"));
 }
 
-function dismiss(top: HTMLElement) {
+export function dismiss(top: HTMLElement) {
   // The input subpage has its own Back control. Escape there would close
   // the entire settings dialog. Other layers already implement Escape.
   const back = top.querySelector<HTMLButtonElement>(".input-scroll ~ .input-footer > button:first-child");

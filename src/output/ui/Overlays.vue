@@ -84,7 +84,7 @@ function changeVoice(id: (typeof performers)[number][0], e: Event) {
             </div>
             <div class="slider" role="group" aria-label="阅读样式">
               <span>样式</span>
-              <div class="tabs">
+              <div class="tabs" data-pad-tabs>
                 <button :aria-pressed="s.windowStyle === 'modern'" @click="set({ windowStyle: 'modern' })">
                   现代
                 </button>
@@ -104,7 +104,7 @@ function changeVoice(id: (typeof performers)[number][0], e: Event) {
             />
             <div class="slider" role="group" aria-label="阅读字体">
               <span>字体</span>
-              <div class="tabs">
+              <div class="tabs" data-pad-tabs>
                 <button :aria-pressed="s.fontFamily === 'sans'" @click="set({ fontFamily: 'sans' })">
                   系统黑体
                 </button>

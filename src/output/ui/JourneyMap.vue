@@ -72,6 +72,7 @@ const next = computed(() => nodes.filter((n) => n.save.route?.trail?.id === sele
     <div class="journey-select">
       <select
         v-if="chapters.length > 1"
+        data-pad-tabs
         aria-label="篇章"
         v-model="filter"
         @change="selected = arrived[arrived.length - 1]"

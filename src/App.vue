@@ -249,7 +249,17 @@ watch(manifest, (manifest, _, cleanup) => {
         @exit="exit"
         @settings="openOverlay('settings')"
       />
-      <Gallery v-if="overlay === 'gallery'" :manifest="manifest" @close="closeOverlay" />
+      <Gallery
+        v-if="overlay === 'gallery'"
+        :manifest="manifest"
+        @close="closeOverlay"
+        @extra="
+          (scene) => {
+            overlay = null;
+            begin(scene);
+          }
+        "
+      />
       <SettingsPanel
         v-if="overlay === 'settings'"
         :manifest="manifest"

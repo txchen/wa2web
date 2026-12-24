@@ -6,7 +6,7 @@
   "audio": {
     "format": "opus",
     "voice": {
-      "bitrate": "14k",
+      "bitrate": "20k",
       "application": "audio",
       "channels": 1,
       "compressionLevel": 10

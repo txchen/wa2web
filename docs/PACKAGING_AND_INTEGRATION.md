@@ -102,7 +102,7 @@ CLI options (`tools/build_dist_pack.ts`):
 All app assets use relative `./` URLs (`WA2_PACK_BUILD=1` sets Vite `base: "./"`), so the output directory can be mounted at `/` or any sub-path (for example `/g/wa2/`).
 
 ```text
-dist-pack/gameroom-default/           # Measured full build (672 files total, 1,049.44 MiB on disk)
+dist-pack/gameroom-default/           # Measured full build (679 files total, 1,201.40 MiB on disk)
 ├── index.html                        # App shell entry (relative ./ asset paths, 4.5 KB)
 ├── favicon.png                       # Loose root shell icon (available before SW claim, 0.01 MiB)
 ├── app.webmanifest                   # Loose web manifest (available before SW claim, 0.5 KB)
@@ -121,8 +121,8 @@ dist-pack/gameroom-default/           # Measured full build (672 files total, 1,
 │           ├── index.m3u8            # Playlist with #EXT-X-INDEPENDENT-SEGMENTS (16 files)
 │           ├── init.mp4              # fMP4 initialization segment (16 files)
 │           └── seg_000.m4s ...       # 6s media segments (595 files across all 16 movies)
-└── chunks/                           # 33 immutable content-addressed binary pack chunks (620.73 MiB)
-    └── <sha256-16>.bin               # 32 media chunks (616.25 MiB) + 1 volatile gzipped chunk (4.48 MiB)
+└── chunks/                           # 40 immutable content-addressed binary pack chunks (772.68 MiB)
+    └── <sha256-16>.bin               # 39 media chunks (768.20 MiB) + 1 volatile gzipped chunk (4.48 MiB)
 ```
 
 No unpacked `assets/audio/`, `assets/bgs/`, `assets/sprites/`, `data/`, or `manual/` directories exist in `dist-pack/`.
@@ -133,7 +133,7 @@ No unpacked `assets/audio/`, `assets/bgs/`, `assets/sprites/`, `data/`, or `manu
 
 | Group | Categories | Measured (`gameroom-default`) | Behavior on Code / Script Updates |
 | --- | --- | --- | --- |
-| `media` | `bgs`, `sprites`, `bgm`, `se`, `voice`, `fonts` | `32` chunks (`616.25 MiB`) | Content hashes remain identical when scripts, manifest, or app JS change (`616.25 MiB` stays cached). |
+| `media` | `bgs`, `sprites`, `bgm`, `se`, `voice`, `fonts` | `39` chunks (`768.20 MiB`) | Content hashes remain identical when scripts, manifest, or app JS change (`768.20 MiB` stays cached). |
 | `volatile` | `data`, `manual`, `shell` | `1` chunk (`4.48 MiB` packed from `19.39 MiB` raw; `389` gzipped entries save `14.91 MiB` / `81.0%`) | Small chunk; only volatile chunk hash changes on text/script edits. |
 
 Deduplication (`dedupByHash: true`) aliases identical files within the same chunk group to the same `[chunkIdx, offset, length, mimeIdx, enc?]` slice (`255` dedup aliases in `gameroom-default`).
@@ -215,17 +215,17 @@ A host SW serving requests under `<mountPrefix>` only needs to:
 
 | Profile | Core Chunks Size (excl. HLS) | Chunk Size | Voice | BGM | SE (`<30s / 30–120s / >120s`) | BGs (AVIF / alpha WebP) | Sprites (WebP) | Movies (AV1 HLS) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `gameroom-default.json` | **620.73 MiB** (measured, 33 chunks) | 20 MiB | `14k audio` mono | `56k` | `48k / 32k / 40k` | `crf=26` / `q=75` | `q=75` | `crf=28`, `128k` AAC (**420.88 MiB**) |
+| `gameroom-default.json` | **772.68 MiB** (measured, 40 chunks) | 20 MiB | `20k audio` mono | `56k` | `48k / 32k / 40k` | `crf=26` / `q=75` | `q=75` | `crf=28`, `128k` AAC (**420.88 MiB**) |
 | `high-quality.json` | ~680–700 MiB (est.) | 20 MiB | `16k audio` mono | `64k` | `48k / 32k / 48k` | `crf=26` / `q=80` | `q=80` | `crf=26`, `128k` AAC |
 | `compact-500m.json` | ~520–560 MiB (est.) | 10 MiB | `14k audio` mono | `48k` | `32k / 24k / 32k` | `crf=32` / `q=72` | `q=72` | `crf=34`, `96k` AAC |
 
 ### 2.3 Measured `gameroom-default` Breakdown & Quality Trade-offs
 
-Full build measured from `dist-pack/gameroom-default/build-report.json`: **`51,444`** files in `public/` (`5,224.27 MiB`) → **`1,892`** pruned + **`255`** dedup aliases → **`49,552`** kept (`4,350.14 MiB` raw) → **`620.73 MiB`** core chunks (`33` chunks: `32` media = `616.25 MiB` + `1` volatile gzipped = `4.48 MiB`) + **`420.88 MiB`** lazy AV1 HLS movies (`16` movies, `627` files) = **`1,041.61 MiB`** combined payload.
+Full build measured from `dist-pack/gameroom-default/build-report.json`: **`51,444`** files in `public/` (`5,224.27 MiB`) → **`1,892`** pruned + **`255`** dedup aliases → **`49,552`** kept (`4,350.14 MiB` raw) → **`772.68 MiB`** core chunks (`40` chunks: `39` media = `768.20 MiB` + `1` volatile gzipped = `4.48 MiB`) + **`420.88 MiB`** lazy AV1 HLS movies (`16` movies, `627` files) = **`1,193.56 MiB`** combined payload.
 
 | Category | Total in `public/` | Kept (Referenced) | Pruned | Unique Encoded | Dedup Aliases | Raw Kept (MiB) | Packed (MiB) | Ratio |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `voice` | 46,007 | 45,777 | 230 | 45,777 | 0 | 1,595.26 | **359.04** | 22.5% |
+| `voice` | 46,007 | 45,777 | 230 | 45,777 | 0 | 1,595.26 | **510.98** | 32.0% |
 | `bgm` | 165 | 165 | 0 | 108 | 57 | 262.63 | **88.39** | 33.7% |
 | `se` | 1,962 | 817 | 1,145 | 653 | 164 | 584.35 | **105.03** | 18.0% |
 | `bgs` | 1,179 | 1,002 | 177 | 981 | 21 | 729.89 | **29.86** | 4.1% |
@@ -234,13 +234,13 @@ Full build measured from `dist-pack/gameroom-default/build-report.json`: **`51,4
 | `data` | 377 | 377 | 0 | 373 | 4 | 17.68 | **3.24** | 18.3% |
 | `manual` | 22 | 22 | 0 | 22 | 0 | 1.47 | **1.04** | 71.0% |
 | `shell` | 4 | 4 | 0 | 4 | 0 | 0.24 | **0.19** | 79.5% |
-| **Core Chunks Subtotal** | **51,412** | **49,536** | **1,876** | **49,281** | **255** | **3,479.89** | **620.73** | **17.8%** |
+| **Core Chunks Subtotal** | **51,412** | **49,536** | **1,876** | **49,281** | **255** | **3,479.89** | **772.68** | **22.2%** |
 | `movies` (lazy HLS) | 32 | 16 | 16 | 16 | 0 | 870.25 | **420.88** | 48.4% |
-| **Combined Total** | **51,444** | **49,552** | **1,892** | **49,297** | **255** | **4,350.14** | **1,041.61** | **23.9%** |
+| **Combined Total** | **51,444** | **49,552** | **1,892** | **49,297** | **255** | **4,350.14** | **1,193.56** | **27.4%** |
 
 | Asset Category | Parameter Notes | Quality & Behavior Notes |
 | --- | --- | --- |
-| **Voice** (`45,777` mono clips, `1,595.26 MiB` → `359.04 MiB`) | `12k` (`voip` or `audio`) vs `14k audio` vs `16k audio` | At `12k`, Opus drops into an ~8.3 kHz wideband bandwidth cliff with audible sibilance dulling. At **`14k audio`** and **`16k audio`**, Opus stays in super-wideband (~14.7 kHz) with clean vocal clarity. `14k` saves ~45–55 MiB over `16k` with negligible perceptual loss. |
+| **Voice** (`45,777` mono clips, `1,595.26 MiB` → `510.98 MiB`) | `12k` (`voip`/`audio`) vs `14k`/`16k` vs **`20k audio`** | At `12k`, Opus drops into an ~8.3 kHz wideband bandwidth cliff with audible sibilance dulling. `14k`–`16k audio` reaches super-wideband (~14.7 kHz); **`20k audio`** provides fullband headroom and transparent Japanese vocal sibilance/breath detail (`510.98 MiB` vs `359.04 MiB` at `14k`). |
 | **BGM** (`108` unique tracks, `262.63 MiB` → `88.39 MiB`) | `48k` / `56k` / `64k` stereo `audio` | Piano/guitar-heavy soundtrack remains transparent at `56k–64k`; `48k` trades slight high-frequency sheen for smaller footprint. |
 | **SE** (`653` unique clips, `584.35 MiB` → `105.03 MiB`) | Duration-tiered: `<=30s`, `30–120s`, `>120s` | Short UI/SFX transients need `48k`; mid-length environmental loops (`30–120s`) compress cleanly at `32k`; `>120s` clips include multi-channel live concert instrument stems (`40k–48k` preserves musical timbre). |
 | **BGs** (`981` unique PNGs, `729.89 MiB` → `29.86 MiB`) | Opaque `AVIF crf=26, preset=6`; alpha/strip fallback `WebP q=75–80` | `inspectPng` + `canEncodeAvifSafely` guarantees zero alpha corruption on UI overlays/logos (`T0010.png`, `sys_*.png`) and tiny strips (`catch_H.png`). |

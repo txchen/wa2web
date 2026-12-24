@@ -1,29 +1,9 @@
 /** Per-scene bitsets, addressed by the source token rather than the transient PC. */
 import type { Runner } from "../../core/runner.ts";
-import { dialogue, cleanText } from "../../core/text.ts";
+import { finishPassage } from "../../core/text.ts";
 import { progressSession } from "./store.ts";
 
-/** One LSCR page can span multiple commands and multiple inline click stops.
- * Keep visible context separate from the new text used by history and speech.
- */
-export function passage(runner:Runner) {
-  const op=runner.events[runner.idx];
-  if (op?.t!=="line") throw new Error("Not on a line");
-  const window=runner.pages?.[runner.idx];
-  const source=runner.tokens[op.token];
-  const parts=window?.novel ? source.split("\\k") : [source];
-  if (parts.length>1 && !parts[parts.length-1].trim()) parts.pop();
-  runner.paragraphs=parts.length;
-  runner.paragraph=Math.min(runner.paragraph,parts.length-1);
-  const before=window?.before.map(token=>runner.tokens[token]).join("")??"";
-  const prior=before+parts.slice(0,runner.paragraph).join("");
-  const current=parts[runner.paragraph];
-  const parsed=dialogue(prior+current,window?.novel);
-  const excerpt=cleanText(current);
-  const start=Math.max(0,parsed.text.length-excerpt.length);
-  const beats=parsed.beats.filter(b=>b.at>=start);
-  return {text:parsed.text,runs:parsed.runs,beats,start,excerpt,novel:!!window?.novel};
-}
+export { passage } from "../../core/text.ts";
 
 // Old readers knew only whole tokens. The extras use tokens 0..122.
 // Reserve bits from 256 for their own paragraph-level read receipts.
@@ -107,7 +87,7 @@ export function hasRead(runner:Runner) {
   return read(op.token) || read(receipt(runner,op.token));
 }
 
-export function finishReading(runner:Runner, timed=false) {
+export function markRead(runner:Runner) {
   const op=runner.events[runner.idx];
   if (op?.t!=="line") return;
   const key="wa2.read."+runner.scene, p=page(key);
@@ -125,10 +105,9 @@ export function finishReading(runner:Runner, timed=false) {
     }
     flush(key,p);
   }
-  if (timed && runner.pacing==="hold" && runner.paragraph+1===runner.paragraphs) {
-    runner.afterLine();
-    runner.idx++; // The timed caption already consumed the adjacent WAIT.
-  }
-  else if (runner.paragraphs>1) runner.afterParagraph();
-  else runner.afterLine();
+}
+
+export function finishReading(runner:Runner, timed=false) {
+  markRead(runner);
+  finishPassage(runner,timed);
 }

@@ -1,27 +1,8 @@
 /** Manifest lookup helpers: scope + file resolution for web assets. */
 import { configurePlates } from "../video/imageCache.ts";
 import { observeStartup } from "./network.ts";
-
-export interface Manifest {
-  entryPlates?:Record<string,string | [normal:string|null,reduced:string|null]>;
-  losslessPlates?:string[];
-  entryPreviews?:string[];
-  savePreviews?:boolean;
-  animations?: Record<string,import("../../core/overlays.ts").Animation>;
-  integrity?: Record<string,string>;
-  scripts: { root: string[] };
-  icScenes: string[];
-  movies: Record<string, string | null>;
-  sprites: Record<string, string[]>;
-  bgs: Record<string, string[]>;
-  curves?: Record<string, number[]>;
-  sound: {
-    bgm: Record<string, Record<number, string[]>>;
-    se: Record<string, Record<number, string>>;
-    sample: string;
-    voiceRoles?: Record<string,string>;
-  };
-}
+import { assetScope, scopeOrder, type Manifest } from "../../core/media.ts";
+export { assetScope, movieUrl, musicUrls, soundUrl, voiceUrl, type Manifest } from "../../core/media.ts";
 
 let cached: Manifest | null = null;
 
@@ -98,42 +79,4 @@ export function sceneryPreview(m:Manifest,scene:string,name:string) {
   if (!original) return null;
   return {original,url:m.savePreviews ?
     original.replace("assets/bgs/","assets/save-previews/").replace(/\.png$/,".webp") : original};
-}
-
-export function musicUrls(m: Manifest, scope: string, track: number): string[] {
-  for (const sc of scopeOrder(m, scope)) {
-    const names = m.sound.bgm[sc]?.[track];
-    if (names) return names.map(name => `assets/audio/bgm/${sc}/${name}.ogg`);
-  }
-  return [];
-}
-
-export function soundUrl(m: Manifest, scope: string, id: number): string | null {
-  for (const sc of scopeOrder(m, scope)) {
-    const name = m.sound.se[sc]?.[id];
-    if (name) return `assets/audio/se/${sc}/${name}.ogg`;
-  }
-  return null;
-}
-
-export function voiceUrl(clip: unknown): string | null {
-  return typeof clip === "string" && /^(ic|root)\/v\d{5}$/.test(clip)
-    ? `assets/audio/voice/${clip}.ogg` : null;
-}
-
-/** Chapter identity, used for audio, gallery progress and UI artwork. */
-export function assetScope(m: Manifest, sceneId: string): string {
-  return m.icScenes.includes(sceneId) ? "ic" : "root";
-}
-
-export function movieUrl(m: Manifest, id: number): string | null {
-  const key = String(id).padStart(3, "0");
-  const direct = m.movies[key];
-  if (direct) return direct;
-  const ic = m.movies["ic" + key];
-  return ic ?? null;
-}
-
-function scopeOrder(m: Manifest, scope: string): string[] {
-  return scope === "ic" ? ["ic", "root"] : ["root", "ic"];
 }

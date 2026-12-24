@@ -1,3 +1,5 @@
+import type { Runner } from "./runner.ts";
+
 export type TextRun = {start:number; end:number; ruby?:string; size?:number};
 export type Beat = {at:number; frames:number};
 
@@ -56,4 +58,36 @@ export class RevealClock {
     }
     return pos;
   }
+}
+
+/** One LSCR page can span multiple commands and multiple inline click stops.
+ * Keep visible context separate from the new text used by history and speech.
+ */
+export function passage(runner:Runner) {
+  const op=runner.events[runner.idx];
+  if (op?.t!=="line") throw new Error("Not on a line");
+  const page=runner.pages?.[runner.idx];
+  const source=runner.tokens[op.token];
+  const parts=page?.novel ? source.split("\\k") : [source];
+  if (parts.length>1 && !parts[parts.length-1].trim()) parts.pop();
+  runner.paragraphs=parts.length;
+  runner.paragraph=Math.min(runner.paragraph,parts.length-1);
+  const before=page?.before.map(token=>runner.tokens[token]).join("")??"";
+  const prior=before+parts.slice(0,runner.paragraph).join("");
+  const current=parts[runner.paragraph];
+  const parsed=dialogue(prior+current,page?.novel);
+  const excerpt=cleanText(current);
+  const start=Math.max(0,parsed.text.length-excerpt.length);
+  const beats=parsed.beats.filter(b=>b.at>=start);
+  return {text:parsed.text,runs:parsed.runs,beats,start,excerpt,novel:!!page?.novel};
+}
+
+export function finishPassage(runner:Runner,timed=false) {
+  if (runner.events[runner.idx]?.t!=="line") return;
+  if (timed && runner.pacing==="hold" && runner.paragraph+1===runner.paragraphs) {
+    runner.afterLine();
+    runner.idx++; // The timed caption already consumed the adjacent WAIT.
+  }
+  else if (runner.paragraphs>1) runner.afterParagraph();
+  else runner.afterLine();
 }

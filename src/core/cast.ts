@@ -114,3 +114,12 @@ export function restoredPlate(program:Scenario,pc:number,pick:number,stems?:stri
   }
   return stems??null;
 }
+
+export function correctedStems(scene:string,tod:number|null|undefined,stems?:string[]|null) {
+  const candidates=plateCandidates(stems);
+  const first=candidates?.[0]?.toLowerCase();
+  if (scene==="2009" && first==="b103303") return ["b103302"];
+  if (scene==="3013" && tod===3 && first && /^b(21360|20480)2$/.test(first))
+    return [first.slice(0,-1)+"3"];
+  return candidates;
+}

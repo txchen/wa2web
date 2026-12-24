@@ -1,13 +1,9 @@
 import type { BnrRec } from "../../core/types";
-import { type Manifest, musicUrls, soundUrl, voiceUrl } from "../io/manifest.ts";
+import { type Manifest } from "../io/manifest.ts";
 import { audio, type RestorePlan, type SoundPart } from "./audio.ts";
-import { validSoundState, type SoundState } from "../../core/sound.ts";
+import { concert, playEvents as applyEvents, validSoundState, type SoundState } from "../../core/sound.ts";
 import type { SaveBlob } from "../../core/save.ts";
 export type { SoundState } from "../../core/sound.ts";
-
-// The two live performances are non-looping SEP tracks 9779/9780. Saves
-// retain the archive name, even when both editions share one physical file.
-const concert=(url:string)=>/^assets\/audio\/se\/(ic\/se0082[67]|root\/se0112[89])\.ogg$/.test(url);
 
 export function captureSound(state:SoundState):SoundState {
   const copy=structuredClone(state);
@@ -63,79 +59,5 @@ function startSound(state?:SoundState) {
 }
 
 export function playEvents(m:Manifest,scope:string,state:SoundState,events:BnrRec[],skip:boolean) {
-  const together:SoundPart[]=[];
-  const flush=()=>{
-    if (together.length) void audio.playTogether(together.splice(0));
-  };
-  for (const r of events) {
-    // 1008_030 starts the crowd in the same tick as the music. 1008
-    // separates the two by Wait(60), so the crowd remains a later cue.
-    const crowd=together[0]?.concert && r.ev==="seCh" && r.mode===0 && r.ch===0 && r.id===3020;
-    if (!crowd && (r.ev!=="seCh" || r.mode!==2)) flush();
-    const ms = skip ? 0 : Math.max(0,Number(r.fade ?? 0))*1000/60;
-    const vol = Math.max(0,Math.min(1,Number(r.vol ?? 255)/255));
-    const ch = Number(r.ch ?? 0);
-    const loop = !!r.loop;
-    switch(r.ev) {
-      case "bgm": {
-        const [url,tail] = musicUrls(m,scope,Number(r.track));
-        if (!url) break;
-        state.bgm = {url,tail,loop,vol};
-        void audio.playBgm(url,ms,tail,loop,vol);
-        break;
-      }
-      case "bgmStop":
-        delete state.bgm;
-        audio.stop("bgm",ms);
-        break;
-      case "se":
-      case "seCh": {
-        const url=soundUrl(m,scope,Number(r.id));
-        if (!url) break;
-        const channel = r.ev==="seCh" ? ch : undefined;
-        if (channel!==undefined && r.mode===1) {
-          if (!skip || loop) audio.prepareSe(url,ch);
-          break;
-        }
-        if (channel!==undefined) {
-          // Single-shot SE channels also carry entire concert performances.
-          // captureSound drops finished clips at each checkpoint.
-          if (loop || !skip) state["se"+ch] = {url,loop,vol};
-          else delete state["se"+ch];
-        }
-        if (!skip && channel===2 && !loop && concert(url))
-          together.push({url,ch,loop,vol,fadeMs:ms,concert:true});
-        else if ((!skip || loop) && (r.mode===2 || crowd)) together.push({url,ch,loop,vol,fadeMs:ms});
-        else if (!skip || loop) void audio.playSe(url,channel,loop,vol,ms);
-        else if (channel!==undefined) audio.stop("se"+ch);
-        break;
-      }
-      case "voice": {
-        const url=voiceUrl(r.clip);
-        if (!url) break;
-        if (!ch || loop || !skip) state["voice"+ch]={url,loop,vol};
-        else delete state["voice"+ch];
-        if (!skip || loop) void audio.playVoice(url,ch,loop,vol);
-        else audio.stop("voice"+ch);
-        break;
-      }
-      case "seChEnd":
-      case "voiceStop": {
-        const key=(r.ev==="seChEnd"?"se":"voice")+ch;
-        delete state[key];
-        audio.stop(key,ms);
-        break;
-      }
-      case "bgmVol":
-      case "voiceVol":
-      case "seVol": {
-        const key=r.ev==="bgmVol"?"bgm":(r.ev==="voiceVol"?"voice":"se")+ch;
-        const current=state[key];
-        if (current) state[key]={...current,vol};
-        audio.level(key,vol,ms);
-        break;
-      }
-    }
-  }
-  flush();
+  applyEvents(m,scope,state,events,skip,audio);
 }

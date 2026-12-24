@@ -1,3 +1,5 @@
+import type { Runner } from "./runner.ts";
+
 /** Postfix LSCR expressions are converted to trees during extraction. */
 export type Expr = number | ["pick"] | ["g" | "flag", number] |
   ["eq" | "lt" | "gt" | "ge" | "or" | "add", Expr, Expr];
@@ -61,4 +63,24 @@ export interface Scenario {
   visuals?: Record<number, import("./types").BnrRec[]>;
   audioBefore?: Record<number, import("./types").BnrRec[]>;
   interludes?: Record<number, Interlude>;
+}
+
+// Only scan the straight-line tail of the current dialogue. Never evaluate
+// a condition or advance the VM to make a prediction. The CATCH scripts
+// are presentation-only and resume at the same instruction.
+export function upcomingScene(runner:Runner, atWait=false):{scene:string; label?:number; idx?:number} | undefined {
+  const {events,idx,route}=runner;
+  if (!atWait && (events[idx]?.t!=="line" || runner.paragraph+1<runner.paragraphs)) return;
+  for (let i=idx+(atWait?0:1);i<Math.min(events.length,idx+25);i++) {
+    const op=events[i];
+    switch (op.t) {
+      case "effect": case "speaker": case "filter": case "set": case "flag": case "decrement": break;
+      case "goto": case "call": return {scene:op.scene,label:op.label};
+      case "return": {
+        const frame=route.stack[route.stack.length-1];
+        return frame && {scene:frame.scene,idx:frame.idx};
+      }
+      default: return;
+    }
+  }
 }

@@ -1,10 +1,7 @@
-import {useEffect, useRef} from "react";
+import {useEffect} from "react";
 
-// One timer and one optional screen lock per visible reading interval.
-// Slow or denied lock requests must never determine when a line advances.
-export function useAutoRead(enabled:boolean, delay:number, advance:()=>void) {
-  const step=useRef(advance);
-  step.current=advance;
+// Screen lock only. The session clock owns auto-read cadence.
+export function useAutoRead(enabled:boolean) {
   useEffect(()=>{
     if (!enabled) return;
     const guide=document.querySelector<HTMLDialogElement>(".controls-guide");
@@ -17,12 +14,8 @@ export function useAutoRead(enabled:boolean, delay:number, advance:()=>void) {
       }
       if (stop) return;
       let active=true, lock:WakeLockSentinel|undefined;
-      const timer=window.setInterval(()=>{
-        if (active && !document.hidden && !guide?.open) step.current();
-      },delay);
       stop=()=>{
         active=false;
-        clearInterval(timer);
         if (lock && !lock.released) void lock.release().catch(()=>{});
       };
       // Browsers can refuse this for power, permission or platform reasons.
@@ -30,7 +23,7 @@ export function useAutoRead(enabled:boolean, delay:number, advance:()=>void) {
         try {
           lock=await navigator.wakeLock?.request("screen");
           if (!active && lock && !lock.released) await lock.release();
-        } catch { /* The timer remains independent of screen-lock support. */ }
+        } catch { /* Screen-lock support is optional. */ }
       })();
     };
     const hide=()=>{parked=true;sync();};
@@ -48,5 +41,5 @@ export function useAutoRead(enabled:boolean, delay:number, advance:()=>void) {
       window.removeEventListener("pageshow",show);
       stop?.();
     };
-  },[enabled,delay]);
+  },[enabled]);
 }

@@ -1,4 +1,4 @@
-import type { MusicPosition } from "../../core/sound.ts";
+import type { MusicPosition, SoundPart } from "../../core/sound.ts";
 import { decodeClip } from "./codec.ts";
 import { permitsPreload } from "../video/lookahead.ts";
 import { voiceDuration, VoiceIntegrityError, voiceFailure } from "../../core/voiceDelivery.ts";
@@ -10,7 +10,7 @@ import type { VoiceMix } from "../../core/voiceMix.ts";
 type Bus = "voice" | "se" | "bgm";
 export type ReplayResult = "ended" | "cancelled" | "failed";
 type Clock = { started: number; lengths: number[] };
-export type SoundPart={url:string;ch:number;loop:boolean;vol:number;fadeMs:number;offset?:MusicPosition;concert?:boolean};
+export type { SoundPart } from "../../core/sound.ts";
 type Concert={anchor?:number};
 type Prepared={url:string;abort:AbortController;data:Promise<AudioBuffer|null>};
 type PendingAudio={abort:AbortController;data:Promise<ArrayBuffer|null>};

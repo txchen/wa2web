@@ -4,7 +4,7 @@ import { maskName } from "../../core/mask.ts";
 import type { Runner } from "../../core/runner.ts";
 import type { Scenario } from "../../core/flow.ts";
 import type { SaveBlob } from "../io/store.ts";
-import { plateCandidates } from "../../core/cast.ts";
+import { correctedStems } from "../../core/cast.ts";
 
 import {effectiveType,network} from "../io/network.ts";
 
@@ -49,25 +49,7 @@ export function indexedPlate(m:Manifest,dest:Destination,reduced=false) {
   const url=Array.isArray(item) ? item[reduced?1:0] : item;
   if (url && /^assets\/bgs\/(?:ic_bak|bak|patch|root|ic)\/[\w%.-]+\.png$/.test(url)) return url;
 }
-// Only scan the straight-line tail of the current dialogue. Never evaluate
-// a condition or advance the VM to make a prediction. The CATCH scripts
-// are presentation-only and resume at the same instruction.
-export function upcomingScene(runner:Runner, atWait=false):Destination | undefined {
-  const {events,idx,route}=runner;
-  if (!atWait && (events[idx]?.t!=="line" || runner.paragraph+1<runner.paragraphs)) return;
-  for (let i=idx+(atWait?0:1);i<Math.min(events.length,idx+25);i++) {
-    const op=events[i];
-    switch (op.t) {
-      case "effect": case "speaker": case "filter": case "set": case "flag": case "decrement": break;
-      case "goto": case "call": return {scene:op.scene,label:op.label};
-      case "return": {
-        const frame=route.stack[route.stack.length-1];
-        return frame && {scene:frame.scene,idx:frame.idx};
-      }
-      default: return;
-    }
-  }
-}
+export { upcomingScene } from "../../core/flow.ts";
 
 // Only a live, voiced closing line may lend its playback time to the next
 // chapter. Loading a save directly on that line does not emit its voice.
@@ -109,14 +91,7 @@ export function voicedChapterExit(r:Runner):Destination|undefined {
 
 // Older saves can need artwork corrections at a fork. Apply the same
 // unambiguous fixes to the restored frame and its early requests.
-export function correctedStems(scene:string,tod:number|null|undefined,stems?:string[]|null) {
-  const candidates=plateCandidates(stems);
-  const first=candidates?.[0]?.toLowerCase();
-  if (scene==="2009" && first==="b103303") return ["b103302"];
-  if (scene==="3013" && tod===3 && first && /^b(21360|20480)2$/.test(first))
-    return [first.slice(0,-1)+"3"];
-  return candidates;
-}
+export { correctedStems } from "../../core/cast.ts";
 
 export function savedFrame(m:Manifest,blob:SaveBlob) {
   const urls=new Set<string>();

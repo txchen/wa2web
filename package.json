@@ -13,6 +13,7 @@
     "assets:verify": "node tools/verify_assets_complete.mjs",
     "assets:pack": "node tools/pack_assets.mjs",
     "assets:unpack": "node tools/unpack_assets.mjs",
+    "dist:pack": "node tools/build_dist_pack.ts",
     "test:scene-preload": "node tools/test_scene_library.mjs && node tools/test_scene_preload.mjs && node tools/test_entry_plate.mjs && node tools/test_movie_preload.mjs && node tools/test_movie_wipe.mjs && node tools/test_wait_frame.mjs",
     "test:restore": "node tools/test_save_preload.mjs && node tools/test_save_preload.mjs --slow-art && node tools/test_save_preload.mjs --stalled-art && node tools/test_save_preload.mjs --stalled-preview && node tools/test_save_preload.mjs --save-data && node tools/test_restore_preload.mjs",
     "test:cast-order": "node tools/test_cast_order.mjs",
@@ -71,6 +72,8 @@
   },
   "dependencies": {
     "@wasm-audio-decoders/ogg-vorbis": "0.1.20",
+    "hls.js": "^1.7.5",
+    "ogg-opus-decoder": "^1.7.5",
     "vue": "3.5.48"
   },
   "devDependencies": {

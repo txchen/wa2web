@@ -8,7 +8,7 @@ export default defineConfig(({ command, isPreview }) => ({
   // Runtime assets are addressed directly. Vite's public-file index and
   // chokidar would otherwise enumerate tens of thousands of voice clips.
   publicDir: command === "build" || isPreview ? "public" : false,
-  base: "/",
+  base: process.env.WA2_PACK_BUILD === "1" ? "./" : "/",
   test: { include: ["tests/**/*.test.ts"], environment: "node", silent: false },
   worker: { format: "es" },
   // Keep existing media, styles and unrelated legacy sources out of formatting.
@@ -17,6 +17,8 @@ export default defineConfig(({ command, isPreview }) => ({
     ignorePatterns: [
       "public/**",
       "dist/**",
+      "dist-pack/**",
+      ".work/**",
       "docs/**",
       "*.md",
       "src/**/*.css",
@@ -29,7 +31,7 @@ export default defineConfig(({ command, isPreview }) => ({
     ],
   },
   lint: {
-    ignorePatterns: ["public/**", "dist/**"],
+    ignorePatterns: ["public/**", "dist/**", "dist-pack/**", ".work/**"],
     rules: {
       // Save snapshots deliberately omit transient fields via rest destructuring.
       "no-unused-vars": ["error", { ignoreRestSiblings: true }],
@@ -59,6 +61,7 @@ export default defineConfig(({ command, isPreview }) => ({
       apply: "build",
       writeBundle({ dir }) {
         if (!dir) throw new Error("Missing build directory");
+        if (process.env.WA2_PACK_BUILD === "1") return;
         cpSync("public", dir, { recursive: true, mode: constants.COPYFILE_FICLONE });
       },
     },
@@ -81,6 +84,7 @@ export default defineConfig(({ command, isPreview }) => ({
   optimizeDeps: { entries: ["index.html"] },
   define: {
     __RETURN_SITES__: JSON.stringify(returnSites(resolve("public/data"))),
+    __PACK_MODE__: JSON.stringify(process.env.WA2_PACK_BUILD === "1"),
   },
   build: {
     // Resolve CSS URLs against public/, but let wa2-static-assets copy the tree once.

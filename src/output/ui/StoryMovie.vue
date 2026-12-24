@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref, computed, shallowRef, watchPostEffect, onUnmounted, onMounted } from "vue";
+import { ref, computed, shallowRef, watchPostEffect } from "vue";
 import { beginLoad } from "../io/loadStatus";
+import { attachVideoSource, type AttachedVideo } from "../video/hls";
 
 type Status = "waiting" | "playing" | "blocked" | "failed";
 
@@ -51,6 +52,7 @@ function guardSkipRepeat(stage: HTMLElement, x: number, y: number, at: number) {
 
 const props = defineProps<MovieProps>();
 const player = shallowRef<HTMLVideoElement>();
+let attachment: AttachedVideo | undefined;
 let offset = 0,
   version = 0,
   finished = false,
@@ -78,8 +80,13 @@ const play = async (reload = false) => {
   const id = ++version;
   status.value = "waiting";
   slow.value = false;
-  if (reload) v.load();
+  if (reload) {
+    if (attachment) attachment.reload();
+    else v.load();
+  }
   try {
+    if (attachment?.ready) await attachment.ready;
+    if (id !== version || finished) return;
     await v.play();
   } catch (e) {
     if (id !== version) return;
@@ -88,6 +95,18 @@ const play = async (reload = false) => {
     else failed();
   }
 };
+watchPostEffect((cleanup) => {
+  const v = player.value!;
+  const current = attachVideoSource(v, props.src, () => {
+    if (props.inactive) preloadFailed = true;
+    else failed();
+  });
+  attachment = current;
+  cleanup(() => {
+    if (attachment === current) attachment = undefined;
+    current.destroy();
+  });
+});
 watchPostEffect((cleanup) => {
   const v = player.value!;
   // Pausing alone leaves the movie buffering after a skip.
@@ -203,13 +222,6 @@ const skip = (e: MouseEvent) => {
   finish();
 };
 
-onMounted(() => {
-  const v = player.value!;
-  onUnmounted(() => {
-    v.removeAttribute("src");
-    v.load();
-  });
-});
 function down(e: PointerEvent) {
   if (!e.isPrimary) {
     if (touch) touch.cancelled = true;
@@ -294,7 +306,6 @@ function error() {
   >
     <video
       ref="player"
-      :src="src"
       playsinline
       preload="auto"
       @ended="!inactive && finish()"

@@ -2,6 +2,7 @@
 import { ref, shallowRef, watchPostEffect } from "vue";
 import { trapTab } from "../../input/focus";
 import { audio } from "../audio/audio";
+import { attachVideoSource } from "../video/hls";
 const props = defineProps<{
   src: string;
   automatic: boolean;
@@ -20,8 +21,13 @@ watchPostEffect((cleanup) => {
   let live = true,
     resume = false,
     frame = 0;
+  const attachment = attachVideoSource(video, props.src, () => {
+    if (live) failed.value = true;
+  });
   const play = async () => {
     try {
+      if (attachment.ready) await attachment.ready;
+      if (!live || document.hidden) return;
       await video.play();
     } catch (e) {
       if (!live || document.hidden) return;
@@ -64,6 +70,7 @@ watchPostEffect((cleanup) => {
   cleanup(() => {
     live = false;
     video.pause();
+    attachment.destroy();
     cancelAnimationFrame(frame);
     audio.setBgmDuck(false);
     document.removeEventListener("visibilitychange", visibility);
@@ -98,7 +105,6 @@ function toggleMute() {
   <div class="overlay startup" role="dialog" aria-modal="true" aria-label="启动影片" @keydown="trapTab">
     <video
       ref="player"
-      :src="src"
       playsinline
       preload="auto"
       @playing="paused = false"

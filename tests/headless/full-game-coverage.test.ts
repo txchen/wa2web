@@ -1,6 +1,8 @@
 import { readdirSync } from "node:fs";
+import { resolve } from "node:path";
 import { expect, test } from "vite-plus/test";
 import { extraSeries } from "../../src/core/extras";
+import { collectReachableAssets } from "../../tools/pack/reachability";
 import { advance, loadScene, manifest, Observations } from "../helpers/headlessHarness";
 import { planRoutes } from "../helpers/routePlan";
 
@@ -190,6 +192,18 @@ test("all chapter entries, choice branches, repeat gates, extras and assets", as
   const counts = Object.fromEntries(Object.entries(out.assets).map(([key, files]) => [key, files.size]));
   expect(counts).toEqual({ bg: 784, spr: 1372, bgm: 128, se: 816, voice: 45777, movie: 15 });
   const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
+
+  // Cross-check the dist-pack reachability pruner against all 48,892 runtime-observed assets.
+  const reach = collectReachableAssets(resolve("."), resolve("public"), manifest, { drop480p: true });
+  const missingObserved: string[] = [];
+  for (const set of Object.values(out.assets)) {
+    for (const url of set) {
+      const rel = decodeURIComponent(url);
+      if (!reach.reachable.has(rel)) missingObserved.push(rel);
+    }
+  }
+  expect(missingObserved).toEqual([]);
+
   console.log(
     `${out.scenes.size}/${ids.length} scenes + ${out.interludes.size} interludes; ` +
       `${routeLines} route lines (${routeParagraphs} paragraphs), ${out.lines.size} incl. standalone ` +

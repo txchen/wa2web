@@ -1,0 +1,66 @@
+{
+  "name": "compact-500m",
+  "chunkSizeMiB": 10,
+  "pruneUnused": true,
+  "dedupByHash": true,
+  "audio": {
+    "format": "opus",
+    "voice": {
+      "bitrate": "12k",
+      "application": "voip",
+      "channels": 1,
+      "compressionLevel": 10
+    },
+    "bgm": {
+      "bitrate": "48k",
+      "application": "audio",
+      "compressionLevel": 10
+    },
+    "se": {
+      "short": {
+        "maxSec": 30,
+        "bitrate": "32k",
+        "application": "audio",
+        "compressionLevel": 10
+      },
+      "mid": {
+        "maxSec": 120,
+        "bitrate": "24k",
+        "application": "audio",
+        "compressionLevel": 10
+      },
+      "long": {
+        "bitrate": "32k",
+        "application": "audio",
+        "compressionLevel": 10
+      }
+    }
+  },
+  "images": {
+    "bgs": {
+      "format": "avif",
+      "crf": 32,
+      "preset": 6,
+      "alphaFallback": {
+        "format": "webp",
+        "quality": 72,
+        "effort": 6
+      }
+    },
+    "sprites": {
+      "format": "webp",
+      "quality": 72,
+      "effort": 6
+    }
+  },
+  "movies": {
+    "mode": "hls-lazy",
+    "drop480p": true,
+    "codec": "av1",
+    "crf": 34,
+    "preset": 6,
+    "audioCodec": "aac",
+    "audioBitrate": "96k",
+    "hlsTimeSec": 6
+  }
+}

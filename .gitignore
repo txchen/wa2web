@@ -27,6 +27,8 @@ node_modules/
 *.sav
 
 # Archived inputs, transcoding scratch space and exploratory tools
+/.work/
+/dist-pack/
 /archive/
 /tools/shots/
 /tools/_*.py

@@ -7,6 +7,17 @@ Forked from [CharAznable98/white-album-2-web](https://github.com/CharAznable98/w
 
 支持桌面端、移动端与全程游戏手柄游玩，完整收录 IC、CC、Coda、追加故事与两部特典电子小说。本地版本提供简体中文文本并保留原版全程语音，可在「系统设置」中自定义字号、字体、窗口样式与分角色音量。
 
+## 与原版的主要区别
+
+| 维度 | 原版 (`CharAznable98/white-album-2-web`) | 本分支 (`wa2web`) |
+| --- | --- | --- |
+| **架构与工程化** | 传统混合式前端结构 | 重构为严格解耦的三层架构 `src/{input,core,output}` + Vue 3 + TypeScript + Vite+（`vp`）；核心剧本虚拟机（`src/core/`）零 DOM、零框架依赖，层边界由脚本自动校验 |
+| **全程手柄支持** | 以键鼠 / 触控为主 | 新增 100% 纯手柄操控，覆盖标题页、阅读、分支选择、存档管理、回想画廊与系统设置（含 `npm run test:gamepad` 回归） |
+| **体积与分块流媒体打包** | 直接部署未分块原始资源（约 `4.4 GiB` 压缩母版 / `5.1 GiB` 展开资源，超 5 万个零散文件） | 新增非破坏性、配置驱动的 `npm run dist:pack` 流水线（Opus 音频含 `20 kbps` 语音 + AVIF/WebP 图像 + 无损 Gzip 文本分块 + 720p AV1 fMP4 HLS 按需影片与离线自动跳过），总包约 **`1.19 GiB`**（核心 **`40`** 个 20 MiB 不可变分块约 **`773 MiB`**），Service Worker 透明解压缓存 |
+| **通用外部宿主集成** | 紧耦合单一部署形态 | 提供 `WA2_EXTERNAL_SW` / `--external-sw`、`__WA2_BEFORE_BOOT__`、`wa2:storage-change` 与 `__WA2_PROFILE__` 钩子，无需修改源码即可接入自定义 Service Worker、鉴权或云存档服务 |
+| **范围聚焦与工具链** | 多语种脚本与原版云存档耦合，工具链含额外依赖 | 聚焦简体中文文本（完整保留日语全程语音与 IC / CC / Coda / 追加故事 / 两部特典小说），纯 Node.js / TypeScript 工具链（零 Python 依赖），移除遗留多语种与原版云存档耦合 |
+| **秒级无头自动化验证** | 依赖手工或浏览器端验证 | 新增 `npm run test:endings`（数秒内穷举 **22,926** 个可达决策状态，验证全部 **11 个结局 + 2 个跨篇衔接**与 IC → CC → Coda 完整连续通关）、`npm run test:headless`（覆盖全剧本 **71,135 行**与打包流水线）及 `npm run test:gamepad` |
+
 ## 界面预览
 
 ![标题画面](docs/screenshots/01-title.webp)

@@ -59,6 +59,8 @@ try {
   assert.match(await image.getAttribute("src"),/\/bak\/b100700\.png$/);
   await page.keyboard.press("ArrowRight");
   assert.match(await image.getAttribute("src"),/\/bak\/b101300\.png$/);
+  await image.dispatchEvent("keydown",{key:"Escape",repeat:true});
+  assert(await page.locator(".album-photo").isVisible(),"held Escape closed the lightbox");
   await page.keyboard.press("Escape");
   await button("IC").click();
   await button("音乐").click();
@@ -66,6 +68,14 @@ try {
   await page.getByText("播放中",{exact:true}).waitFor();
   await button("停止播放").click();
   await page.getByText("选择曲目试听").waitFor();
+  await button("影片").click();
+  await button("游戏开场").click();
+  const film=page.locator(".album-overlay video");
+  await film.waitFor();
+  await film.dispatchEvent("keydown",{key:"Enter",repeat:true});
+  assert(await film.isVisible(),"held Enter closed the movie");
+  await page.keyboard.press("Escape");
+  await film.waitFor({state:"detached"});
   for (const [width,height] of [[320,568],[390,844],[844,390],[768,1024],[1366,768]]) {
     await page.setViewportSize({width,height});
     for (const category of ["CG","场景","音乐"]) {

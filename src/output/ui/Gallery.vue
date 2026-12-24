@@ -158,6 +158,7 @@ function move(step: number) {
   if (zoom.value !== null) zoom.value = (zoom.value + step + pictures.value.length) % pictures.value.length;
 }
 function key(e: KeyboardEvent) {
+  if (e.repeat || e.defaultPrevented) return;
   if (film.value) {
     if (e.key !== "Escape" && (![" ", "Enter"].includes(e.key) || e.target instanceof HTMLButtonElement))
       return;

@@ -9,6 +9,7 @@ export default defineConfig(({ command, isPreview }) => ({
   // chokidar would otherwise enumerate tens of thousands of voice clips.
   publicDir: command === "build" || isPreview ? "public" : false,
   base: "/",
+  test: { include: ["tests/**/*.test.ts"], environment: "node", silent: false },
   worker: { format: "es" },
   // Keep existing media, styles and unrelated legacy sources out of formatting.
   fmt: {

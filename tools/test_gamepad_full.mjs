@@ -202,6 +202,15 @@ try {
   await press(B);
   await gone(".album-overlay");
   assert(await focused(button("回想")));
+  await choose(button("手册"));
+  const sections = find('select[aria-label="手册目录"]');
+  await sections.waitFor();
+  await press(RB);
+  assert.equal(await sections.inputValue(),"spec");
+  await press(LB);
+  assert.equal(await sections.inputValue(),"first");
+  await press(B);
+  await gone(".manual-panel");
   assert.deepEqual(errors,[]);
   console.log("Controller-only journey passed: startup, story, skip guards, voice, history, settings, saves, guide and gallery");
 } finally {

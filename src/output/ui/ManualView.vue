@@ -70,7 +70,7 @@ function loaded(e: Event) {
     <div class="panel manual-panel" role="dialog" aria-modal="true" aria-label="手册">
       <header>
         <h2>中文手册</h2>
-        <select aria-label="手册目录" ref="index" v-model="page">
+        <select data-pad-tabs aria-label="手册目录" ref="index" v-model="page">
           <option v-for="[id, title] in pages" :key="id" :value="id">{{ title }}</option>
         </select>
         <button ref="close" v-focus @click="onClose">关闭</button>

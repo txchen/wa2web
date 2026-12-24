@@ -30,7 +30,7 @@ try {
         masks.add(this.canvas);
       }
       if (op==="copy" && masks.has(img)) prepared.add(this.canvas);
-      const secondSky=/\/B980100\.png$/.test(img.src);
+      const secondSky=img.src.endsWith("/B980100.png");
       if (secondSky && (op==="source-out" || op==="source-in") &&
           prepared.delete(this.canvas)) clipped.set(this.canvas,op==="source-out"?"early":"late");
       if (op==="source-over" && clipped.has(img)) {
@@ -38,7 +38,7 @@ try {
         window.sky.blends++;
         clipped.delete(img);
       }
-      if (this.canvas.isConnected && /\/b106002\.png$/.test(img.src)) window.sky.first??=performance.now();
+      if (this.canvas.isConnected && img.src.endsWith("/b106002.png")) window.sky.first??=performance.now();
       if (secondSky) window.sky.second??=performance.now();
       return result;
     };

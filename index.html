@@ -21,7 +21,7 @@
     <link rel="apple-touch-icon" href="favicon.png" />
     <link rel="manifest" href="app.webmanifest" />
     <script>
-      // React cannot offer recovery if its own hashed entry failed.
+      // The app cannot offer recovery if its own hashed entry failed.
       (() => {
         const pending = new Set();
         const scheduled = new WeakSet();
@@ -85,6 +85,6 @@
     <div id="root"><div aria-hidden="true" style="position:fixed;inset:0;background:#141019;display:grid;place-items:center"><svg width="38" height="38" viewBox="0 0 40 40" fill="none" stroke="#b8ddec" stroke-width="2" stroke-linecap="round"><path d="M20 3a17 17 0 1 1-17 17"><animateTransform attributeName="transform" type="rotate" from="0 20 20" to="360 20 20" dur="1.2s" repeatCount="indefinite"/></path></svg></div></div>
     <button id="retry-entry" hidden aria-label="重试" style="position:fixed;top:45%;left:calc(50% - 24px);width:48px;height:48px;border-radius:50%;border:1px solid #b8ddec;background:#14314f;color:white;font-size:28px;z-index:9999">↻</button>
     <noscript>需要启用 JavaScript 才能运行本作（WHITE ALBUM 2 web port）。</noscript>
-    <script type="module" src="/src/main.tsx"></script>
+    <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

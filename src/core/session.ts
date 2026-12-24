@@ -178,7 +178,7 @@ export class GameSession {
       const r=new Runner();
       const route=structuredClone(transition?.route ?? blob?.route ?? newRoute());
       const flags=this.io.flags?.()??[];
-      if (!transition && /^3/.test(id) && !route.flags.includes(21) && !flags.includes(21)) route.preview=true;
+      if (!transition && id.startsWith("3") && !route.flags.includes(21) && !flags.includes(21)) route.preview=true;
       // Replay a pending choice under exactly the original conditions.
       if (!this.pendingChoice) route.flags=[...new Set([...route.flags,...flags])];
       if (!transition && route.preview) this.io.toast?.("终章预览 · 本次通关标记仅保存在此路线中");

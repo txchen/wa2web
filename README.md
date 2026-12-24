@@ -27,7 +27,7 @@ Forked from [CharAznable98/white-album-2-web](https://github.com/CharAznable98/w
 
 ## 本地开发
 
-项目使用 React、TypeScript 和 Vite。请安装 Node.js 24，在项目根目录运行 `npm ci`。游戏资源不随仓库提供，首次启动前请选择一种方式准备 `public/`：
+项目使用 Vue 3、TypeScript 和 Vite+（`vp`）。请安装 Node.js 24.11 或更高的 24.x 版本，在项目根目录运行 `npm ci`。游戏资源不随仓库提供，首次启动前请选择一种方式准备 `public/`：
 
 - 已有 `../wa2web-assets.tar.zst`：运行 `npm run assets:unpack`。
 - 从线上站点同步：运行 `npm run assets:sync`。
@@ -35,6 +35,7 @@ Forked from [CharAznable98/white-album-2-web](https://github.com/CharAznable98/w
 运行 `npm run dev`，打开终端显示的本地网址。
 
 - 直接编辑 `public/data/scripts/root/*.txt`（文本）或 `public/data/scenario/*.json`（场景指令），[更新清单](docs/FLOW.md#修改剧本)后运行 `node tools/check_scenes.mjs` 和 `npm run test:story`。
+- `npm run check` 检查格式、代码规范与 Vue 类型；`npm run fmt` 格式化代码。
 - `npm run build` 生成可部署的 `dist/`。
 
 ## Asset Overlay Workflow

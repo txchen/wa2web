@@ -1,0 +1,263 @@
+<script setup lang="ts">
+import { onMounted, onUnmounted, watch, watchEffect, shallowRef, ref, onErrorCaptured, nextTick } from "vue";
+import Controls from "./output/ui/Controls.vue";
+import BootScreen from "./output/ui/BootScreen.vue";
+import { loadManifest, movieUrl, type Manifest } from "./output/io/manifest";
+import { SceneLibrary } from "./output/io/scenes";
+import { clearPendingChoice, pendingChoice, type PendingChoice } from "./output/io/pendingChoice";
+import { permitsPreload, watchPreload } from "./output/video/lookahead";
+import { audio } from "./output/audio/audio";
+import {
+  loadSettings,
+  readAuto,
+  rememberTab,
+  resumeTab,
+  saveSettings,
+  type Settings,
+} from "./output/io/store";
+import GameView from "./output/ui/GameView.vue";
+import { legacyScene, readerScene, setReaderScene } from "./input/browserBack";
+import Title from "./output/ui/Title.vue";
+import SettingsPanel from "./output/ui/Overlays.vue";
+import ManualView from "./output/ui/ManualView.vue";
+import Gallery from "./output/ui/Gallery.vue";
+
+const screen = ref<"boot" | "title" | "game">("boot");
+const manifest = shallowRef<Manifest | null>(null);
+const settings = shallowRef(loadSettings());
+const start = shallowRef<{
+  selection?: PendingChoice;
+  prepared?: SceneLibrary;
+  session: number;
+  scene: string;
+  idx: number;
+  blob?: import("./output/io/store").SaveBlob | null;
+} | null>(null);
+
+let titleLibrary: SceneLibrary | undefined;
+function prepare(id: string) {
+  if (!manifest.value || !permitsPreload() || document.querySelector(".startup video")) return;
+  const library = (titleLibrary ??= new SceneLibrary(manifest.value));
+  library.prepare(id);
+}
+watch(screen, (page, _, cleanup) => {
+  if (page === "title") cleanup(watchPreload(() => titleLibrary?.cancelPending()));
+});
+onUnmounted(() => titleLibrary?.cancelPending());
+const overlay = ref<"gallery" | "settings" | "manual" | null>(null);
+let trigger: HTMLElement | null;
+function openOverlay(name: NonNullable<typeof overlay.value>) {
+  trigger = document.activeElement as HTMLElement | null;
+  overlay.value = name;
+}
+function closeOverlay() {
+  overlay.value = null;
+  nextTick(() => trigger?.focus());
+}
+const failed = ref(false);
+onErrorCaptured((err) => {
+  if (screen.value !== "game" || failed.value) return;
+  console.error(err);
+  failed.value = true;
+  return false;
+});
+function reload() {
+  window.location.reload();
+}
+function changeSettings(next: Settings) {
+  settings.value = next;
+  saveSettings(next);
+}
+const bootErr = ref<string | null>(null);
+const bootTick = ref(0);
+watchEffect((cleanup) => {
+  if (!bootErr.value || manifest.value || bootTick.value !== 0) return;
+  const resume = () => {
+    if (navigator.onLine !== false) bootTick.value = 1;
+  };
+  const timer = setTimeout(resume, 4000);
+  window.addEventListener("online", resume, { once: true });
+  cleanup(() => {
+    clearTimeout(timer);
+    window.removeEventListener("online", resume);
+  });
+});
+watch(
+  bootTick,
+  (_, __, cleanup) => {
+    let live = true;
+    cleanup(() => {
+      live = false;
+    });
+    bootErr.value = null;
+    loadManifest()
+      .then((m) => {
+        if (!live) return;
+        manifest.value = m;
+        // A fresh navigation to the same address may copy history.state.
+        // Only session restoration and browser traversal resume the reader.
+        const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+        const hs =
+          legacyScene() ?? (nav?.type === "reload" || nav?.type === "back_forward" ? readerScene() : null);
+        if (hs && /^[1235]\d{3}(?:_\d+)*$/.test(hs) && m.scripts.root.includes(hs)) {
+          const resume = resumeTab(hs);
+          begin(hs, resume?.idx, resume, pendingChoice(m, resume));
+        } else {
+          clearPendingChoice();
+          setReaderScene(null);
+          screen.value = "title";
+        }
+      })
+      .catch((e: unknown) => {
+        if (!live) return;
+        bootErr.value = e instanceof Error ? e.message : String(e);
+        screen.value = "title";
+      });
+  },
+  { immediate: true },
+);
+watchEffect(() => {
+  const { bgm, se, voice, voiceMix } = settings.value;
+  audio.volumes = { bgm, se, voice };
+  audio.configureVoices(manifest.value?.sound.voiceRoles, voiceMix);
+  audio.applyVolumes();
+});
+// battery: pause the audio graph while the tab is hidden
+onMounted(() => {
+  let parked = false;
+  const onVis = () => {
+    if (parked || document.hidden) audio.suspend();
+    else audio.resume();
+  };
+  const hide = () => {
+    parked = true;
+    onVis();
+  };
+  const show = () => {
+    parked = false;
+    onVis();
+  };
+  window.addEventListener("pagehide", hide);
+  window.addEventListener("pageshow", show);
+  document.addEventListener("visibilitychange", onVis);
+  // A restored tab may have been opened without a user gesture.
+  const unlock = () => {
+    if (!parked) audio.resume();
+  };
+  document.addEventListener("pointerup", unlock, true);
+  document.addEventListener("keydown", unlock, true);
+  onUnmounted(() => {
+    document.removeEventListener("visibilitychange", onVis);
+    window.removeEventListener("pagehide", hide);
+    window.removeEventListener("pageshow", show);
+    document.removeEventListener("pointerup", unlock, true);
+    document.removeEventListener("keydown", unlock, true);
+  });
+});
+
+function begin(
+  scene: string,
+  idx = 0,
+  blob?: import("./output/io/store").SaveBlob | null,
+  selection?: PendingChoice,
+) {
+  audio.ensure();
+  audio.resume();
+  if (!selection) clearPendingChoice();
+  setReaderScene(scene);
+  const prepared = titleLibrary;
+  titleLibrary = undefined;
+
+  start.value = { scene, idx, blob, prepared, selection, session: (start.value?.session ?? 0) + 1 };
+  screen.value = "game";
+}
+function resumeAuto() {
+  const s = readAuto();
+  if (s) begin(s.scene, s.idx, s);
+}
+function exit() {
+  failed.value = false;
+  clearPendingChoice();
+  rememberTab(null);
+  setReaderScene(null);
+  screen.value = "title";
+}
+// Old bookmarks remain valid. Adjacent legacy entries can have the
+// same visible address after the incoming fragment has been consumed.
+watch(manifest, (manifest, _, cleanup) => {
+  if (!manifest) return;
+  const navigate = (event: Event) => {
+    const id = event.type === "hashchange" ? legacyScene() : (event as CustomEvent).detail;
+    if (id === null) return exit();
+    if (typeof id !== "string") return;
+    if (manifest.scripts.root.includes(id)) begin(id);
+    else setReaderScene(readerScene());
+  };
+  window.addEventListener("hashchange", navigate);
+  window.addEventListener("wa2-traverse", navigate);
+  cleanup(() => {
+    window.removeEventListener("hashchange", navigate);
+    window.removeEventListener("wa2-traverse", navigate);
+  });
+});
+</script>
+
+<template>
+  <Controls>
+    <div v-if="bootErr && !manifest" class="overlay">
+      <div class="panel" role="alertdialog" aria-modal="true" aria-label="载入失败">
+        <h2>载入失败</h2>
+        <p class="dim">{{ bootErr }}</p>
+        <div class="row"><button v-focus @click="bootTick++">重试</button></div>
+      </div>
+    </div>
+    <BootScreen v-else-if="screen === 'boot' || !manifest" />
+    <div v-else class="app">
+      <Title
+        v-if="screen === 'title'"
+        :scenes="manifest.scripts.root"
+        :startup="movieUrl(manifest, 0)"
+        :first-visit="!start"
+        @prepare="prepare"
+        @new="begin('1001')"
+        @continue="(s) => begin(s.scene, s.idx, s)"
+        @chapter="begin"
+        @gallery="openOverlay('gallery')"
+        @extra="begin"
+        @auto="resumeAuto"
+        @settings="openOverlay('settings')"
+        @manual="openOverlay('manual')"
+      />
+      <div v-else-if="failed" class="overlay">
+        <div class="panel">
+          <h2>画面出现异常，请重新载入</h2>
+          <div class="row">
+            <button @click="exit">返回标题</button><button @click="reload">刷新页面</button>
+          </div>
+        </div>
+      </div>
+      <GameView
+        v-else-if="start"
+        :key="start.session"
+        :prepared="start.prepared"
+        :manifest="manifest"
+        :start-scene="start.scene"
+        :start-idx="start.idx"
+        :start-blob="start.blob"
+        :start-selection="start.selection"
+        :settings="settings"
+        @exit="exit"
+        @settings="openOverlay('settings')"
+      />
+      <Gallery v-if="overlay === 'gallery'" :manifest="manifest" @close="closeOverlay" />
+      <SettingsPanel
+        v-if="overlay === 'settings'"
+        :manifest="manifest"
+        :settings="settings"
+        @change="changeSettings"
+        @close="closeOverlay"
+      />
+      <ManualView v-if="overlay === 'manual'" @close="closeOverlay" />
+    </div>
+  </Controls>
+</template>

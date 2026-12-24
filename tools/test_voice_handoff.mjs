@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import {existsSync} from "node:fs";
 import {chromium,firefox,webkit} from "playwright-core";
-import {createServer} from "vite";
+import {createServer} from "vite-plus";
 
 const server=process.env.BASE?null:await createServer({
   server:{host:"127.0.0.1",port:0,hmr:false,watch:null},logLevel:"error",

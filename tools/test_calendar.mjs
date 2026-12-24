@@ -70,16 +70,14 @@ console.log("Calendar events, chapter artwork, explicit weekdays and story dates
 
 if (process.argv.includes("--browser")) {
   const { chromium }=await import("playwright-core");
-  const { build }=await import("esbuild");
-  const {outputFiles}=await build({
-    stdin:{contents:[
-      'import { createRoot } from "react-dom/client";',
-      'import { Calendar } from "./src/output/ui/Calendar.tsx";',
-      'const root=createRoot(document.querySelector(".stage"));',
-      'window.show=(card,compact)=>root.render(<Calendar card={card} reduced compact={compact}/>);'
-    ].join("\n"),loader:"tsx",resolveDir:process.cwd()},
-    bundle:true,write:false,outfile:"calendar-test.js",jsx:"automatic",
-  });
+  const { bundleComponent }=await import("./bundle_component.mjs");
+  const outputFiles=await bundleComponent(`
+    import { createApp, h, shallowRef } from "vue";
+    import Calendar from "./src/output/ui/Calendar.vue";
+    const props=shallowRef();
+    createApp({render:()=>props.value && h(Calendar,props.value)}).mount(".stage");
+    window.show=(card,compact)=>{ props.value={card,compact,reduced:true}; };
+  `);
   const executablePath=process.env.CHROME || [
     "C:/Program Files/Google/Chrome/Application/chrome.exe",
     "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",

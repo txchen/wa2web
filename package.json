@@ -1,12 +1,14 @@
 {
   "name": "white-album-2-web",
-  "private": true,
   "version": "1.0.0",
+  "private": true,
   "license": "LicenseRef-MITNC-1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "node tools/check_scenes.mjs && tsc -b && vite build",
+    "dev": "vp dev",
+    "build": "vp build",
+    "check": "vp check && vue-tsc --noEmit",
+    "fmt": "vp fmt",
     "assets:sync": "node tools/sync_live_assets.mjs",
     "assets:verify": "node tools/verify_assets_complete.mjs",
     "assets:pack": "node tools/pack_assets.mjs",
@@ -21,8 +23,8 @@
     "test:wipe-skip": "node tools/test_wipe_skip.mjs",
     "test:movie-song": "node tools/test_movie_song.mjs",
     "test:voiced-exit": "node tools/test_voiced_exit.mjs",
-    "preview": "vite preview",
-    "test": "node tools/test_arch_boundaries.mjs && node tools/test_session_headless.mjs && node tools/check_scenes.mjs && tsc --noEmit && node tools/test_chinese.mjs && npm run test:images && npm run test:audio && node tools/test_store.mjs && node tools/test_glyph_save.mjs && node tools/test_legacy_routes.mjs && node tools/test_profile.mjs && node tools/test_journey.mjs && node tools/test_dialogue.mjs && node tools/test_passages.mjs && node tools/test_interludes.mjs && npm run test:effects && node tools/test_timing.mjs && npm run test:weather && node tools/test_story.mjs && node tools/test_rewind.mjs && node tools/test_transitions.mjs && node tools/test_camera_wait.mjs && node tools/test_manual_saves.mjs && node tools/test_sound_saves.mjs && node tools/test_pacing.mjs && node tools/test_calendar.mjs && node tools/test_cast.mjs && node tools/test_builtin_wipes.mjs",
+    "preview": "vp preview",
+    "test": "node tools/test_arch_boundaries.mjs && node tools/test_session_headless.mjs && node tools/check_scenes.mjs && vue-tsc --noEmit && node tools/test_chinese.mjs && npm run test:images && npm run test:audio && node tools/test_store.mjs && node tools/test_glyph_save.mjs && node tools/test_legacy_routes.mjs && node tools/test_profile.mjs && node tools/test_journey.mjs && node tools/test_dialogue.mjs && node tools/test_passages.mjs && node tools/test_interludes.mjs && npm run test:effects && node tools/test_timing.mjs && npm run test:weather && node tools/test_story.mjs && node tools/test_rewind.mjs && node tools/test_transitions.mjs && node tools/test_camera_wait.mjs && node tools/test_manual_saves.mjs && node tools/test_sound_saves.mjs && node tools/test_pacing.mjs && node tools/test_calendar.mjs && node tools/test_cast.mjs && node tools/test_builtin_wipes.mjs",
     "test:panels": "node tools/test_panels.mjs",
     "test:novel": "node tools/test_passages.mjs && node tools/test_novel_ui.mjs",
     "test:effects": "node tools/test_exposure.mjs && node tools/test_exposure_native.mjs && node tools/test_overlays.mjs && node tools/test_overlay_geometry.mjs && node tools/test_overlay_refresh.mjs && node tools/test_blend.mjs",
@@ -67,15 +69,20 @@
   },
   "dependencies": {
     "@wasm-audio-decoders/ogg-vorbis": "0.1.20",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "vue": "3.5.48"
   },
   "devDependencies": {
-    "@types/react": "^18.3.12",
-    "@types/react-dom": "^18.3.1",
-    "@vitejs/plugin-react": "^4.3.4",
-    "playwright-core": "^1.66.0",
-    "typescript": "^5.6.3",
-    "vite": "^5.4.11"
+    "@vitejs/plugin-vue": "6.1.2",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.1",
+    "typescript": "6.0.3",
+    "vite-plus": "1.11.1",
+    "vue-tsc": "3.4.4"
+  },
+  "overrides": {
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4001"
+  },
+  "allowScripts": {
+    "esbuild": true
   }
 }

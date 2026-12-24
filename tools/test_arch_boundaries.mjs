@@ -40,6 +40,7 @@ for (const layer of ["core", "input"]) {
   for (const entry of readdirSync(root, { recursive:true, withFileTypes:true })) {
     if (!entry.isFile()) continue;
     const file = join(entry.parentPath, entry.name);
+    assert(!/\.(?:vue|[jt]sx)$/.test(entry.name), `${file}: UI file in ${layer}`);
     const words = tokens(readFileSync(file, "utf8"));
     for (const [i, word] of words.entries()) {
       // A save's history field (declaration or destructuring) isn't the browser global.
@@ -51,6 +52,7 @@ for (const layer of ["core", "input"]) {
       if (dynamic) assert(/^["'`]/.test(word) && words[i+1] === ")", `${file}: nonliteral import`);
       if (!/^["'`]/.test(word)) continue;
       const spec = word.slice(1,-1);
+      assert(!/^(?:react(?:-dom)?|vue|@vue)(?:\/|$)|\.vue$/.test(spec), `${file}: framework import ${spec}`);
       const target = spec.startsWith("/src/") ? resolve("." + spec) : resolve(dirname(file), spec);
       if (layer === "core") {
         assert(/^\.\.?\//.test(spec) && target.startsWith(root + sep), `${file}: ${spec}`);

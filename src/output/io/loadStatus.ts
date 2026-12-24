@@ -37,7 +37,7 @@ export function beginLoad(kind:LoadKind,path:string) {
   };
   owners.add(finish);
   let item:Entry={id,kind,path:path.split(/[?#]/,1)[0].split("/").pop()!.slice(0,96),started:performance.now(),finish};
-  // A fast cache hit must never flash on screen or trigger React renders.
+  // A fast cache hit must never flash on screen or trigger UI renders.
   const reveal=()=>{active.set(id,item);publish();};
   timer=setTimeout(reveal,550);
   return {finish,

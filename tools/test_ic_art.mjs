@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import {existsSync,readFileSync} from "node:fs";
 import {chromium} from "playwright-core";
-import {preview} from "vite";
+import {preview} from "vite-plus";
 import {assetScope,bgUrl,spriteUrl} from "../src/output/io/manifest.ts";
 import { maskName } from "../src/core/mask.ts";
 
@@ -39,7 +39,7 @@ for (const id of manifest.scripts.root) {
 }
 assert(scenes && cuts && clears && actors && layers && masks);
 const originals=paths.size;
-if (manifest.savePreviews) for (const url of [...paths]) {
+if (manifest.savePreviews) for (const url of paths) {
   if (/\/bgs\/(?:ic_)?bak\/b\d+\.png$/i.test(url))
     paths.add(url.replace("/bgs/","/save-previews/").replace(/\.png$/,".webp"));
 }

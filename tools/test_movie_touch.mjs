@@ -64,7 +64,7 @@ async function run(width,height,mode) {
       assert(b.at-a.at<260,"test failed to send a rapid second touch");
       if(width<height) assert.equal(b.target,"menu","test missed the overlapping toolbar control");
       assert(!second.menu && first.pc===second.pc && first.video===second.video,
-        "Touch escaped the movie: "+JSON.stringify({build,...second}));
+        "Touch escaped the movie: "+JSON.stringify({width,height,mode,...second}));
       await p.touchscreen.tap(width/2,height/2);
       if(consecutive) await p.locator(".videohole").waitFor({state:"detached"});
       else {
@@ -75,7 +75,7 @@ async function run(width,height,mode) {
       }
     }
     assert.deepEqual(errors,[]);
-    console.log(build??"development",width+"x"+height,mode,"ok");
+    console.log(width+"x"+height,mode,"ok");
   } finally {await p.context().close()}
 }
 

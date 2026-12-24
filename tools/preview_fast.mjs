@@ -1,8 +1,8 @@
 /** Build only the application in memory and serve media read-only from public/. */
-import { build, preview } from "vite";
+import { build, preview } from "vite-plus";
 
 export async function previewFast(port = 4175, {productionMedia=false}={}) {
-  const bundle = await build({ publicDir: false, build: { write: false }, logLevel: "error" });
+  const bundle = await build({ build: { write: false }, logLevel: "error" });
   const files = new Map(bundle.output.map(output => ["/" + output.fileName, output]));
   const outDir=productionMedia?"dist":"public";
   const contentTypes = { html: "text/html", js: "text/javascript", css: "text/css",json:"application/json" };

@@ -61,7 +61,7 @@ try {
         wipe.paint(screen,incoming.canvas,t/fade,old.canvas);
         if (screen.globalAlpha!==1) throw Error("leaked alpha");
         const column=screen.getImageData(600,0,1,720).data;
-        frames.push([Math.floor(t+1e-8),samples.map(y=>[...column.slice(4*y,4*y+3)])]);
+        frames.push([Math.floor(t+1e-8),samples.map(y=>Array.from(column.subarray(4*y,4*y+3)))]);
       }
       return {rate,frames};
     });

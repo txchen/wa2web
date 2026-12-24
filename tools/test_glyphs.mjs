@@ -2,7 +2,7 @@
 // on this host, then check the raster of every non-space scenario character.
 import assert from "node:assert/strict";
 import {chromium,firefox,webkit} from "playwright-core";
-import {createServer} from "vite";
+import {createServer} from "vite-plus";
 import {readFileSync,existsSync} from "node:fs";
 import {cleanText} from "../src/core/text.ts";
 const data=path=>readFileSync("public/data/"+path,"utf8");

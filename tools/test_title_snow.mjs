@@ -1,20 +1,16 @@
 /** Isolated Chrome check using the actual snow atlas. No title or story art. */
 import assert from "node:assert/strict";
 import { existsSync,readFileSync } from "node:fs";
-import { build } from "esbuild";
+import { bundleComponent } from "./bundle_component.mjs";
 import { chromium } from "playwright-core";
 
-const bundle=await build({
-  stdin:{resolveDir:process.cwd(),loader:"tsx",contents:`
-    import {createRoot} from "react-dom/client";
-    import {StrictMode} from "react";
-    import {TitleSnow} from "./src/output/ui/TitleSnow";
-    const root=createRoot(document.querySelector("main"));
-    root.render(<StrictMode><TitleSnow /></StrictMode>);
-    window.unmount=()=>root.unmount();
-  `},
-  jsx:"automatic",bundle:true,write:false,
-});
+const [bundle] = await bundleComponent(`
+  import {createApp} from "vue";
+  import TitleSnow from "./src/output/ui/TitleSnow.vue";
+  const app=createApp(TitleSnow);
+  app.mount("main");
+  window.unmount=()=>app.unmount();
+`);
 const browser=await chromium.launch({executablePath:process.env.CHROME??[
   "C:/Program Files/Google/Chrome/Application/chrome.exe",
   "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
@@ -55,7 +51,7 @@ try {
         return draw.apply(this,args);
       };
     });
-    await page.addScriptTag({content:bundle.outputFiles[0].text});
+    await page.addScriptTag({content:bundle.text});
     await page.waitForFunction(()=>window.sizes?.length>0);
     const pixels=await page.evaluate(()=>{
       const canvas=document.querySelector("canvas.title-snow[aria-hidden=true]");

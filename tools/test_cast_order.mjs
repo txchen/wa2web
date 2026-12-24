@@ -60,7 +60,7 @@ try {
         await new Promise(requestAnimationFrame);
       }
       if(stage.loadingPlate) throw Error("synthetic texture not ready");
-      results.push([40,400,912,1200].map(x=>[...ctx.getImageData(x,480,1,1).data.slice(0,3)]));
+      results.push([40,400,912,1200].map(x=>Array.from(ctx.getImageData(x,480,1,1).data.subarray(0,3))));
     }
     return results;
   },[first,raised,state(legacy),reused]);

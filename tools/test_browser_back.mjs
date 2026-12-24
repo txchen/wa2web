@@ -48,7 +48,9 @@ async function nested(browser) {
   await waitClear(p);
   assert.deepEqual(await p.evaluate(()=>history.state),{foreign:12,__wa2Choice:"test",__wa2Scene:"2003"});
   assert.equal(await p.evaluate(()=>window.__wa2.idx),before.idx);
-  // The wide action strip opens saves directly, whereas the menu nests them.
+  // At 844×390 the five-button rail has no load button. Exercise both
+  // direct and nested saves on the wide strip after the phone rotation.
+  await p.setViewportSize({width:1024,height:768});
   await tap(p,"读档");
   await p.locator(".save-overlay").waitFor();
   await p.goBack();

@@ -36,7 +36,7 @@ function save({scene,idx,next,bg,width}) {
 }
 
 async function run(example,mode) {
-  const {scene,idx,next,width}=example;
+  const {idx,next,width}=example;
   const target=physical(example.target);
   const phone=width===768;
   // Disable artwork fades so both scenarios isolate the network delay.

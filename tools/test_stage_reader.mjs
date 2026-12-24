@@ -1,6 +1,6 @@
 // Use the production build and a real socket. Browser-side cancellation
 // alone cannot prove that the upstream stopped sending the discarded plate.
-import {preview} from "vite";
+import {preview} from "vite-plus";
 import {existsSync,readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 import {chromium,firefox,webkit} from "playwright-core";

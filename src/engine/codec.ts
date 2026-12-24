@@ -2,17 +2,6 @@
 type Pcm = {failed?:boolean; channelData:Float32Array[]; sampleRate:number; samplesDecoded:number};
 
 let waitingForControl=false;
-function cacheFirstDecoder(url:string) {
-  const sw=globalThis.navigator?.serviceWorker;
-  if (!sw || sw.controller || waitingForControl) return;
-  waitingForControl=true;
-  // The first worker can start before clients.claim(). Reuse its HTTP
-  // cache entry through the new controller for subsequent offline workers.
-  sw.addEventListener("controllerchange",()=>{
-    if (sw.controller) void fetch(url,{cache:"force-cache"}).then(r=>r.arrayBuffer()).catch(()=>{});
-  },{once:true});
-}
-
 function vorbis(context:AudioContext,raw:ArrayBuffer,signal:AbortSignal):Promise<AudioBuffer> {
   return new Promise((resolve,reject)=>{
     // Resolve the bundled URL only on fallback. Plain Node imports used by
@@ -21,7 +10,6 @@ function vorbis(context:AudioContext,raw:ArrayBuffer,signal:AbortSignal):Promise
       eager:true,query:"?worker&url",import:"default",
     })["./vorbis.worker.ts"];
     const worker=new Worker(url,{type:"module"});
-    cacheFirstDecoder(url);
     const close=()=>{
       clearTimeout(timeout);
       signal.removeEventListener("abort",cancel);

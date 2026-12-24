@@ -123,16 +123,11 @@ async function cache() {
     return data;
   }
   const cn=await fetchScene("1001",false);
-  const messages=[];
-  // A worker may take control between a cold fetch and a successful commit.
-  const worker={controller:{postMessage:m=>messages.push(m)}};
-  Object.defineProperty(navigator,"serviceWorker",{value:worker,configurable:true});
-  try {
+  {
     l.commit(cn);
     l.commit(cn);
     l.prepare("1001");
     assert.equal(await load(l,"1001"),cn);
-    assert.deepEqual(messages,[{type:"cache-current-scene",scene:"1001",build:"A"}]);
     const second=await fetchScene("1002");
     await fetchScene("1003",false); // rejected cursor ticket must not evict either
     assert.equal(await load(l,"1002"),second);
@@ -141,7 +136,7 @@ async function cache() {
     assert.equal(await load(l,"1001"),cn);
     await fetchScene("1002"); // least recently committed scene was evicted
     assert.equal(requests.length,0);
-  } finally { delete navigator.serviceWorker; }
+  }
 
   const b=fixture("B");
   const fresh=load(b.library,"1001");

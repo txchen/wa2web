@@ -16,7 +16,7 @@
   padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
   background: #253e5e;
 }
-.title-bg, .title-poster, .title-snow, .title-wrap::before {
+.title-bg, .title-snow, .title-wrap::before {
   position: fixed;
   inset: 0;
   width: 100%;
@@ -25,10 +25,9 @@
   z-index: -3;
 }
 .title-bg { object-fit: cover; object-position: center bottom; }
-.title-poster { background: center bottom / cover no-repeat; }
 /* The CC plate is 1280 × 856. Move the viewport through exactly 136
    source pixels, independent of portrait cropping and ultrawide displays. */
-:is(.title-bg,.title-poster)[data-bank=root] {
+.title-bg[data-bank=root] {
   top: auto;
   height: max(118.88889dvh,66.875vw);
 }
@@ -231,7 +230,7 @@
   .title-tools { position: static; transform: none; gap: 0; max-width:96vw; flex-wrap:wrap; }
 }
 @media (prefers-reduced-motion:no-preference) {
-  :is(.title-bg,.title-poster)[data-bank=root] { animation: street-in 1.89s linear both; }
+  .title-bg[data-bank=root] { animation: street-in 1.89s linear both; }
   .title-item { animation: menu-in .28s ease-out both; }
   .title-item:nth-child(2) { animation-delay: 34ms; }
   .title-item:nth-child(3) { animation-delay: 67ms; }

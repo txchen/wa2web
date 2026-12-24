@@ -4,7 +4,6 @@ import {chromium,firefox,webkit} from "playwright-core";
 import {cursorAt} from "../src/engine/store.ts";
 import {readFileSync} from "node:fs";
 import {newRoute} from "../src/engine/flow.ts";
-import {expectBuild} from "./expect_build.mjs";
 import {previewFast} from "./preview_fast.mjs";
 
 const server=process.env.BASE?null:await previewFast(0);
@@ -32,7 +31,6 @@ async function check(browser,effectiveType,saveData,expected) {
       localStorage.setItem("wa2.save.auto",JSON.stringify(save));
     },{effectiveType,saveData,save});
     await p.goto(base);
-    await expectBuild(p);
     await p.getByRole("button",{name:/自动档/}).click();
     await p.waitForFunction(()=>window.__wa2?.scene==="2001");
     console.log("start",await p.evaluate(()=>[window.__wa2.idx,window.__wa2.line]));

@@ -1,91 +1,15 @@
 import {audio} from "./audio.ts";
-import {hasEntryPreview,preloadImage,preloadPreview,preparedImages} from "./imageCache.ts";
-import {mediaCached} from "./mediaReader.ts";
+import {preloadImage,preparedImages} from "./imageCache.ts";
 import {startupTransfer} from "./network.ts";
-import {permitsPreload,permitsConstrainedPreload,plateAfterClear,postMovieSong,postMovieWipe} from "./lookahead.ts";
+import {permitsPreload,permitsConstrainedPreload,postMovieSong,postMovieWipe} from "./lookahead.ts";
 import type {Manifest} from "./manifest.ts";
 import type {Runner} from "./runner.ts";
-
-// At most one new mask may share the first wipe with the two effects.
-// Require a recent real delivery of the previous mask. This conservative
-// rate includes contention from the loop that starts during the download.
-export function wipeTransfers(entries:PerformanceResourceTiming[],pattern:string,now:number,base=document.baseURI) {
-  const path=new URL(pattern,base).href;
-  const packed=path.replace(/\.png$/,".webp");
-  let item:PerformanceResourceTiming|undefined;
-  for (const r of entries) {
-    // A controlled image carries an abort token in its fragment and
-    // worker-delivered responses report zero network transfer bytes.
-    const name=r.name.split("#",1)[0];
-    if (name===packed || name===path) item=r;
-  }
-  if (!item || !(item.transferSize>300 || item.workerStart>0) || item.encodedBodySize<65536 ||
-      item.responseStart<=0 || now<item.responseEnd || now-item.responseEnd>5000 ||
-      item.responseEnd-item.responseStart<300) return 0;
-  const speed=item.encodedBodySize/(item.responseEnd-item.responseStart);
-  return speed>=110 ? 2 : speed>=62 ? 1 : 0;
-}
 
 // A single confirmed transition owns the requests. The video and
 // its trailing WAIT hand off to the same production images and SE channels.
 // No scene state, audio clock or canvas is advanced by preparing them.
 export class MovieHandoff {
-  // The first line releases speculative requests. Its actual effect keeps
-  // downloading. Match the exact image command, even if the same artwork
-  // returns a few lines later. A stalled stream cannot hold it forever.
-  private mix=new WeakMap<Runner,{stems:string[];after:string;idx:number;until:number;cached:boolean}>();
-  private protect(runner:Runner,url:string,stems:string[],after:string,idx:number) {
-    const mix={stems,after,idx,until:performance.now()+14000,cached:false};
-    this.mix.set(runner,mix);
-    void mediaCached(url.replace(/\.png$/,".webp")).then(hit=>{mix.cached=hit;});
-  }
-  // The next scene can arrive while the effect and music are both
-  // streaming. Use the authored fade for its preview, not a third
-  // full transfer. No lookahead beyond this confirmed image.
-  afterClear(manifest:Manifest,runner:Runner) {
-    const mix=this.mix.get(runner);
-    if (!mix || !audio.volumes.se || !audio.streamingEffect(mix.after)) return;
-    const next=plateAfterClear(manifest,runner);
-    if (!next) return;
-    this.cancel();
-    const controller=new AbortController();
-    this.active={runner,idx:runner.idx,controller};
-    this.protect(runner,next.url,next.stems,mix.after,mix.idx);
-    preloadPreview(next.url,controller.signal);
-  }
-  prioritizeEffect(runner:Runner,url:string) {
-    const mix=this.mix.get(runner);
-    if (!mix || mix.cached || runner.bgStems!==mix.stems || !audio.volumes.se ||
-        !hasEntryPreview(url)) return false;
-    // Once playback claims the effect its own cancellation and timeout
-    // govern the stream. A competing image midway can drain the buffer.
-    return runner.idx===mix.idx ? performance.now()<mix.until : audio.streamingEffect(mix.after);
-  }
-  private active?:{runner:Runner;idx:number;controller:AbortController;after?:string;afterIdx?:number;pattern?:string;nextPattern?:string;deferEffectUntil?:number};
-  get awaitingCue() {return this.active?.afterIdx!==undefined;}
-  // After a movie skip, the ambient channel gets the first blocks. Once
-  // audible, the remaining wipe can carry the next confirmed one-shot.
-  duringWipe(runner:Runner) {
-    const task=this.active;
-    if (!task?.after || task.runner!==runner || task.afterIdx!==runner.idx ||
-        audio.effectStarting || !permitsConstrainedPreload()) return;
-    if (task.deferEffectUntil && performance.now()<task.deferEffectUntil) return;
-    const mask=task.nextPattern;
-    const transfers=task.pattern && mask ? wipeTransfers(
-      performance.getEntriesByType("resource") as PerformanceResourceTiming[],task.pattern,performance.now()) : 0;
-    if (transfers===1) {
-      // The current loop can share with one transfer. Give the mask
-      // the first part of this fade, then let the script claim the cue
-      // immediately on skip or prefetch it during the remaining fade.
-      task.nextPattern=undefined;
-      task.deferEffectUntil=performance.now()+1400;
-      return mask;
-    }
-    const url=task.after;
-    task.after=undefined;
-    void audio.preloadEffect(url,task.controller.signal);
-    if (transfers===2) return mask;
-  }
+  private active?:{runner:Runner;idx:number;controller:AbortController};
   private openingMask=new WeakMap<Runner,number>();
   cancel() {
     this.active?.controller.abort();
@@ -130,25 +54,13 @@ export class MovieHandoff {
     const {idx,pattern,plate,ambient,after,afterIdx}=plan;
     const controller=new AbortController();
     const {signal}=controller;
-    this.active={runner,idx,controller,...(!fast && !watching && ambient && after && manifest.pcmStreams
-      ? {after,afterIdx,pattern,nextPattern:postMovieSong(manifest,runner,false)?.pattern} : {})};
+    this.active={runner,idx,controller};
     preloadImage(pattern,signal,"chapter");
     // The player can skip at any time. Finish the mask first: sharing
     // that request with ambient audio can stall the entire transition.
     const readyAtExit=!watching && this.openingMask.get(runner)===idx;
     if (readyAtExit) this.openingMask.delete(runner);
-    // On a skip, use the post-film WAIT for the small first frame too.
-    // An uninterrupted buffered movie already owns the full plate.
-    if (!fast && !watching && manifest.savePreviews) preloadPreview(plate,signal);
-    if (!fast && !watching) {
-      if (ambient && after && manifest.pcmStreams && manifest.entryPreviews?.includes(plate) &&
-          audio.supported && audio.volumes.se) {
-        this.protect(runner,plate,plan.stems,after,afterIdx);
-        if (readyAtExit) void audio.preloadEffect(ambient,signal);
-        return;
-      }
-      if (!readyAtExit) return;
-    }
+    if (!fast && !watching && !readyAtExit) return;
     if (fast) preloadImage(plate,signal,"chapter");
     if (!await preparedImages([pattern],signal) || signal.aborted || runner.idx>idx) return;
     if (!permitsPreload() && !((readyAtExit || watching && runner.idx<idx) && permitsConstrainedPreload())) return;

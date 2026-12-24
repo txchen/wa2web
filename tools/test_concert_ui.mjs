@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import {readFileSync,existsSync} from "node:fs";
 import {chromium} from "playwright-core";
 import {newRoute} from "../src/engine/flow.ts";
-import {physicalAudio} from "./story_fixture.mjs";
 
 const base=process.env.BASE??"http://127.0.0.1:5173/";
 const browser=await chromium.launch({executablePath:process.env.CHROME??[
@@ -38,7 +37,7 @@ try {
       },blob);
       await p.goto(base,{waitUntil:"domcontentloaded"});
       const song="assets/audio/se/ic/"+track+".ogg";
-      const file=await physicalAudio(p,song);
+      const file=song;
       const gate=Promise.withResolvers();
       await p.route("**/"+file,async route=>{await gate.promise;await route.continue();});
       await p.getByRole("button",{name:/自动档/}).click();

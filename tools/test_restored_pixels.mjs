@@ -12,7 +12,6 @@ const base=process.env.BASE??"http://127.0.0.1:4174/";
 const chrome=process.env.CHROME??["C:/Program Files/Google/Chrome/Application/chrome.exe",
   "/usr/bin/google-chrome","/usr/bin/chromium"].find(existsSync);
 const browser=await chromium.launch({executablePath:chrome});
-const build=JSON.parse(readFileSync("dist/data/manifest.json")).build;
 const sha=bytes=>createHash("sha256").update(bytes).digest("hex");
 try {
   // These three ordinary, unfiltered frames have no camera offset or actor LUT.
@@ -40,7 +39,6 @@ try {
     await p.addInitScript(save=>localStorage.setItem("wa2.save.auto",JSON.stringify(save)),save);
     const path="assets/sprites/root/"+stem+".png";
     await p.goto(new URL("?title=1",base).href,{waitUntil:"domcontentloaded"});
-    assert.equal(await p.locator('meta[name="wa2-build"]').getAttribute("content"),build);
     const response=p.waitForResponse(new URL(path,base).href);
     await p.getByRole("button",{name:/自动档/}).click();
     const raw=await (await response).body();

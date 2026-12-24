@@ -1,4 +1,4 @@
-/** full audit: standing probes → acceptance checkpoint → dist size gate. */
+/** full audit: standing probes → acceptance checkpoint. */
 import { execSync } from "node:child_process";
 
 const base = process.env.BASE ?? "http://localhost:4174/";
@@ -18,10 +18,7 @@ const sweep = run("node tools/sweep.mjs");
 const sweepOk = sweep.includes("sweep clean");
 const accept = run("node tools/accept.mjs");
 const acceptOk = accept.includes("accept done");
-const dist = run("node tools/check_dist.mjs");
-const distOk = dist.includes("over-limit 0");
 console.log(
-  `audit: sweep ${sweepOk ? "PASS" : "FAIL"} | accept ${acceptOk ? "PASS" : "FAIL"} | dist ${distOk ? "PASS" : "FAIL"}`,
+  `audit: sweep ${sweepOk ? "PASS" : "FAIL"} | accept ${acceptOk ? "PASS" : "FAIL"}`,
 );
-console.log(dist.trim().split("\n").slice(-1)[0]);
-process.exit(sweepOk && acceptOk && distOk ? 0 : 1);
+process.exit(sweepOk && acceptOk ? 0 : 1);

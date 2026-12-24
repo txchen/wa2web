@@ -75,7 +75,6 @@ async function run(mode,connection={type:"wifi",effectiveType:"4g"}) {
       };
     },{mode,connection,path});
     await page.goto(home);
-    await page.waitForFunction(()=>navigator.serviceWorker.controller?.state==="activated");
     await page.getByRole("button",{name:"新游戏",exact:true}).evaluate(button=>{
       window.probe.started=performance.now();
       button.click();
@@ -140,8 +139,7 @@ async function run(mode,connection={type:"wifi",effectiveType:"4g"}) {
     await page.waitForFunction(()=>!window.playingVideo.isConnected && !window.playingVideo.hasAttribute("src"));
     if(mode==="interrupt") {
       for(let i=0;!sample.closed && i<100;i++) await delay(20);
-      assert(sample.closed,"worker kept reading a skipped movie");
-      assert(!await page.evaluate(async path=>!!await caches.match(path),path));
+      assert(sample.closed,"browser kept reading a skipped movie");
     }
     console.log(mode,calls[0].ms+"ms to play()",sample.bytes+" bytes",sample.requests);
   } finally {

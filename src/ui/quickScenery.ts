@@ -23,16 +23,16 @@ export function rememberQuickScenery(manifest:Manifest,blob:SaveBlob) {
     ctx.imageSmoothingQuality="high";
     ctx.drawImage(image,0,0,width,height);
     const pixels=btoa(String.fromCharCode(...ctx.getImageData(0,0,width,height).data));
-    sessionStorage.setItem(key,JSON.stringify({build:manifest.build,original:preview.original,pixels}));
+    sessionStorage.setItem(key,JSON.stringify({original:preview.original,pixels}));
   } catch { /* Optional cache, independent of the save itself. */ }
 }
 
-export function quickScenery(manifest:Manifest,original:string) {
+export function quickScenery(original:string) {
   try {
     const stored=sessionStorage.getItem(key);
     if (!stored || stored.length>width*height*4*4/3+512) return;
     const row=JSON.parse(stored);
-    if (row.build!==manifest.build || row.original!==original) return;
+    if (row.original!==original) return;
     const pixels=atob(row.pixels);
     if (pixels.length!==width*height*4) return;
     const ctx=surface();

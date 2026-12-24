@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import {expectBuild} from "./expect_build.mjs";
 import {existsSync,readFileSync} from "node:fs";
 import {chromium,firefox,webkit} from "playwright-core";
 import {previewFast} from "./preview_fast.mjs";
@@ -44,7 +43,6 @@ async function check(engine) {
   }).map(e=>Number(e.closest(".save-row").dataset.slot)+1));
   try {
     await p.goto(base);
-    await expectBuild(p);
     await p.getByRole("button",{name:"读档",exact:true}).first().tap();
     await row(0).waitFor();await settle();
     const initial=await visible();

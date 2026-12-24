@@ -1,11 +1,9 @@
-import { mediaURL } from "../engine/mediaReader";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { readAuto, type SaveBlob } from "../engine/store";
 import { extraSeries } from "../engine/extras";
 import { SaveLibrary } from "./SaveLibrary";
 import { trapTab } from "./focus";
 import { Startup } from "./Startup";
-import type { Manifest } from "../engine/manifest";
 import { ControlsButton } from "./Controls";
 import "./title.css";
 import { TitleSnow } from "./TitleSnow";
@@ -14,7 +12,6 @@ import { PortCredits } from "./PortCredits";
 import "./extras.css";
 
 interface Props {
-  titleAssets?: Manifest["titleAssets"];
   scenes: string[];
   startup: string | null;
   firstVisit: boolean;
@@ -29,15 +26,7 @@ interface Props {
   onExtra: (scene: string) => void;
 }
 
-function useTitleImage(png:string,variant?:string) {
-  const [failed,setFailed]=useState("");
-  if (!variant || variant!==png.replace(/\.png$/,".webp") || variant===failed) return {src:mediaURL(png)};
-  return {src:mediaURL(variant),onError:()=>setFailed(variant)};
-}
-
 export default function Title(props: Props) {
-
-  const logo=useTitleImage("assets/bgs/root/T0010.png",props.titleAssets?.logo);
   const [backgroundReady,setBackgroundReady]=useState(false);
   const title=useRef<HTMLDivElement>(null);
   useEffect(()=>{
@@ -68,19 +57,6 @@ export default function Title(props: Props) {
   });
   const bank=auto && auto.scene<"2001" ? "ic" : "root";
   const stem="assets/bgs/"+bank+"/T0000";
-  const background=useTitleImage(stem+".png",props.titleAssets?.[bank]);
-  const small=props.titleAssets?.[bank==="root"?"rootPreview":"icPreview"];
-  const [poster,setPoster]=useState("");
-  useEffect(()=>{
-    if (backgroundReady || small!==stem+"-preview.webp") return;
-    const timer=setTimeout(()=>{
-      const image=title.current?.querySelector<HTMLImageElement>(".title-bg");
-      const connection=(navigator as Navigator & {connection?:{saveData?:boolean}}).connection;
-      if (image && !image.complete && !document.hidden && navigator.onLine && !connection?.saveData)
-        setPoster(small);
-    },120);
-    return ()=>clearTimeout(timer);
-  },[backgroundReady,small,stem]);
   const [chOpen, setChOpen] = useState(false);
   const [exOpen, setExOpen] = useState(false);
   const [credits,setCredits]=useState<"notice"|"manual"|null>(null);
@@ -121,13 +97,9 @@ export default function Title(props: Props) {
     </button>;
   return (
     <div className="title-wrap" ref={title}>
-      <img className="title-bg" data-bank={bank} {...background} alt="" onLoad={()=>setBackgroundReady(true)} />
-      {/* Keep the same camera clock on both planes. Cover incremental
-          image scanlines until the full background has actually arrived. */}
-      {!backgroundReady && small && <span aria-hidden className="title-poster" data-bank={bank}
-        style={poster && poster===small ? {backgroundImage:'url("'+mediaURL(poster)+'")'} : undefined} />}
+      <img className="title-bg" data-bank={bank} src={stem+".png"} alt="" onLoad={()=>setBackgroundReady(true)} />
       <TitleSnow />
-      <Startup src={props.startup} firstVisit={props.firstVisit} logo={logo} />
+      <Startup src={props.startup} firstVisit={props.firstVisit} />
       <div className="menu">
         {item("新游戏","开始游戏",props.onNew)}
         {item("读档","继续游戏",e=>{trigger.current=e.currentTarget;setLibrary(true);})}
@@ -151,7 +123,7 @@ export default function Title(props: Props) {
           <ControlsButton icon />
         </div>
       </div>
-      <img className="title-credit" alt="©2009,2011 Leaf / AQUAPLUS" src={mediaURL("assets/bgs/root/T0020.png")} />
+      <img className="title-credit" alt="©2009,2011 Leaf / AQUAPLUS" src="assets/bgs/root/T0020.png" />
       {credits==="notice" && <PortCredits close={()=>setCredits(null)}
         manualLink={manualLink} openManual={()=>setCredits("manual")} />}
       {credits==="manual" && <ManualView initialPage="thanks" onClose={()=>{

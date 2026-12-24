@@ -39,15 +39,15 @@ Forked from [CharAznable98/white-album-2-web](https://github.com/CharAznable98/w
 
 ## Asset Overlay Workflow
 
-Game assets under `public/` (`assets/`, `data/`, `manual/`, `film/`, `favicon.png`) are gitignored and never committed to this repository.
+Game assets under `public/` (`assets/`, `data/`, `manual/`, `favicon.png`) are gitignored and never committed to this repository.
 
 - `npm run assets:unpack` — Extract `../wa2web-assets.tar.zst` into `public/` (preserves tracked shell files).
-- `npm run assets:pack` — Build a deduplicated `../wa2web-assets.tar.zst` archive from `public/` (merges the 6 high-bitrate CRF-16 `film/` streams directly into `assets/movies/*.mp4`, drops their compressed fallbacks, and deduplicates identical files via hardlinks).
+- `npm run assets:pack` — Archive the direct assets, including `assets/movies/*.mp4`, in `../wa2web-assets.tar.zst`. Identical files share hardlinks.
 - `npm run assets:sync` — Reconstruct `public/` from the live Pages deployment, keeping only Simplified Chinese scripts.
-- `npm run assets:verify` — Audit local code references, the manifest and all scenarios. After a build, use `npm run assets:verify -- --live` to also compare `dist/` with the live deployment.
+- `npm run assets:verify` — Audit local code references, the manifest and all scenarios.
 
-> **Note:** `wa2web-assets.tar.zst` places the 6 high-bitrate CRF-16 movies directly in `assets/movies/` (`59–245 MiB` each) for local development and self-hosted deployments. If deploying to Cloudflare Pages Direct Upload (which enforces a 20 MiB per-file limit), use `npm run assets:sync` instead so fallback `<20 MiB` MP4s and chunked `film/` streams are kept separate.
+`npm run build` copies `public/` into `dist/` without rewriting the manifest. Serve the result on a static host that supports HTTP byte ranges and large files: the six CRF-16 HD movies are 59–245 MiB each.
 
-[剧本与分支条件（含剧透）](docs/FLOW.md) · [部署](docs/PAGES.md) · [更新记录](CHANGELOG.md)
+[剧本与分支条件（含剧透）](docs/FLOW.md) · [更新记录](CHANGELOG.md)
 
 原作及游戏素材版权归 Leaf 所有。请使用正版游戏。代码及工具部分采用 [MITNC-1.0](./LICENSE) 许可。

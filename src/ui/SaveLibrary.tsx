@@ -1,4 +1,3 @@
-import { mediaURL } from "../engine/mediaReader";
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { DELETED_KEY, DELETED_LIMIT, MANUAL_KEYS, NOTE_LENGTH, PAGE_COUNT, PAGE_SIZE,
   checkpoints, exportSave, importSave, readAuto, readQuick, readSave, type SaveBlob } from "../engine/store";
@@ -46,7 +45,7 @@ function Scenery({ blob, manifest }: { blob:SaveBlob; manifest?:Manifest }) {
   const preview=name && sceneryPreview(manifest,blob.scene,name);
   if (!preview) return null;
   const {url,original}=preview;
-  const src=mediaURL(url),fallback=mediaURL(original);
+  const src=url,fallback=original;
   return <img key={url} alt="" src={src} loading="lazy" decoding="async"
     onError={e=>{
       // Offline, the played plate may be cached even if this slot has

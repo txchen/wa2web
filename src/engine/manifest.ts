@@ -1,26 +1,14 @@
 /** Manifest lookup helpers: scope + file resolution for web assets. */
 import { configurePlates } from "./imageCache.ts";
-import { compareMediaVersions } from "./mediaReader.ts";
 import { observeStartup } from "./network.ts";
 
 export interface Manifest {
-  build?: string;
-  mediaIndexes?:Record<string,string>;
   entryPlates?:Record<string,string | [normal:string|null,reduced:string|null]>;
   losslessPlates?:string[];
   entryPreviews?:string[];
-  skyPatch?:string;
   savePreviews?:boolean;
-  titleAssets?: Partial<Record<"ic"|"root"|"icPreview"|"rootPreview"|"logo",string>>;
-  audioAliases?: Record<string,string>;
-  musicBytes?: Record<string,number>;
-  musicStarts?: Record<string,import("./musicStart.ts").MusicStart>;
-  pcmEffects?: string[];
-  pcmStreams?: Record<string,import("./streamEffect.ts").StreamSpec>;
-  voicePacks?: import("./voicePacks.ts").VoiceIndex;
   animations?: Record<string,import("./overlays.ts").Animation>;
   integrity?: Record<string,string>;
-  scriptRevisions?: Record<string,string>;
   scripts: { root: string[] };
   icScenes: string[];
   movies: Record<string, string | null>;
@@ -36,71 +24,30 @@ export interface Manifest {
 }
 
 let cached: Manifest | null = null;
-export class ReleaseMismatch extends Error {
-  constructor() { super("资源清单与游戏版本不一致，请刷新页面后重试"); }
-}
 
 // The same digest is required when playing a scene and validating a saved cursor.
 export function fetchData(path:string, signal?:AbortSignal, m=cached, priority:RequestPriority="auto") {
   const integrity=m?.integrity?.[path.slice("data/".length)];
   if (m?.integrity && !integrity) throw new Error("Missing digest for "+path);
-  const revision=m?.scriptRevisions?.[path.slice("data/".length)];
-  if (revision!==undefined) {
-    if (!integrity || !/^[a-f0-9]{16}$/.test(revision) || !path.endsWith(".txt")) throw new Error("Invalid script edition");
-    path=path.slice(0,-4)+"."+revision+".txt";
-  }
   return fetch(path,{signal,integrity,cache:"no-cache",priority});
-}
-
-type CatalogNode=HTMLScriptElement & {firstRead?:{response:Promise<Response|null>;timer:number}};
-
-// The HTML may already be current while an edge or an older controller
-// still serves the previous catalog. A distinct path bypasses that entry.
-async function recoverCatalog():Promise<Manifest> {
-  const controller=new AbortController();
-  const timer=setTimeout(()=>controller.abort(),6000);
-  try {
-    const r=await fetch(`data/manifest-${__BUILD__}.json`,{cache:"no-cache",signal:controller.signal});
-    if (r.status===200 && !r.redirected && /^(?:application\/json|[^;]+\+json)(?:;|$)/i.test(r.headers.get("Content-Type")??"")) {
-      const data=await r.json();
-      if (data?.build===__BUILD__) return data;
-    }
-  } catch { /* Keep the original mismatch so boot can probe for newer HTML. */ }
-  finally { clearTimeout(timer); }
-  throw new ReleaseMismatch();
 }
 
 export async function loadManifest(): Promise<Manifest> {
   if (cached) return cached;
-  const path="data/manifest.json"+(__PAGES__ ? "?v="+__BUILD__ : "");
-  const node=__PAGES__ && typeof document!=="undefined"
-    ? document.querySelector<CatalogNode>("script[data-wa2-catalog]") : null;
-  // Take the matching in-flight request once. Retries, dev builds and
-  // pages that disallow inline scripts fall back to a fresh transfer.
-  const initial=node?.dataset.wa2Catalog===path ? node.firstRead : undefined;
-  if (node) delete node.firstRead;
   const controller=new AbortController();
-  const timeout=initial?.timer??setTimeout(()=>controller.abort(),15000);
+  const timeout=setTimeout(()=>controller.abort(),15000);
   let data;
   try {
-    const r = await (initial?.response??fetch(path, {cache:"no-cache",signal:controller.signal}));
-    if (!r) throw new Error();
-    if (r.headers.get("X-WA2-Release-Mismatch")!=="1") {
-      if (!r.ok || r.headers.get("Content-Type")?.includes("text/html")) throw new Error();
-      data = await r.json();
-    }
+    const response=await fetch("data/manifest.json",{cache:"no-cache",signal:controller.signal});
+    if (!response.ok) throw new Error();
+    data=await response.json();
   } catch {
     throw new Error("资源清单加载失败，请检查网络后重试");
   } finally { clearTimeout(timeout); }
-  if (__PAGES__ && data?.build!==__BUILD__) data=await recoverCatalog();
   if (!Array.isArray(data?.scripts?.root) || !Array.isArray(data?.icScenes) ||
       !data.bgs || !data.sprites || !data.sound || !data.movies)
     throw new Error("资源清单不完整，请重新加载");
-  if (__PAGES__) {
-    observeStartup();
-    // Never make the title wait for an optional cache lookup.
-    void compareMediaVersions(data.mediaIndexes);
-  }
+  observeStartup();
   cached = data as Manifest;
   configurePlates(cached.losslessPlates,cached.entryPreviews);
   return cached;

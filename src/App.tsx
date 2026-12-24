@@ -1,10 +1,8 @@
 import { Component, useCallback, useEffect, useState, type ReactNode, useRef } from "react";
-import { loadManifest, movieUrl, ReleaseMismatch, type Manifest } from "./engine/manifest";
+import { loadManifest, movieUrl, type Manifest } from "./engine/manifest";
 import { SceneLibrary } from "./engine/scenes";
-import { registerOffline, retryBoot } from "./engine/bootRecovery";
 import { clearPendingChoice, pendingChoice, type PendingChoice } from "./engine/pendingChoice";
 import { permitsPreload, watchPreload } from "./engine/lookahead";
-import PcmWorker from "./engine/pcm.worker.ts?worker&inline";
 import { audio } from "./engine/audio";
 import { loadSettings, readAuto, rememberTab, resumeTab, saveSettings, type Settings } from "./engine/store";
 import GameView from "./ui/GameView";
@@ -83,25 +81,17 @@ export default function App() {
 
   const [bootErr, setBootErr] = useState<string | null>(null);
   const [bootTick, setBootTick] = useState(0);
-  const [needsRefresh,setNeedsRefresh]=useState(false);
   useEffect(()=>{
     if (!bootErr || manifest || bootTick!==0) return;
-    if (!needsRefresh) return retryBoot(()=>setBootTick(1));
-    // Both catalog routes can lag behind the HTML. Give the release
-    // probe its first two attempts, then retry this document once.
-    // Do not reload a running game or alter its original entry URL.
     const resume=()=>{ if(navigator.onLine!==false) setBootTick(1); };
     const timer=setTimeout(resume,4000);
     window.addEventListener("online",resume,{once:true});
     return ()=>{clearTimeout(timer);window.removeEventListener("online",resume);};
-  },[bootErr,manifest,needsRefresh,bootTick]);
+  },[bootErr,manifest,bootTick]);
   useEffect(() => {
     setBootErr(null);
     loadManifest()
       .then((m) => {
-        audio.configureVoicePacks(m.voicePacks,m.audioAliases);
-        audio.configureMusic(m.musicBytes,m.musicStarts);
-        audio.configureEffects(m.pcmEffects,()=>new PcmWorker(),m.pcmStreams);
         setManifest(m);
         // A fresh navigation to the same address may copy history.state.
         // Only session restoration and browser traversal resume the reader.
@@ -117,8 +107,6 @@ export default function App() {
         }
       })
       .catch((e: unknown) => {
-        if (e instanceof ReleaseMismatch) window.dispatchEvent(new Event("wa2-release-mismatch"));
-        setNeedsRefresh(e instanceof ReleaseMismatch);
         setBootErr(e instanceof Error ? e.message : String(e));
         setScreen("title");
       });
@@ -130,35 +118,6 @@ export default function App() {
     audio.configureVoices(manifest?.sound.voiceRoles,settings.voiceMix);
     audio.applyVolumes();
   }, [settings,manifest]);
-
-  // service worker: cache-first so a played session survives offline
-  useEffect(() => {
-    if ("serviceWorker" in navigator) {
-      const prime=()=>{
-        const background=document.querySelector<HTMLImageElement>(".title-bg");
-        // A force-cache fetch during the first paint could outlive an
-        // abandoned title screen. Prime only a title we actually displayed.
-        if (background && !background.complete) {
-          background.addEventListener("load",()=>{
-            if (background.isConnected) prime();
-          },{once:true});
-        }
-        const title=background?.complete && background.naturalWidth ? background.getAttribute("src") : null;
-        const scene=readerScene();
-        navigator.serviceWorker.controller?.postMessage({
-          type:"cache-current-scene",scene,title,
-          logo:document.querySelector(".title-logo")?.getAttribute("src"),
-          build:__PAGES__ ? String(__BUILD__) : undefined,
-        });
-      };
-      navigator.serviceWorker.addEventListener("controllerchange",prime);
-      const stop=registerOffline(navigator.serviceWorker,`sw.js?v=${__BUILD__}`);
-      return ()=>{
-        stop();
-        navigator.serviceWorker.removeEventListener("controllerchange",prime);
-      };
-    }
-  }, []);
 
   // battery: pause the audio graph while the tab is hidden
   useEffect(() => {
@@ -238,8 +197,8 @@ export default function App() {
           <h2>载入失败</h2>
           <p className="dim">{bootErr}</p>
           <div className="row">
-            <button autoFocus onClick={() => needsRefresh ? location.reload() : setBootTick((t) => t + 1)}>
-              {needsRefresh ? "刷新页面" : "重试"}
+            <button autoFocus onClick={() => setBootTick((t) => t + 1)}>
+              重试
             </button>
           </div>
         </div>
@@ -251,7 +210,6 @@ export default function App() {
     <div className="app">
       {screen === "title" && (
         <Title
-          titleAssets={manifest.titleAssets}
           scenes={manifest.scripts.root}
           startup={movieUrl(manifest, 0)}
           firstVisit={!start}

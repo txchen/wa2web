@@ -12,18 +12,6 @@ export async function platePaths(base) {
   return path=>variants.has(path.replace(/^\//,"")) ? path.slice(0,-4)+".webp" : path;
 }
 
-// Saves and channel IDs use archive paths. Network probes must intercept
-// the canonical object served by the specific build under test.
-export async function physicalAudio(page,logical) {
-  const key=logical.replace(/^assets\/audio\//,"");
-  const response=await page.request.get(new URL("data/manifest.json",page.url()).href);
-  if (!response.ok()) throw new Error("Missing media catalog");
-  const manifest=await response.json();
-  const resolved=manifest.audioAliases?.[key] ?? key;
-  if (manifest.pcmStreams?.[resolved]) return manifest.pcmStreams[resolved].path;
-  return "assets/audio/"+(manifest.pcmEffects?.includes(resolved) ? resolved.slice(0,-4)+".bin" : resolved);
-}
-
 // Start on the line just before the selected prompt or ending. The former
 // short click loops no longer reach them after restoring the full scripts.
 export async function beforeStop(page, scene="2019", choice=0) {

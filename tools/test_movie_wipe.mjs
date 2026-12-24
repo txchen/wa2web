@@ -6,26 +6,12 @@ import {chromium} from "playwright-core";
 import {Runner} from "../src/engine/runner.ts";
 import {newRoute} from "../src/engine/flow.ts";
 import {nextWipe,postMovieSong,postMovieWipe} from "../src/engine/lookahead.ts";
-import {wipeTransfers} from "../src/engine/movieHandoff.ts";
 import {previewFast} from "./preview_fast.mjs";
 import {platePaths} from "./story_fixture.mjs";
 
 const read=key=>JSON.parse(readFileSync("public/data/"+key+".json"));
 const manifest=read("manifest");
 const logical="assets/bgs/bak/b106010.png",pattern="assets/bgs/root/f0000.png";
-const origin="https://example.invalid/";
-const delivery={name:origin+pattern.replace(".png",".webp"),transferSize:191966,encodedBodySize:191666,
-  responseStart:1500,responseEnd:3000,workerStart:0};
-const budget=(props={})=>wipeTransfers([{...delivery,...props}],pattern,3200,origin);
-assert.equal(budget(),2);
-assert(budget({name:delivery.name+"#wa2-reader=abc",workerStart:1270,transferSize:0}));
-assert.equal(budget({responseStart:400}),1);
-assert.equal(budget({responseStart:200,responseEnd:3300}),0);
-assert.equal(budget({responseStart:10,responseEnd:3190}),0);
-assert(!budget({workerStart:1270,transferSize:0,responseStart:2990}));
-assert(!budget({transferSize:0}));
-assert(!budget({name:delivery.name.replace("f0000","f0070")}));
-assert(!wipeTransfers([delivery],pattern,8500,origin));
 const found=[],clears=[],songs=[];
 for(const id of manifest.scripts.root) {
   const p=read("scenario/"+id),runner=new Runner();
@@ -58,7 +44,7 @@ for(const id of manifest.scripts.root) {
   }
 }
 assert.deepEqual(found,[["1001",5,8],["1013",706,709]]);
-assert.deepEqual(songs,[["1001",4,{song:"assets/audio/bgm/ic/bgm00012.ogg",pattern:"assets/bgs/root/f0070.png",following:undefined}]]);
+assert.deepEqual(songs,[["1001",4,{song:"assets/audio/bgm/ic/bgm00012.ogg",pattern:"assets/bgs/root/f0070.png",following:"assets/bgs/bak/b102210.png"}]]);
 assert.deepEqual(clears,[
   ["1001",15,"f0070.png"],["1004",158,"f0070.png"],["1004",251,"f0070.png"],
   ["1007",4234,"f0000.png"],["1013",717,"f0070.png"],["3004",67,"f0040_mask.png"],
@@ -67,12 +53,9 @@ const ops=read("scenario/1001").ops;
 const stop={scene:"1001",idx:15,events:ops,paragraph:0,paragraphs:1,chapterCuesAt:()=>({})};
 const film={...stop,idx:4};
 assert.deepEqual(postMovieSong(manifest,film),songs[0][2]);
-const following="assets/bgs/bak/b102210.png";
-const withPreview={...manifest,entryPreviews:[following]};
-assert.equal(postMovieSong(withPreview,film).following,following);
 for (let i=17;i<=20;i++) {
-  assert.equal(postMovieSong(withPreview,{...film,events:ops.with(i,{t:"choice"})}).following,undefined);
-  assert.equal(postMovieSong(withPreview,{...film,chapterCuesAt:j=>i===j?{demo:true}:{}}).following,undefined);
+  assert.equal(postMovieSong(manifest,{...film,events:ops.with(i,{t:"choice"})}).following,undefined);
+  assert.equal(postMovieSong(manifest,{...film,chapterCuesAt:j=>i===j?{demo:true}:{}}).following,undefined);
 }
 for(let i=5;i<=16;i++) {
   for(const cue of [{card:{}},{audio:[{ev:"waitSe"}]},{visuals:[{ev:"exposure"}]},{demo:true}])

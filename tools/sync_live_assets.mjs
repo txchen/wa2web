@@ -271,62 +271,40 @@ async function syncManual(base, publicDir, concurrency) {
   return stats;
 }
 
-async function syncFilm(base, publicDir, concurrency) {
+async function syncFilm(base, publicDir, movies, concurrency) {
   const indexBuf = await fetchBuffer(base + "film/index.json", { allowMissing: true });
-  if (!indexBuf) return null;
-  const films = JSON.parse(indexBuf.toString("utf8"));
-  const stats = { movies: 0, chunks: 0, downloaded: 0, skipped: 0, downloadedBytes: 0, totalBytes: 0 };
+  const upgraded = new Set();
+  if (!indexBuf) return upgraded;
 
-  const tasks = [];
-  for (const [id, film] of Object.entries(films)) {
-    const count = Math.ceil(film.size / film.chunk);
-    if (!Array.isArray(film.integrity) || film.integrity.length !== count) {
-      throw new Error(`Invalid film integrity table for ${id}`);
+  // Only the legacy host uses chunks. Never stage them or the low-rate
+  // alternative in public/: verify a complete movie before replacing it.
+  for (const [id, film] of Object.entries(JSON.parse(indexBuf))) {
+    const rel = movies[id] ?? movies["ic" + id];
+    if (!/^assets\/movies\/mv\d{3}\.mp4$/i.test(rel) ||
+        !/^mv\d{3}-[a-f0-9]{12}$/.test(film.name) ||
+        film.integrity.length !== Math.ceil(film.size / film.chunk)) {
+      throw new Error("Invalid film metadata for " + id);
     }
-    stats.movies++;
-    stats.chunks += count;
-    for (let i = 0; i < count; i++) {
-      const integrity = film.integrity[i];
-      if (typeof integrity !== "string" || !integrity.startsWith("sha256-")) {
-        throw new Error(`Invalid film chunk integrity for ${id}/${i}`);
-      }
-      tasks.push({
-        id,
-        name: film.name,
-        index: i,
-        rel: `film/${film.name}/${i}.bin`,
-        expectedSize: Math.min(film.chunk, film.size - i * film.chunk),
-        expectedHash: integrity.slice(7),
+    const dest = join(publicDir, rel);
+    const matches = data => data?.length === film.size &&
+      film.name === `mv${id}-${sha256(data, "hex").slice(0, 12)}`;
+    if (!matches(await readIfExists(dest))) {
+      const bytes = Buffer.alloc(film.size);
+      await runPool(film.integrity.map((hash, i) => ({hash, i})), Math.min(concurrency, 8), async ({hash, i}) => {
+        if (!hash.startsWith("sha256-")) throw new Error("Invalid movie chunk digest");
+        const chunk = await fetchBuffer(`${base}film/${film.name}/${i}.bin`, {
+          timeoutMs: 60000, expectedSha256Base64: hash.slice(7),
+        });
+        const offset = i * film.chunk;
+        if (chunk.length !== Math.min(film.chunk, film.size - offset)) throw new Error("Invalid movie chunk length");
+        chunk.copy(bytes, offset);
       });
+      if (!matches(bytes)) throw new Error("Movie digest mismatch: " + rel);
+      await writeAtomic(dest, bytes);
     }
+    upgraded.add(rel);
   }
-
-  await runPool(tasks, Math.min(concurrency, 8), async task => {
-    const buf = await ensureDownloaded(base, publicDir, task.rel, task.rel, task.expectedHash, stats, 60000);
-    if (buf.length !== task.expectedSize) {
-      throw new Error(`Film chunk size mismatch for ${task.rel}: ${buf.length} !== ${task.expectedSize}`);
-    }
-  });
-
-  for (const [id, film] of Object.entries(films)) {
-    const assembled = createHash("sha256");
-    let total = 0;
-    for (let i = 0; i < film.integrity.length; i++) {
-      const chunk = await readFile(join(publicDir, `film/${film.name}/${i}.bin`));
-      total += chunk.length;
-      assembled.update(chunk);
-    }
-    if (total !== film.size) {
-      throw new Error(`Film total size mismatch for ${id}: ${total} !== ${film.size}`);
-    }
-    const digest = assembled.digest("hex");
-    if (film.name !== `mv${id}-${digest.slice(0, 12)}`) {
-      throw new Error(`Film digest mismatch for ${id}: ${film.name} vs mv${id}-${digest.slice(0, 12)}`);
-    }
-  }
-
-  await writeAtomic(join(publicDir, "film/index.json"), indexBuf);
-  return stats;
+  return upgraded;
 }
 
 async function syncPcmEffects(base, publicDir, manifest, seIndex, concurrency) {
@@ -560,16 +538,11 @@ async function main() {
   const manualStats = await syncManual(base, publicDir, concurrency);
   console.log(`Extras: ${extrasFound.join(", ")}; manual: ${manualStats.pages} pages (${manualStats.strippedBeacons} beacons stripped), ${manualStats.assets} new + ${manualStats.skipped} cached assets`);
 
-  // 3b. Download optional high-bitrate film/ streams if present.
-  const filmStats = await syncFilm(base, publicDir, concurrency);
-  if (filmStats) {
-    console.log(
-      `Film streams: ${filmStats.movies} movies, ${filmStats.chunks} chunks (${filmStats.downloaded} downloaded, ${filmStats.skipped} cached, ${(filmStats.totalBytes / 1048576).toFixed(1)} MiB)`
-    );
-  }
+  const upgraded = await syncFilm(base, publicDir, manifest.movies, concurrency);
 
   // 4. Download source media files (filtering out all build-generated artifacts).
   const derivedFiles = new Set([
+    ...upgraded,
     ...(manifest.losslessPlates ?? []).map(p => p.slice(0, -4) + ".webp"),
     ...Object.values(manifest.titleAssets ?? {}),
     ...(manifest.skyPatch ? [manifest.skyPatch] : []),

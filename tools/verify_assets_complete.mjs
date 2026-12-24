@@ -1,15 +1,12 @@
-/** Audit public/ locally. Add --live to compare a production build with the live site. */
+/** Audit static paths and scenario references in public/. */
 import { manifest } from "./check_scenes.mjs";
-import { checkSceneManifest, trimSceneManifest } from "./scene_manifest.mjs";
 import { assetScope, bgUrl, spriteUrl, musicUrls, soundUrl, movieUrl, voiceUrl } from "../src/engine/manifest.ts";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const LIVE_BASE = process.env.WA2_LIVE_URL || "https://white-album-2-web.pages.dev/";
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PUBLIC_DIR = join(REPO_ROOT, "public");
-const DIST_DIR = join(REPO_ROOT, "dist");
 
 function walkFiles(dir, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -20,18 +17,6 @@ function walkFiles(dir, out = []) {
   return out;
 }
 
-async function fetchJson(url) {
-  const res = await fetch(url, { cache: "no-cache", signal: AbortSignal.timeout(30000) });
-  if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
-  return res.json();
-}
-
-function setDiff(a, b) {
-  const out = [];
-  for (const item of a) if (!b.has(item)) out.push(item);
-  return out.sort();
-}
-
 /** Layer 1: Static code & HTML asset path audit. */
 function runLayer1() {
   console.log("=== LAYER 1: Static Code & HTML Asset Path Audit ===");
@@ -39,26 +24,18 @@ function runLayer1() {
     ...walkFiles(join(REPO_ROOT, "src")),
     join(REPO_ROOT, "index.html"),
     join(REPO_ROOT, "vite.config.ts"),
-    join(PUBLIC_DIR, "sw.js"),
   ];
-  const explicitPaths = new Set();
+  const explicitPaths = new Set(["third-party-audio.txt", "vorbis-worker-source.zip"]);
   const dynamicFamilies = new Set();
 
-  // Match quoted paths starting with known asset/data/manual/film/root prefixes.
-  const quotedPathRe = /["'`](?:\.?\/)?((?:assets|data|manual|film)\/[A-Za-z0-9_./%\u3000-\u9fff-]+\.[a-z0-9]{2,5}|favicon\.png|app\.webmanifest|sw\.js|third-party-audio\.txt|vorbis-worker-source\.zip)["'`]/gi;
-  const buildGeneratedRe = /^(?:data\/(?:media-|manifest-)|assets\/(?:save-previews|entry-previews)\/)/;
+  // Match quoted paths starting with known asset/data/manual/root prefixes.
+  const quotedPathRe = /["'`](?:\.?\/)?((?:assets|data|manual)\/[A-Za-z0-9_./%\u3000-\u9fff-]+\.[a-z0-9]{2,5}|favicon\.png|app\.webmanifest|third-party-audio\.txt|vorbis-worker-source\.zip)["'`]/gi;
 
   for (const file of codeFiles) {
     const text = readFileSync(file, "utf8");
     for (const match of text.matchAll(quotedPathRe)) {
       const p = match[1];
       if (p.includes("${") || p.includes("..")) continue;
-      if (buildGeneratedRe.test(p)) continue;
-      // Exclude runtime-generated placeholder URLs like film/foo.mp4 (served by SW from film/index.json).
-      if (/^film\/[^/]+\.mp4$/i.test(p)) {
-        dynamicFamilies.add("film/<name>.mp4 (SW virtual stream from public/film/<name>/<n>.bin)");
-        continue;
-      }
       explicitPaths.add(p);
     }
     if (/assets\/bgs\//.test(text)) dynamicFamilies.add("assets/bgs/{bak,ic_bak,ic,root,patch}/*.png");
@@ -71,7 +48,6 @@ function runLayer1() {
     if (/data\/scripts\//.test(text)) dynamicFamilies.add("data/scripts/root/*.txt");
     if (/data\/scenario\//.test(text)) dynamicFamilies.add("data/scenario/*.json");
     if (/manual\//.test(text)) dynamicFamilies.add("manual/*.htm & manual/image/*");
-    if (/film\/index\.json/.test(text)) dynamicFamilies.add("film/index.json & film/<name>/<n>.bin");
   }
 
   // Scan public/manual/*.htm for all local src/href/background references.
@@ -99,101 +75,9 @@ function runLayer1() {
   return { explicitCount: explicitPaths.size, missing, dynamicFamilies: dynamicFamilies.size };
 }
 
-/** Layer 2: Live vs Local dist/ bidirectional manifest & media-index diff. */
-async function runLayer2() {
-  console.log("\n=== LAYER 2: Live vs Local dist/ Bidirectional Diff ===");
-  if (!existsSync(join(DIST_DIR, "data/manifest.json"))) {
-    throw new Error("dist/data/manifest.json not found. Run `npm run build` first.");
-  }
-
-  const [liveManifest, liveFilm] = await Promise.all([
-    fetchJson(LIVE_BASE + "data/manifest.json"),
-    fetchJson(LIVE_BASE + "film/index.json"),
-  ]);
-  const localManifest = JSON.parse(readFileSync(join(DIST_DIR, "data/manifest.json"), "utf8"));
-  const localFilm = JSON.parse(readFileSync(join(DIST_DIR, "film/index.json"), "utf8"));
-
-  trimSceneManifest(liveManifest);
-  checkSceneManifest(localManifest);
-
-  // 1. integrity
-  const liveIntKeys = new Set(Object.keys(liveManifest.integrity));
-  const localIntKeys = new Set(Object.keys(localManifest.integrity));
-  const intOnlyLive = setDiff(liveIntKeys, localIntKeys);
-  const intOnlyLocal = setDiff(localIntKeys, liveIntKeys);
-  const intHashDiffs = [...liveIntKeys].filter(k => localIntKeys.has(k) && liveManifest.integrity[k] !== localManifest.integrity[k]);
-  console.log(`integrity: live=${liveIntKeys.size} local=${localIntKeys.size} keyDiff=${intOnlyLive.length + intOnlyLocal.length} hashDiff=${intHashDiffs.length}`);
-
-  // 2. voicePacks.revisions
-  const vpDiffs = [];
-  for (const scope of ["ic", "root"]) {
-    const a = liveManifest.voicePacks.revisions[scope];
-    const b = localManifest.voicePacks.revisions[scope];
-    if (a.length !== b.length || a.some((v, i) => v !== b[i])) vpDiffs.push(scope);
-    console.log(`voicePacks.revisions.${scope}: live=${a.length} local=${b.length} exactMatch=${!vpDiffs.includes(scope)}`);
-  }
-
-  // 3. audioAliases, pcmEffects, pcmStreams
-  const aliasLive = Object.entries(liveManifest.audioAliases);
-  const aliasLocal = Object.entries(localManifest.audioAliases);
-  const aliasExact = aliasLive.length === aliasLocal.length &&
-    aliasLive.every(([k, v]) => localManifest.audioAliases[k] === v);
-  console.log(`audioAliases: live=${aliasLive.length} local=${aliasLocal.length} exactMatch=${aliasExact}`);
-
-  const pcmLive = new Set(liveManifest.pcmEffects);
-  const pcmLocal = new Set(localManifest.pcmEffects);
-  const pcmDiff = setDiff(pcmLive, pcmLocal).length + setDiff(pcmLocal, pcmLive).length;
-  console.log(`pcmEffects: live=${pcmLive.size} local=${pcmLocal.size} setDiff=${pcmDiff}`);
-
-  const streamLiveKeys = new Set(Object.keys(liveManifest.pcmStreams));
-  const streamLocalKeys = new Set(Object.keys(localManifest.pcmStreams));
-  const streamKeyDiff = setDiff(streamLiveKeys, streamLocalKeys).length + setDiff(streamLocalKeys, streamLiveKeys).length;
-  const streamExact = streamKeyDiff === 0 && [...streamLiveKeys].every(k =>
-    JSON.stringify(liveManifest.pcmStreams[k]) === JSON.stringify(localManifest.pcmStreams[k]));
-  console.log(`pcmStreams: live=${streamLiveKeys.size} local=${streamLocalKeys.size} keyDiff=${streamKeyDiff} exactSpecMatch=${streamExact}`);
-
-  // 4. All 10 mediaIndexes sections
-  const liveSections = new Set(Object.keys(liveManifest.mediaIndexes));
-  const localSections = new Set(Object.keys(localManifest.mediaIndexes));
-  console.log(`mediaIndexes sections: live=${liveSections.size} local=${localSections.size} sectionDiff=${setDiff(liveSections, localSections).length + setDiff(localSections, liveSections).length}`);
-
-  const sectionResults = [];
-  for (const section of [...liveSections].sort()) {
-    const liveIdx = await fetchJson(`${LIVE_BASE}data/media-${liveManifest.mediaIndexes[section]}.json`);
-    const localIdx = JSON.parse(readFileSync(join(DIST_DIR, `data/media-${localManifest.mediaIndexes[section]}.json`), "utf8"));
-    const liveKeys = new Set(Object.keys(liveIdx));
-    const localKeys = new Set(Object.keys(localIdx));
-    const onlyLive = setDiff(liveKeys, localKeys);
-    const onlyLocal = setDiff(localKeys, liveKeys);
-    let exactHash = 0;
-    const hashDiffs = [];
-    for (const k of liveKeys) {
-      if (!localKeys.has(k)) continue;
-      if (liveIdx[k] === localIdx[k]) exactHash++;
-      else hashDiffs.push(k);
-    }
-    sectionResults.push({ section, live: liveKeys.size, local: localKeys.size, onlyLive, onlyLocal, exactHash, hashDiffs });
-    console.log(
-      `  [${section}] live=${liveKeys.size} local=${localKeys.size} onlyLive=${onlyLive.length} onlyLocal=${onlyLocal.length} exactSHA256=${exactHash}/${liveKeys.size} hashDiff=${hashDiffs.length}`
-    );
-    if (onlyLive.length) console.log(`    onlyLive sample:`, onlyLive.slice(0, 5));
-    if (onlyLocal.length) console.log(`    onlyLocal sample:`, onlyLocal.slice(0, 5));
-    if (hashDiffs.length) console.log(`    hashDiff sample:`, hashDiffs.slice(0, 5));
-  }
-
-  // 5. film/index.json
-  const liveFilmKeys = Object.keys(liveFilm).sort();
-  const localFilmKeys = Object.keys(localFilm).sort();
-  const filmExact = liveFilmKeys.length === localFilmKeys.length &&
-    liveFilmKeys.every(id => JSON.stringify(liveFilm[id]) === JSON.stringify(localFilm[id]));
-  console.log(`film/index.json: live=${liveFilmKeys.length} local=${localFilmKeys.length} exactMatch=${filmExact}`);
-
-  return { intOnlyLive, intOnlyLocal, intHashDiffs, vpDiffs, aliasExact, pcmDiff, streamKeyDiff, sectionResults, filmExact };
-}
-
-/** Layer 3: Manifest & all-scenario reverse reference check. */
-function runLayer3() {
-  console.log("\n=== LAYER 3: Manifest & All-Scenario Reverse Reference Check ===");
+/** Layer 2: Manifest & all-scenario reverse reference check. */
+function runLayer2() {
+  console.log("\n=== LAYER 2: Manifest & All-Scenario Reverse Reference Check ===");
   const m = manifest;
 
   // Part A: Every resource registered in public/data/manifest.json exists and is non-empty.
@@ -206,7 +90,10 @@ function runLayer3() {
   };
 
   for (const path of Object.keys(m.integrity)) checkPublic("data/" + path);
-  for (const rel of Object.values(m.movies)) if (rel) checkPublic(rel);
+  for (const rel of Object.values(m.movies)) if (rel) {
+    if (!/^assets\/movies\/[^/]+\.mp4$/.test(rel)) throw new Error("Invalid movie path: " + rel);
+    checkPublic(rel);
+  }
   for (const [scope, names] of Object.entries(m.sprites)) {
     for (const name of names) checkPublic(`assets/sprites/${scope}/${name}.png`);
   }
@@ -301,27 +188,12 @@ function runLayer3() {
 
 async function main() {
   const l1 = runLayer1();
-  const l3 = runLayer3();
+  const l2 = runLayer2();
 
   const hardFailures = [];
   if (l1.missing.length) hardFailures.push(`Layer 1 missing paths: ${l1.missing.length}`);
-  if (process.argv.includes("--live")) {
-    const l2 = await runLayer2();
-    if (l2.intOnlyLive.length || l2.intOnlyLocal.length) hardFailures.push("Layer 2 integrity key mismatch");
-    if (l2.intHashDiffs.length) hardFailures.push(`Layer 2 integrity hash diffs: ${l2.intHashDiffs.length}`);
-    if (l2.vpDiffs.length) hardFailures.push(`Layer 2 voicePacks revision diffs: ${l2.vpDiffs.join(",")}`);
-    if (!l2.aliasExact) hardFailures.push("Layer 2 audioAliases mismatch");
-    if (l2.pcmDiff) hardFailures.push(`Layer 2 pcmEffects diff: ${l2.pcmDiff}`);
-    if (l2.streamKeyDiff) hardFailures.push(`Layer 2 pcmStreams key diff: ${l2.streamKeyDiff}`);
-    if (!l2.filmExact) hardFailures.push("Layer 2 film/index.json mismatch");
-    for (const s of l2.sectionResults) {
-      if (s.onlyLive.length || s.onlyLocal.length) {
-        hardFailures.push(`Layer 2 mediaIndexes[${s.section}] path set diff: onlyLive=${s.onlyLive.length}, onlyLocal=${s.onlyLocal.length}`);
-      }
-    }
-  }
-  if (l3.unresolved.length) hardFailures.push(`Layer 3 unresolved references: ${l3.unresolved.length}`);
-  if (l3.manifestMissing.length) hardFailures.push(`Layer 3 manifest missing: ${l3.manifestMissing.length}`);
+  if (l2.unresolved.length) hardFailures.push(`Layer 2 unresolved references: ${l2.unresolved.length}`);
+  if (l2.manifestMissing.length) hardFailures.push(`Layer 2 manifest missing: ${l2.manifestMissing.length}`);
 
   console.log("\n=== AUDIT SUMMARY ===");
   if (hardFailures.length) {

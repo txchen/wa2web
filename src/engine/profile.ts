@@ -26,13 +26,13 @@ function fields(v: unknown, names: string) {
 function settings(s: unknown) {
   object(s);
   delete s.lang;
+  delete s.movieQuality;
   const ranges: Record<string,number[]> = {
     bgm:[0,1],se:[0,1],voice:[0,1],textSize:[90,150],textSpeed:[1,48],autoDelay:[400,3000],
     lineSpacing:[90,150],dialogOpacity:[40,100],
   };
   for (const [key,value] of Object.entries(s)) {
-    if (key==="movieQuality") check(value==="high" || value==="standard" || value==="auto");
-    else if (key==="skipUnread" || key==="timedDialogue") check(typeof value==="boolean");
+    if (key==="skipUnread" || key==="timedDialogue") check(typeof value==="boolean");
     else if (key==="voiceMix") check(validMix(value));
     else if (key==="fontFamily") check(value==="serif" || value==="sans");
     else if (key==="windowStyle") check(value==="modern" || value==="classic");

@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import {existsSync} from "node:fs";
 import {chromium,firefox,webkit} from "playwright-core";
 import {previewFast} from "./preview_fast.mjs";
-import {expectBuild} from "./expect_build.mjs";
 const server=process.env.BASE?null:await previewFast(0);
 const base=process.env.BASE??server.resolvedUrls.local[0];
 const chrome=process.env.CHROME??["C:/Program Files/Google/Chrome/Application/chrome.exe",
@@ -18,7 +17,6 @@ try {
       const errors=[];
       p.on("pageerror",e=>errors.push(e.message));
       await p.goto(base);
-      await expectBuild(p);
       const trigger=p.getByRole("button",{name:"移植说明"});
       const dlg=p.getByRole("dialog",{name:"移植说明"});
       const manual=p.locator(".port-manual");

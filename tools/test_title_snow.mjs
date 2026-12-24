@@ -13,7 +13,7 @@ const bundle=await build({
     root.render(<StrictMode><TitleSnow /></StrictMode>);
     window.unmount=()=>root.unmount();
   `},
-  jsx:"automatic",bundle:true,write:false,define:{__PAGES__:"false"},
+  jsx:"automatic",bundle:true,write:false,
 });
 const browser=await chromium.launch({executablePath:process.env.CHROME??[
   "C:/Program Files/Google/Chrome/Application/chrome.exe",

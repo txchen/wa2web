@@ -6,7 +6,6 @@ import {existsSync} from "node:fs";
 import {chromium,firefox,webkit} from "playwright-core";
 import {previewFast} from "./preview_fast.mjs";
 import {beforeStop} from "./story_fixture.mjs";
-import {expectBuild} from "./expect_build.mjs";
 
 const server=process.env.BASE?null:await previewFast(0);
 const base=process.env.BASE??server.resolvedUrls.local[0];
@@ -42,7 +41,6 @@ async function exercise(engine) {
     const chosen=p.locator(".journey-branches li[aria-current] > span");
     await p.goto(base);
     await beforeStop(p,"2019");
-    await expectBuild(p);
     await key("Space");
     await rows.nth(2).waitFor();
     assert.deepEqual(await seen(),[false,false,false]);

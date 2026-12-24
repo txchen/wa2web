@@ -4,7 +4,6 @@ import {chromium,firefox,webkit} from "playwright-core";
 import {existsSync} from "node:fs";
 import assert from "node:assert/strict";
 import {previewFast} from "./preview_fast.mjs";
-import {expectBuild} from "./expect_build.mjs";
 
 const server=process.env.BASE ? null : await previewFast(0);
 const base=process.env.BASE??server.resolvedUrls.local[0];
@@ -46,7 +45,6 @@ async function run(engine) {
         };
       });
       await p.goto(new URL("#scene=2003",base).href,{waitUntil:"domcontentloaded"});
-      await expectBuild(p);
       if (fail) {
         await p.waitForFunction(()=>window.dateTest.fallback>0 && window.__wa2.idx===5);
         await p.touchscreen.tap(200,160);

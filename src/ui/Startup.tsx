@@ -9,7 +9,7 @@ function readPreference() {
   catch { return false; }
 }
 
-export function Startup({src,firstVisit,logo}:{src:string|null;firstVisit:boolean;logo:{src:string;onError?:()=>void}}) {
+export function Startup({src,firstVisit}:{src:string|null;firstVisit:boolean}) {
   const [automatic,setAutomatic] = useState(readPreference);
   const [open,setOpen] = useState(firstVisit && automatic && !!src);
   const [manual,setManual] = useState(false);
@@ -30,7 +30,7 @@ export function Startup({src,firstVisit,logo}:{src:string|null;firstVisit:boolea
     <div className="title-block">
       <button ref={trigger} className="startup-link" aria-label="播放启动影片" disabled={!src}
         onClick={()=>{setManual(true);setOpen(true);}}>
-        <img className="title-logo" {...logo} width="752" height="448"
+        <img className="title-logo" src="assets/bgs/root/T0010.png" width="752" height="448"
           alt="WHITE ALBUM 2 ～closing chapter～" />
       </button>
     </div>

@@ -1,4 +1,3 @@
-import {imageReader} from "./mediaReader.ts";
 import type {LoadFailure} from "./loadStatus.ts";
 import {effectiveType,network} from "./network.ts";
 
@@ -182,15 +181,12 @@ function request(url:string,hint?:AbortSignal,kind:"stage"|ImageHint|"restore"="
     remember(url,image);
     if (entry.hint) void image.decode?.().catch(()=>{});
   };
-  let reader:ReturnType<typeof imageReader>;
   const start=(path:string)=>{
     entry.timing=undefined;
-    reader=imageReader(path);
-    image.src=reader?.src??path;
+    image.src=path;
   };
   const stop=()=>{
     image.removeAttribute("src");
-    reader?.cancel();
   };
   entry.discard=()=>{
     finish("cancelled");

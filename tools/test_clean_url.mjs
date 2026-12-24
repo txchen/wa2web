@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import {existsSync} from "node:fs";
 import {chromium,firefox,webkit} from "playwright-core";
 import {previewFast} from "./preview_fast.mjs";
-import {expectBuild} from "./expect_build.mjs";
 
 const server=process.env.BASE ? null : await previewFast(0);
 const base=new URL(process.env.BASE ?? server.resolvedUrls.local[0]).href;
@@ -42,11 +41,9 @@ async function exercise(engine) {
       expected=url;
       incoming=bookmark?url+bookmark:undefined;
       await p.goto(incoming??url);
-      await expectBuild(p);
     };
     const reload=async()=>{
       await p.reload();
-      await expectBuild(p);
     };
     const button=(name,root=p)=>root.getByRole("button",{name,exact:true});
     const press=target=>handset?target.tap():target.click();

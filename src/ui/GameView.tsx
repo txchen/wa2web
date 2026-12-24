@@ -22,8 +22,7 @@ import { RevealClock } from "../engine/text";
 import { bindReading, finishReading, hasRead, passage } from "../engine/reading";
 import { audio } from "../engine/audio";
 import { newRoute, type Route } from "../engine/flow";
-import { assetScope, movieUrl, sceneryPreview, voiceUrl } from "../engine/manifest";
-import { upcomingVoice } from "../engine/voicePacks";
+import { assetScope, movieUrl, sceneryPreview } from "../engine/manifest";
 import { castAfterDialogue, correctedStems, entryPlate, frameAfterWait, indexedPlate, nextCalendar, nextWipe, permitsPreload, permitsConstrainedPreload, savedFrame, upcomingImage, upcomingScene, voicedChapterExit, watchPreload } from "../engine/lookahead";
 import { ChapterHandoff } from "../engine/chapterHandoff";
 import { MovieHandoff } from "../engine/movieHandoff";
@@ -198,8 +197,7 @@ export default function GameView(props: Props) {
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.save();
     const ascp = assetScope(manifest, sceneRef.current);
-    const stage = stageRef.current ??= new Stage((r,url)=>
-      (audio.prioritizingIntro || movieHandoff.prioritizeEffect(r,url)) && permitsConstrainedPreload());
+    const stage = stageRef.current ??= new Stage();
     const bgUrls=frameImages.draw(()=>{
       const bgUrls = stage.draw(ctx, runner, manifest, ascp, !reducedRef.current && !skipOnRef.current,stageTime.current);
       if (firstRestore.current?.runner===runner) {
@@ -215,7 +213,7 @@ export default function GameView(props: Props) {
             const ready=cachedImage(preview.original) || cachedImage(preview.url) ||
               (preview.url!==preview.original && (permitsPreload() || permitsConstrainedPreload()) &&
                 (manifest.losslessPlates?.includes(preview.original) ? interimPlate(preview.original) : getImage(preview.url)));
-            if (!ready && restore.local===undefined) restore.local=quickScenery(manifest,preview.original) ?? null;
+            if (!ready && restore.local===undefined) restore.local=quickScenery(preview.original) ?? null;
             const plate=ready || (restore.local?.original===preview.original && restore.local.canvas);
             if (plate) {
               ctx.drawImage(plate,0,0,W,H);
@@ -453,7 +451,6 @@ export default function GameView(props: Props) {
     audio.cancelSongPreload();
     logoHint.current?.abort();
     artworkHint.current?.controller.abort();
-    audio.cancelLookahead();
     pending.current?.abort();
     restoringFrame.current?.abort();
     const controller = pending.current = new AbortController();
@@ -610,8 +607,6 @@ export default function GameView(props: Props) {
     const pause=previous?.t==="effect" && previous.rec.ev==="wait";
     if (pause && !skipOnRef.current && !reducedRef.current && !menuOpenRef.current && !backlogRef.current)
       void movieHandoff.prepare(manifest,runner,false);
-    if (plate && ms>=1000 && !reducedRef.current && canWarm() && permitsConstrainedPreload())
-      movieHandoff.afterClear(manifest,runner);
     let next=card!==undefined || pause ? upcomingScene(runner,true) : undefined;
     let shot=pause && !next && card===undefined && ms>=3000 && !reducedRef.current
       ? frameAfterWait(manifest,runner) : undefined;
@@ -642,10 +637,6 @@ export default function GameView(props: Props) {
         const dt=pause && audio.waitingForConcert ? 0 : Math.max(0,Math.min(100,now-lastWaitFrame.current));
         visibleMs+=dt;
         const limited=!reducedRef.current && permitsConstrainedPreload();
-        if (limited && plate && movieHandoff.awaitingCue && canWarm() && ms>350) {
-          const mask=movieHandoff.duringWipe(runner);
-          if (mask) warmArtwork(mask,true);
-        }
         // Let the current shot and its sound start first. Count visible
         // time only. A tap that skips this wait never starts a timer.
         if (shot && visibleMs>=(limited ? 1800 : 450) && ms>600 && canWarm() &&
@@ -920,8 +911,7 @@ export default function GameView(props: Props) {
       artworkHint.current?.controller.abort();
       // Chromium also signals minor changes to RTT on the same 3G link.
       // Keep the movie's transfer if it is still eligible.
-      if ((!movieRef.current && !movieHandoff.awaitingCue) || !permitsConstrainedPreload()) movieHandoff.cancel();
-      audio.cancelLookahead();
+      if (!movieRef.current || !permitsConstrainedPreload()) movieHandoff.cancel();
       if (!chapter.constrained) {
         // The timed sky starts before ChapterHandoff owns the next scene.
         if (logoHint.current!==timedSkyHint.current || !permitsConstrainedPreload())
@@ -978,24 +968,17 @@ export default function GameView(props: Props) {
     const wipe=!reducedMotion && nextWipe(manifest,r);
     const eligible=()=>permitsPreload() || !!wipe && permitsConstrainedPreload();
     if (!eligible()) return;
-    // An earlier prediction already shares the measured link with the
-    // effect. Reserve bytes only for a transfer that has yet to start.
-    if (wipe && audio.effectStarting &&
-        (artworkHint.current?.url!==wipe || artworkHint.current.controller.signal.aborted)) audio.anticipateWipe();
     const current=()=>!loading.current && !skipOnRef.current && !menuOpenRef.current &&
       !backlogRef.current && lineRef.current===visibleLine && runnerRef.current===r && eligible();
     const painted=()=>stageRef.current && !redraw.current && !stageRef.current.loadingPlate &&
       !stageRef.current.loadingLayers;
-    const voice=!wipe && manifest.voicePacks && voiceUrl(upcomingVoice(r.events,r.idx));
     const url=wipe || upcomingImage(manifest,r);
     const scene=!wipe && upcomingScene(r);
-    if (!voice && !url && !scene) return;
-    let voiceTimer:number|undefined, artTimer:number|undefined, sceneTimer:number|undefined;
+    if (!url && !scene) return;
+    let artTimer:number|undefined, sceneTimer:number|undefined;
     const hint=()=>{
       if (!url || !current() || !painted()) return;
-      // Don't add a third large download while a sound and an intro
-      // are trading bandwidth. The stage can still claim the image.
-      if (wipe ? audio.effectStarting : audio.sharingAudio) {
+      if (wipe && audio.effectStarting) {
         artTimer=window.setTimeout(hint,300);
         return;
       }
@@ -1006,7 +989,6 @@ export default function GameView(props: Props) {
     const settle=()=>{
       if (!current()) return;
       if (!painted()) { frame=requestAnimationFrame(settle); return; }
-      if (voice) voiceTimer=window.setTimeout(()=>{if (current() && painted()) audio.preloadVoice(voice);},450);
       if (url) artTimer=window.setTimeout(hint,600);
       if (scene) sceneTimer=window.setTimeout(()=>{
         if (current() && painted()) chapter.prepare(scene,reducedRef.current,"reading");
@@ -1015,10 +997,8 @@ export default function GameView(props: Props) {
     let frame=requestAnimationFrame(settle);
     return ()=>{
       cancelAnimationFrame(frame);
-      clearTimeout(voiceTimer);
       clearTimeout(artTimer);
       clearTimeout(sceneTimer);
-      audio.cancelLookahead();
     };
   },[manifest,library,visibleLine,skipOn,menuOpen,backlog,hidden,reducedMotion]);
 
@@ -1414,7 +1394,7 @@ export default function GameView(props: Props) {
         onHide={toggleDialogue}
         onMenu={() => openMenu()}
       />
-      {movieSource && <StoryMovie key={movieSource} src={movieSource} inactive={!videoUrl} quality={settings.movieQuality} onBuffered={onMovieBuffered} onFinish={()=>{
+      {movieSource && <StoryMovie key={movieSource} src={movieSource} inactive={!videoUrl} onBuffered={onMovieBuffered} onFinish={()=>{
         if (!movieRef.current || loading.current) return;
         if (movieParts && movieIdx+1<movieParts.length) {
           setMovieIdx(movieIdx+1);

@@ -1,6 +1,5 @@
 // Trigger real IC cues on the first three voiced lines. Vite serves the
-// current app and the existing production media. Gate the first pack
-// and one standalone clip, with no requests leaving localhost.
+// current app and direct recordings, with no requests leaving localhost.
 // --deployed checks playback restriction recovery on one genuine release
 // cue with an isolated phone profile. No media responses are substituted.
 import assert from "node:assert/strict";
@@ -11,13 +10,10 @@ import {previewFast} from "./preview_fast.mjs";
 const deployed=process.argv.includes("--deployed");
 const server=deployed?null:await previewFast(0,{productionMedia:true});
 const base=deployed?(process.env.BASE??"https://white-album-2-web.pages.dev/"):server.resolvedUrls.local[0];
-const {voicePacks:index,build}=JSON.parse(readFileSync("dist/data/manifest.json"));
-const path="/assets/audio/voice/ic/p00000-"+index.ic[0]+"-"+index.revisions.ic[0]+".bin";
+const path="/assets/audio/voice/ic/v00000.ogg";
 const raw=readFileSync("dist"+path);
-const cut=raw.readUInt32LE(12),serial=raw.readUInt32LE(raw.readUInt32LE(8)+14);
-assert.equal(index.ic[0],3);
-const solo=index.ic.slice(0,index.ic.indexOf(1)).reduce((n,len)=>n+len,0);
-const soloPath="/assets/audio/voice/ic/v"+String(solo).padStart(5,"0")+".ogg";
+const cut=raw.length,serial=raw.readUInt32LE(14);
+const soloPath="/assets/audio/voice/ic/v00003.ogg";
 const soloRaw=readFileSync("dist"+soloPath);
 let state;
 server?.middlewares.stack.unshift({route:"",handle:async(req,res,next)=>{
@@ -49,7 +45,7 @@ server?.middlewares.stack.unshift({route:"",handle:async(req,res,next)=>{
   if (mode==="network" && n<=2) return res.writeHead(502).end();
   const bytes=Buffer.from(raw);
   if (mode==="integrity" && n<=2) bytes[cut-8]^=1;
-  res.writeHead(200,{"Content-Type":"application/octet-stream","Content-Length":bytes.length,"Cache-Control":"no-store"});
+  res.writeHead(200,{"Content-Type":"audio/ogg","Content-Length":bytes.length,"Cache-Control":"no-store"});
   if (["progress","replace","auto"].includes(mode) && n===1) {
     res.write(bytes.subarray(0,Math.floor(cut/2)));
     await check.gate.promise;
@@ -116,7 +112,6 @@ async function check(mode) {
       p.on("request",req=>{if(new URL(req.url()).pathname===path) state.urls.push(req.url());});
     }
     await p.goto(new URL("#scene=1002",base).href,{waitUntil:"domcontentloaded",timeout:30000});
-    if (deployed) assert.equal(await p.locator('meta[name="wa2-build"]').getAttribute("content"),build);
     await p.waitForFunction(()=>window.__wa2?.scene==="1002" && window.__wa2.idx===16 && !!window.__wa2.line);
     await p.keyboard.press("Shift");
     const row=p.locator('.load-row[data-kind="voice"]');
@@ -151,7 +146,9 @@ async function check(mode) {
     assert.equal(await p.evaluate(()=>window.__wa2.idx),replaced?19:16);
     assert.equal(state.urls.length,mode==="progress" || mode==="blocked" || replaced?1:
       ["recover","timeout","offline"].includes(mode)?2:3);
-    if (mode!=="timeout") for (const url of state.urls.slice(1)) assert.match(url,/\?wa2-retry=\d+$/);
+    // An offline or timed-out transfer has no damaged bytes to bypass.
+    if (mode==="offline" || mode==="timeout") assert.deepEqual(state.urls,[path,path]);
+    else for (const url of state.urls.slice(1)) assert.match(url,/\?wa2-retry=\d+$/);
     if (mode==="progress") {
       // start() queues the source before the Web Audio render thread
       // applies the initial gain. Require the audible state within 500 ms.

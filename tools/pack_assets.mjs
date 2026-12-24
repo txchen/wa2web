@@ -2,7 +2,7 @@
 import { checkSceneManifest } from "./scene_manifest.mjs";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { createReadStream, createWriteStream } from "node:fs";
+import { createReadStream } from "node:fs";
 import { copyFile, link, mkdir, mkdtemp, readFile, readdir, rename, rm, stat } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,7 +13,6 @@ const DEFAULT_OUT = resolve(REPO_ROOT, "../wa2web-assets.tar.zst");
 const SOURCE_ROOTS = ["assets", "data", "manual", "favicon.png"];
 const TRACKED_SHELL_FILES = new Set([
   "app.webmanifest",
-  "sw.js",
   "third-party-audio.txt",
   "vorbis-worker-source.zip",
 ]);
@@ -71,46 +70,6 @@ async function linkOrCopy(src, dst) {
   }
 }
 
-async function reassembleFilmMovie(id, film, destPath) {
-  await mkdir(dirname(destPath), { recursive: true });
-  const hash = createHash("sha256");
-  const out = createWriteStream(destPath);
-  let total = 0;
-
-  try {
-    for (let i = 0; i < film.integrity.length; i++) {
-      const chunkPath = join(PUBLIC_DIR, "film", film.name, `${i}.bin`);
-      const chunk = await readFile(chunkPath);
-      const expected = film.integrity[i];
-      const actual = "sha256-" + createHash("sha256").update(chunk).digest("base64");
-      if (actual !== expected) {
-        throw new Error(`Film chunk integrity mismatch: ${chunkPath}`);
-      }
-      hash.update(chunk);
-      total += chunk.length;
-      if (!out.write(chunk)) {
-        await new Promise(resolveDrain => out.once("drain", resolveDrain));
-      }
-    }
-    await new Promise((resolveEnd, rejectEnd) => {
-      out.on("error", rejectEnd);
-      out.end(resolveEnd);
-    });
-  } catch (error) {
-    out.destroy();
-    throw error;
-  }
-
-  if (total !== film.size) {
-    throw new Error(`Reassembled film size mismatch for ${id}: ${total} !== ${film.size}`);
-  }
-  const digest = hash.digest("hex");
-  if (film.name !== `mv${id}-${digest.slice(0, 12)}`) {
-    throw new Error(`Reassembled film digest mismatch for ${id}: ${film.name} vs mv${id}-${digest.slice(0, 12)}`);
-  }
-  return { size: total, digest };
-}
-
 function runTarZstd(stageDir, entries, tmpOut, level) {
   return new Promise((resolveRun, rejectRun) => {
     const args = [
@@ -139,18 +98,11 @@ async function main() {
   const manifest = JSON.parse(await readFile(join(PUBLIC_DIR, "data/manifest.json"), "utf8"));
 
   checkSceneManifest(manifest);
-  let filmCatalog = null;
-  try {
-    filmCatalog = JSON.parse(await readFile(join(PUBLIC_DIR, "film/index.json"), "utf8"));
-  } catch (error) {
-    if (error.code !== "ENOENT") throw error;
-  }
 
   const stageDir = await mkdtemp(join(REPO_ROOT, ".wa2-pack-stage-"));
   const tmpOut = `${outPath}.${process.pid}.tmp`;
 
   try {
-    const replacedMovies = new Set();
     const hashToCanonical = new Map();
     const inodeToHash = new Map();
 
@@ -159,31 +111,8 @@ async function main() {
     let hardlinkedFiles = 0;
     let uniqueBytes = 0;
     let dedupSavedBytes = 0;
-    let replacedFallbackBytes = 0;
-    let hdMoviesBytes = 0;
 
-    // 1. Reassemble high-bitrate CRF-16 film/ movies directly into staged assets/movies/.
-    if (filmCatalog) {
-      for (const [id, film] of Object.entries(filmCatalog).sort(([a], [b]) => a.localeCompare(b))) {
-        const targetRel = manifest.movies?.[id] ?? manifest.movies?.["ic" + id];
-        if (!targetRel) throw new Error(`No manifest.movies target for film id ${id}`);
-        replacedMovies.add(targetRel);
-
-        const fallbackStat = await stat(join(PUBLIC_DIR, targetRel));
-        replacedFallbackBytes += fallbackStat.size;
-
-        const destPath = join(stageDir, targetRel);
-        const { size, digest } = await reassembleFilmMovie(id, film, destPath);
-        hashToCanonical.set(digest, destPath);
-        totalFiles++;
-        uniqueFiles++;
-        uniqueBytes += size;
-        hdMoviesBytes += size;
-        console.log(`HD movie ${id} -> ${targetRel} (${(size / 1048576).toFixed(1)} MiB, replaced ${(fallbackStat.size / 1048576).toFixed(1)} MiB fallback)`);
-      }
-    }
-
-    // 2. Stage all remaining gitignored source files with SHA-256 hardlink deduplication.
+    // Stage the direct assets with SHA-256 hardlink deduplication.
     const topEntries = [];
     for (const root of SOURCE_ROOTS) {
       if (TRACKED_SHELL_FILES.has(root)) throw new Error("Refusing to pack tracked file: " + root);
@@ -193,7 +122,6 @@ async function main() {
 
       const relFiles = st.isDirectory() ? await walkSorted(PUBLIC_DIR, root) : [root];
       for (const rel of relFiles) {
-        if (replacedMovies.has(rel)) continue;
         if (rel.startsWith("data/scripts/") && !rel.startsWith("data/scripts/root/")) throw new Error("Unexpected script: " + rel);
         const srcPath = join(PUBLIC_DIR, rel);
         const dstPath = join(stageDir, rel);
@@ -223,11 +151,10 @@ async function main() {
 
     console.log(
       `Staged ${totalFiles} files (${uniqueFiles} unique = ${(uniqueBytes / 1048576).toFixed(1)} MiB, ` +
-      `${hardlinkedFiles} hardlinks saving ${(dedupSavedBytes / 1048576).toFixed(1)} MiB, ` +
-      `dropped ${replacedMovies.size} fallback MP4s = ${(replacedFallbackBytes / 1048576).toFixed(1)} MiB)`
+      `${hardlinkedFiles} hardlinks saving ${(dedupSavedBytes / 1048576).toFixed(1)} MiB)`
     );
 
-    // 3. Compress staged tree atomically with tar + zstd.
+    // Compress staged tree atomically with tar + zstd.
     await mkdir(dirname(outPath), { recursive: true });
     console.log(`Creating ${outPath} (zstd -T0 -${level})...`);
     await runTarZstd(stageDir, topEntries, tmpOut, level);
@@ -237,7 +164,7 @@ async function main() {
     const elapsed = ((Date.now() - started) / 1000).toFixed(1);
     console.log(
       `Packed ${outPath}: ${(outStat.size / 1048576).toFixed(1)} MiB ` +
-      `(HD movies ${(hdMoviesBytes / 1048576).toFixed(1)} MiB, ratio ${((outStat.size / uniqueBytes) * 100).toFixed(1)}%) in ${elapsed}s`
+      `(ratio ${((outStat.size / uniqueBytes) * 100).toFixed(1)}%) in ${elapsed}s`
     );
   } catch (error) {
     await rm(tmpOut, { force: true }).catch(() => {});

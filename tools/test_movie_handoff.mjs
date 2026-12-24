@@ -9,7 +9,6 @@ import {assetScope,soundUrl} from "../src/engine/manifest.ts";
 
 const server=process.env.BASE?null:await previewFast(0,{productionMedia:process.argv.includes("--production-media")});
 const base=process.env.BASE??server.resolvedUrls.local[0];
-const deployed=await (await fetch(base+"data/manifest.json")).json();
 const browser=await chromium.launch({executablePath:process.env.CHROME??[
   "C:/Program Files/Google/Chrome/Application/chrome.exe","/usr/bin/chromium","/usr/bin/google-chrome"
 ].find(existsSync)});
@@ -33,10 +32,10 @@ async function exercise(mode) {
   p.on("pageerror",e=>errors.push(e.message));
   p.on("request",r=>{
     if (r.url().includes("/save-previews/")) return;
-    const key=/\/(se0056[89]|b106010|f0000)(?:-[a-f0-9]{16})?\.(bin|ogg|webp|png)$/.exec(new URL(r.url()).pathname)?.[1];
+    const key=/\/(se0056[89]|b106010|f0000)\.(ogg|png)$/.exec(new URL(r.url()).pathname)?.[1];
     if (key) files.push(key);
   });
-  await p.route(/\/se00569(?:-[a-f0-9]{16})?\.(bin|ogg)$/,async route=>{await gate.promise;await route.continue();});
+  await p.route(/\/se00569\.ogg$/,async route=>{await gate.promise;await route.continue();});
   if (mode==="priority" || mode==="interrupted") await p.route(/\/f0000\.(webp|png)$/,async route=>{
     await mask.promise;
     await route.continue();
@@ -102,14 +101,12 @@ async function exercise(mode) {
       assert.deepEqual(files,["f0000"],"unbuffered film must retain priority");
       await p.keyboard.press("Escape");
       await p.waitForTimeout(450);
-      const staged=deployed.entryPreviews?.includes(plan.plate) && deployed.pcmStreams;
-      assert.deepEqual([...files].sort(),staged?["f0000","se00569"]:["b106010","f0000","se00569"],
+      assert.deepEqual([...files].sort(),["b106010","f0000","se00569"],
         "ready mask did not release the ambient transfer with the expected artwork budget");
       assert.deepEqual(await p.evaluate(()=>window.played),[],"preload played before its cue");
       gate.resolve();
       await p.waitForFunction(()=>window.__wa2?.idx===12 && window.played.length===2);
       assert.deepEqual(await p.evaluate(()=>window.played),["se00569","se00568"]);
-      if (staged && !files.includes("b106010")) await p.waitForRequest(/\/b106010\.(?:webp|png)$/);
       assert.deepEqual(files.sort(),["b106010","f0000","se00568","se00569"]);
       return;
     }
@@ -142,7 +139,7 @@ async function exercise(mode) {
       assert(!files.includes("se00568"));
       return;
     }
-    const requested=p.waitForRequest(/\/se00568(?:-[a-f0-9]{16})?\.(bin|ogg)$/);
+    const requested=p.waitForRequest(/\/se00568\.ogg$/);
     gate.resolve();
     await requested;
     assert.deepEqual(await p.evaluate(()=>window.played),[]);

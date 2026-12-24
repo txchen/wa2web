@@ -5,7 +5,6 @@ import assert from "node:assert/strict";
 import {cursorAt,isSave} from "../src/engine/store.ts";
 import {newRoute} from "../src/engine/flow.ts";
 import {previewFast} from "./preview_fast.mjs";
-import {expectBuild} from "./expect_build.mjs";
 
 const server=process.env.BASE?null:await previewFast(0);
 const base=process.env.BASE??server.resolvedUrls.local[0];
@@ -24,7 +23,6 @@ async function check(engine){
     });
     await page.addInitScript(()=>Object.defineProperty(navigator,"connection",{value:{saveData:true}}));
     await page.goto(base);
-    await expectBuild(page);
     const slot=()=>page.evaluate(()=>JSON.parse(localStorage.getItem("wa2.save.auto")));
     const enter=async save=>{
       assert(isSave(save));

@@ -69,7 +69,7 @@ async function run(mode) {
     await p.waitForTimeout(350);
     await tap();
     await p.waitForFunction(()=>document.querySelector(".videohole video")?.currentTime>=.36);
-    await p.locator(".mvhint:not(.film-quality)").tap();
+    await p.locator(".mvhint").tap();
     const fast=mode==="loading" || mode==="stalled";
     if(fast) for(const pc of [6,9]) {
       await wait(pc);

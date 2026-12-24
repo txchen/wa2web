@@ -314,7 +314,7 @@ export function plateAfterClear(m:Manifest,r:Runner,idx=r.idx) {
     if (cue.ev!=="img" || cue.clear || cue.alternateStems ||
         !Array.isArray(cue.stems) || cue.stems.length!==1) return;
     const url=bgUrl(m,assetScope(m,r.scene),cue.stems[0]);
-    if (url && m.entryPreviews?.includes(url)) return {url,stems:cue.stems};
+    if (url) return {url,stems:cue.stems};
     return;
   }
 }
@@ -340,8 +340,8 @@ function wipeAt(m:Manifest,r:Runner,i:number) {
 // Once the film and its immediate cues are buffered, only cross a pair
 // of unconditional narration lines with a single looping song between them.
 // Never evaluate a branch, consult unseen text or advance the live runner.
-export function postMovieSong(m:Manifest,r:Runner,watching=true) {
-  const plan=postMovieWipe(m,r,watching);
+export function postMovieSong(m:Manifest,r:Runner) {
+  const plan=postMovieWipe(m,r,true);
   if (!plan?.ambient || !plan.after) return;
   let line=false,song:string|undefined;
   for (let i=plan.idx-1;i<Math.min(r.events.length,plan.afterIdx+9);i++) {

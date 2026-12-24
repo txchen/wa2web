@@ -1,4 +1,4 @@
-// Use a production controller and a real socket. Browser-side cancellation
+// Use the production build and a real socket. Browser-side cancellation
 // alone cannot prove that the upstream stopped sending the discarded plate.
 import {preview} from "vite";
 import {existsSync,readFileSync} from "node:fs";
@@ -7,7 +7,7 @@ import {chromium,firefox,webkit} from "playwright-core";
 import {cursorAt,isSave} from "../src/engine/store.ts";
 import {newRoute} from "../src/engine/flow.ts";
 
-const target="assets/bgs/ic_bak/b102010.webp";
+const target="assets/bgs/ic_bak/b102010.png";
 const data=readFileSync("dist/"+target);
 const {ops}=JSON.parse(readFileSync("dist/data/scenario/2401.json"));
 const save={scene:"2401",scope:"root",idx:32,version:1,route:newRoute(),cursor:cursorAt(ops[32]),
@@ -23,7 +23,7 @@ const server=await preview({
       const sample={closed:false,bytes:0};
       rows.push(sample);
       if(rows.length>1)return next();
-      res.writeHead(200,{"Content-Type":"image/webp","Content-Length":data.length,"Cache-Control":"no-cache"});
+      res.writeHead(200,{"Content-Type":"image/png","Content-Length":data.length,"Cache-Control":"no-cache"});
       const timer=setInterval(()=>{
         if(sample.bytes>=262144){res.destroy();return;}
         res.write(data.subarray(sample.bytes,sample.bytes+4096));
@@ -55,7 +55,7 @@ async function run(engine) {
       };
     },save);
     await p.goto(server.resolvedUrls.local[0]);
-    await p.waitForFunction(()=>navigator.serviceWorker.controller && document.querySelector(".title-bg")?.naturalWidth);
+    await p.waitForFunction(()=>document.querySelector(".title-bg")?.naturalWidth);
     await p.evaluate(()=>location.hash="scene=1008");
     await p.waitForFunction(()=>window.__wa2?.scene==="1008" && window.__wa2.idx===8 && window.__wa2.line);
     await p.keyboard.press("q");

@@ -43,17 +43,6 @@ async function session(name, viewport) {
   await page.waitForTimeout(700);
   const hj = await page.evaluate(() => window.__wa2?.scene ?? null);
   console.log("hashchange jump:", hj);
-  // service worker: a controlled visit + offline reload must still boot
-  await page.reload({ waitUntil: "networkidle" });
-  await page.waitForTimeout(600);
-  await page.context().setOffline(true);
-  await page.reload({ waitUntil: "load" }).catch(() => undefined);
-  await page.waitForTimeout(900);
-  const offline = await page.evaluate(
-    () => !!document.querySelector(".title-wrap") || !!document.querySelector(".topbar"),
-  );
-  console.log("offline boot:", offline);
-  await page.context().setOffline(false);
   await page.close();
 }
 

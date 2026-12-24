@@ -32,7 +32,7 @@ assert.deepEqual(runner.sprites,{});
 
 {
   const url="assets/bgs/bak/b102210.png";
-  const catalog={...JSON.parse(readFileSync("public/data/manifest.json")),entryPreviews:[url]};
+  const catalog=JSON.parse(readFileSync("public/data/manifest.json"));
   const program=JSON.parse(readFileSync("public/data/scenario/1001.json"));
   const scan=patch=>{
     const r=new Runner();

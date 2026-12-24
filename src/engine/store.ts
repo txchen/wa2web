@@ -20,7 +20,6 @@ export interface Settings {
   lineSpacing: number; // percentage of the current orientation's line height
   dialogOpacity: number; // horizontal dialogue panel, percent
   skipUnread: boolean;
-  movieQuality: "auto" | "high" | "standard";
   voiceMix: VoiceMix;
   timedDialogue: boolean;
   autoDelay: number; // ms
@@ -37,7 +36,6 @@ export const DEFAULT_SETTINGS: Settings = {
   lineSpacing: 100,
   dialogOpacity: 90,
   skipUnread: false,
-  movieQuality: "auto",
   voiceMix: {},
   timedDialogue: true,
   autoDelay: 1400,
@@ -80,7 +78,6 @@ export function loadSettings(): Settings {
         autoDelay: saved.autoDelay ?? DEFAULT_SETTINGS.autoDelay,
         skipUnread: saved.skipUnread === true,
         timedDialogue: saved.timedDialogue!==false,
-        movieQuality: saved.movieQuality==="high" || saved.movieQuality==="standard" ? saved.movieQuality : "auto",
         textSize: percent(saved.textSize, 90, 150, DEFAULT_SETTINGS.textSize),
         fontFamily: saved.fontFamily === "serif" ? "serif" : DEFAULT_SETTINGS.fontFamily,
         windowStyle: saved.windowStyle === "classic" ? "classic" : DEFAULT_SETTINGS.windowStyle,

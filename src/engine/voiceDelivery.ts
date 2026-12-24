@@ -1,5 +1,5 @@
 // DecodeAudioData can accept a truncated Ogg or skip a damaged page.
-// Validate the requested clip, not the full pack, before first playback.
+// Validate each recording before first playback.
 const crcTable=Uint32Array.from({length:256},(_,byte)=>{
   let crc=byte<<24;
   for (let bit=0;bit<8;bit++) crc=(crc<<1)^((crc>>>31)*0x04c11db7);

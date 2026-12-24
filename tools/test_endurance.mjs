@@ -108,7 +108,7 @@ try {
   }
 
   await p.goto(server.resolvedUrls.local[0]+"#scene=1003");
-  await p.waitForFunction(()=>!!window.__wa2?.line && !!navigator.serviceWorker.controller);
+  await p.waitForFunction(()=>!!window.__wa2?.line);
   await p.keyboard.press("Shift");
   await p.waitForFunction(()=>window.__wa2.audioState.ctx==="running");
   for (let i=0;i<230;i++) await p.keyboard.press("Space");

@@ -6,7 +6,6 @@ import { extraChapter } from "../engine/extras";
 import { getInputPrefs, swipeDirection } from "./input";
 import "./novel.css";
 import { WindowPlate, type HeldWindow, type WindowTick } from "./WindowPlate";
-import { usePlateMask } from "./usePlateMask";
 import "./reading-touch.css";
 import "./classic-window.css";
 
@@ -14,7 +13,7 @@ type Typography = Pick<Settings, "textSize" | "fontFamily" | "windowStyle" | "li
 
 // Preview and scene use the same CSS values. Keep the original two-stop
 // gradient at 90% and make the entire panel opaque at the upper limit.
-export function readingStyle(s: Typography, mask?:string): React.CSSProperties {
+export function readingStyle(s: Typography): React.CSSProperties {
   const alpha = s.dialogOpacity / 100;
   const contrast = Math.min(1, (1 - alpha) * 10);
   // Custom property URLs resolve against the built stylesheet in /assets/.
@@ -28,7 +27,7 @@ export function readingStyle(s: Typography, mask?:string): React.CSSProperties {
     "--dialog-start": alpha + .04 * contrast,
     "--dialog-end": alpha - .03 * contrast,
     "--classic-alpha": Math.min(1,(207/255)*alpha/.9),
-    "--classic-base": mask??plate("sys_00001"),
+    "--classic-base": plate("sys_00001"),
     "--classic-trim": plate("sys_00000"),
     "--choice-atlas": plate("sys_00200"),
     "--choice-mark": plate("sys_00011"),
@@ -177,7 +176,6 @@ export const ReadingLayer = forwardRef<ReadingHandle, ReadingProps>(function Rea
   notifyOffset.current=onReadOffset;
   const bookmark=useRef<(flush?:boolean)=>number|undefined>(()=>undefined);
   const chapter=line?.novel ? extraChapter(line.scene) : null;
-  const mask=usePlateMask(typography.windowStyle==="modern" && (line?.novel??held?.novel)===false);
 
   // A prompt can open with two disabled rows before its only valid answer.
   // Keep the current answer in view on entry and reflow, without stealing
@@ -458,7 +456,7 @@ export const ReadingLayer = forwardRef<ReadingHandle, ReadingProps>(function Rea
       ref={surface}
       className={"reading-layer" + (hidden ? " hidden-dialogue" : "") + ((line?.novel??held?.novel) ? " novel-page" : "") +
         (typography.windowStyle==="classic" ? " classic-window" : "")}
-      style={readingStyle(typography,mask)}
+      style={readingStyle(typography)}
       onContextMenu={e=>{
         if ((e.nativeEvent as PointerEvent).pointerType==="touch") {
           e.preventDefault();

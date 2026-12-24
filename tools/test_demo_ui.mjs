@@ -8,7 +8,6 @@ const browser=await chromium.launch({executablePath:process.env.CHROME??[
 
 import {readFileSync} from "node:fs";
 import {newRoute} from "../src/engine/flow.ts";
-import {physicalAudio} from "./story_fixture.mjs";
 try{
   const p=await browser.newPage({serviceWorkers:"block",reducedMotion:"no-preference"});
   p.setDefaultTimeout(8500);
@@ -59,7 +58,7 @@ try{
   let release;
   const paused=new Promise(resolve=>{release=resolve});
   const song="assets/audio/se/ic/se00826.ogg";
-  const file=await physicalAudio(p,song);
+  const file=song;
   const requested=p.waitForRequest("**/"+file);
   await p.route("**/"+file,async route=>{await paused; await route.continue()});
   await seed("1008",402,{clockMs:11500,sound:{se2:{

@@ -12,7 +12,6 @@ const ALLOWED_PREFIXES = ["assets/", "data/", "manual/"];
 const ALLOWED_EXACT = new Set(["assets", "data", "manual", "favicon.png"]);
 const TRACKED_SHELL_FILES = new Set([
   "app.webmanifest",
-  "sw.js",
   "third-party-audio.txt",
   "vorbis-worker-source.zip",
 ]);

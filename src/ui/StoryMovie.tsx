@@ -1,6 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Settings } from "../engine/store";
-import {effectiveType,network} from "../engine/network";
 import {beginLoad} from "../engine/loadStatus";
 
 type Status = "waiting" | "playing" | "blocked" | "failed";
@@ -33,32 +31,9 @@ function guardSkipRepeat(stage:HTMLElement,x:number,y:number,at:number) {
   },options);
 }
 
-export function StoryMovie({src,onFinish,onBuffered,quality,inactive=false}:MovieProps & {quality:Settings["movieQuality"]}) {
-  const id=/mv(\d{3})\.mp4$/i.exec(src)?.[1];
-  const film=id && __FILMS__[id];
-  const connection=network();
-  const worker=navigator.serviceWorker?.controller;
-  const canStream=!!(film && navigator.onLine && worker && import.meta.env.PROD &&
-    new URL(worker.scriptURL).searchParams.get("v")===String(__BUILD__));
-  const [high,setHigh]=useState(()=>canStream && (quality==="high" ||
-    (quality==="auto" && !connection?.saveData && connection?.type!=="cellular" &&
-     !/2g|3g/.test(effectiveType(connection)??"") &&
-     (connection?.type==="wifi" || !matchMedia("(pointer: coarse)").matches))));
-  const offset=useRef(0);
-  const change=useCallback((seconds:number)=>{
-    onBuffered?.(false);
-    offset.current=Number.isFinite(seconds) ? seconds : 0;
-    setHigh(!high);
-  },[high,onBuffered]);
-  return <MoviePlayer key={high?"high":"standard"} src={high?"film/"+film+".mp4":src} onFinish={onFinish}
-    inactive={inactive} onBuffered={onBuffered} high={high} start={offset.current} switchSource={canStream || high ? change : undefined} />;
-}
-
-function MoviePlayer({src,onFinish,onBuffered,start,high,switchSource,inactive}:MovieProps & {
-  start:number;high:boolean;switchSource?:(seconds:number)=>void;
-}) {
+export function StoryMovie({src,onFinish,onBuffered,inactive=false}:MovieProps) {
   const ref=useRef<HTMLVideoElement>(null);
-  const offset=useRef(start);
+  const offset=useRef(0);
   const [status,setStatus]=useState<Status>("waiting");
   const [slow,setSlow]=useState(false);
   const [visible,setVisible]=useState(()=>!document.hidden);
@@ -71,10 +46,7 @@ function MoviePlayer({src,onFinish,onBuffered,start,high,switchSource,inactive}:
     if (document.hidden || !v.paused || v.ended || v.error || finished.current) return;
     setStatus(s=>s==="failed" ? s : "blocked");
   },[]);
-  const failed=useCallback(()=>{
-    if (high && switchSource) switchSource(offset.current);
-    else setStatus("failed");
-  },[high,switchSource]);
+  const failed=useCallback(()=>setStatus("failed"),[]);
   const finish=useCallback(()=>{
     if (finished.current) return;
     finished.current=true;
@@ -97,7 +69,7 @@ function MoviePlayer({src,onFinish,onBuffered,start,high,switchSource,inactive}:
   },[failed,paused]);
   useEffect(()=>{
     const v=ref.current!;
-    // Pausing alone leaves the movie buffering after skip or quality switch.
+    // Pausing alone leaves the movie buffering after a skip.
     // Keep the Range transfer only when handing this element to the player.
     const release=()=>{
       if (!v.isConnected) {
@@ -133,10 +105,10 @@ function MoviePlayer({src,onFinish,onBuffered,start,high,switchSource,inactive}:
   useEffect(()=>{
     if (inactive || !visible || status!=="waiting" || slow) return;
     const timer=setTimeout(()=>{
-      if (!document.hidden) high ? failed() : setSlow(true);
+      if (!document.hidden) setSlow(true);
     },10000);
     return ()=>clearTimeout(timer);
-  },[status,slow,high,failed,inactive,visible]);
+  },[status,slow,inactive,visible]);
   const manual=status==="blocked" || status==="failed" || (status==="waiting" && slow);
   useEffect(()=>{
     const video=ref.current;
@@ -218,9 +190,6 @@ function MoviePlayer({src,onFinish,onBuffered,start,high,switchSource,inactive}:
       onPause={inactive?undefined:e=>paused(e.currentTarget)}
       onWaiting={()=>setStatus(s=>s==="playing"?"waiting":s)}
       onError={inactive?()=>{preloadFailed.current=true;}:failed} />
-    {!inactive && switchSource && !manual && <button className="mvhint film-quality" onClick={e=>{
-      e.stopPropagation(); switchSource(ref.current?.currentTime || offset.current);
-    }}>{high?"切换省流":"切换高清"}</button>}
     {inactive ? null : manual ? <div className="movie-actions" onClick={e=>e.stopPropagation()}>
       <p role="status">{status==="blocked"?"浏览器暂停了自动播放":status==="failed"?"影片载入失败，请检查网络或视频格式":"影片缓冲时间较长"}</p>
       <button onClick={activate}>{status==="blocked"?"播放影片":"重试播放"}</button>

@@ -1,7 +1,5 @@
 // node tools/probe_boot_transfer.mjs [--live] [--scene=2003] [--json]
-// A fresh Chromium profile includes the SW installation in its NetLog. A
-// Playwright page trace alone misses the worker, and response URLs alone
-// cannot distinguish a 200 body read from HTTP cache versus from the CDN.
+// Use NetLog to distinguish cache reads from transferred response bodies.
 import assert from "node:assert/strict";
 import { existsSync,mkdtempSync,readFileSync,rmdirSync,unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -26,14 +24,12 @@ function summarize({constants,events}) {
       open.delete(id);
       if (!p.url.startsWith(home)) continue;
       const path=p.url.slice(home.length);
-      const row={path:"/"+path,ms:Number(event.time),via:"",status:null,encoded:0,decoded:0};
+      const row={path:"/"+path,ms:Number(event.time),status:null,encoded:0,decoded:0};
       rows.push(row);
       open.set(id,row);
     }
     const row=open.get(id);
     if (!row) continue;
-    if (name.startsWith("HTTP_TRANSACTION_") && name.endsWith("SEND_REQUEST_HEADERS"))
-      row.via=p.headers.some(v=>/^referer: .*\/sw\.js\?/i.test(v)) ? "worker":"page";
     if (name==="HTTP_TRANSACTION_READ_RESPONSE_HEADERS") {
       const code=Number(p.headers[0].split(" ")[1]);
       if (code>=200) row.status=code;
@@ -75,16 +71,12 @@ try {
   const started=performance.now();
   const elapsed=()=>Math.round(performance.now()-started);
   await page.goto(home+(scene?"#scene="+scene:""),{waitUntil:"domcontentloaded"});
-  const build=await page.locator('meta[name="wa2-build"]').getAttribute("content");
-  const [uiMs,controlMs]=await Promise.all([
-    page.locator(scene?".dialogue-body,.story-choices":".title-item").first().waitFor().then(elapsed),
-    page.waitForFunction(()=>!!navigator.serviceWorker.controller).then(elapsed),
-  ]);
+  const uiMs=await page.locator(scene?".dialogue-body,.story-choices":".title-item").first().waitFor().then(elapsed);
   await page.waitForLoadState("networkidle");
   await page.waitForTimeout(1000);
   await browser.close();
   const {rows,...summary}=summarize(JSON.parse(readFileSync(log,"utf8")));
-  const result={home,build,scene:scene??"title",uiMs,controlMs,...summary};
+  const result={home,scene:scene??"title",uiMs,...summary};
   if (process.argv.includes("--json")) console.log(JSON.stringify({...result,rows},null,2));
   else {
     console.table(rows);

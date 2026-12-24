@@ -2,7 +2,6 @@
 // Simulated visibility and wake-lock results let all engines cover the same
 // lifecycle, even on platforms without the screen wake lock API.
 import assert from "node:assert/strict";
-import {expectBuild} from "./expect_build.mjs";
 import {existsSync} from "node:fs";
 import {chromium,firefox,webkit} from "playwright-core";
 import {previewFast} from "./preview_fast.mjs";
@@ -46,7 +45,6 @@ async function check(engine,browser) {
   const hidden=v=>p.evaluate(v=>window.hide(v),v);
   const lock=(held,n)=>p.waitForFunction(([held,n])=>window.held===held&&window.requests===n,[held,n]);
   await p.goto(new URL("#scene=2003",base).href);
-  await expectBuild(p);
   await p.locator(".dialogue.revealed").waitFor();
   const initial=await scene();
   assert.equal(initial,15);
@@ -151,7 +149,6 @@ async function nativeLock(browser) {
     };
   });
   await p.goto(new URL("#scene=2003",base).href);
-  await expectBuild(p);
   await p.locator(".dialogue.revealed").waitFor();
   const auto=p.locator(".topbar [data-tool=auto]");
   for (const [i,action] of ["auto","F1","Escape","auto"].entries()) {

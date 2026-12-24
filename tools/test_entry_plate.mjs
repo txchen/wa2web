@@ -15,8 +15,6 @@ const browser=await chromium.launch({executablePath:process.env.CHROME??[
   "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
   "/usr/bin/chromium","/usr/bin/google-chrome"].find(existsSync)});
 const physical=await platePaths(base);
-const manifest=await (await fetch(base+"data/manifest.json")).json();
-const staged=!!manifest.pcmStreams && manifest.entryPreviews?.includes("assets/bgs/bak/b106010.png");
 const opening=physical("assets/bgs/bak/b106010.png"),crossing=physical("assets/bgs/ic_bak/b102010.png");
 const movie="assets/movies/mv010.mp4";
 const pair=id=>["data/scenario/"+id+".json","data/scripts/root/"+id+".txt"];
@@ -166,13 +164,7 @@ async function run(cross,mode) {
     } else {
       assert(image.at>=advance);
       const readyAtMovie=!cross && mode==="3g" && q.maskReady<advance;
-      if (!cross && mode==="3g" && staged) {
-        assert.equal(count("assets/entry-previews/bak/b106010.avif"),1);
-        assert(q.preview>=advance && q.preview<=image.at,"the decoded opening preview should precede the full transfer");
-        assert.equal(image.priority,"auto","the stage should own the lossless upgrade");
-      } else {
-        assert.equal(image.priority==="low",!!readyAtMovie,"only a confirmed opening mask can start the next frame early");
-      }
+      assert.equal(image.priority==="low",!!readyAtMovie,"only a confirmed opening mask can start the next frame early");
     }
     for(const key of expected) {
       assert.equal(count(key),1,key);

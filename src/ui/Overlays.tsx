@@ -65,7 +65,7 @@ export function SettingsPanel(props: { manifest: Manifest | null; settings: Sett
         <div className="settings-scroll">
           <section aria-label="阅读外观">
             <div className={"reading-preview"+(s.windowStyle==="classic"?" classic-window":"")} role="group" aria-label="阅读预览"
-              style={{ ...readingStyle(s), backgroundImage: 'url("'+(props.manifest?.titleAssets?.root ?? 'assets/bgs/root/T0000.png')+'")' }}>
+              style={{ ...readingStyle(s), backgroundImage: 'url("assets/bgs/root/T0000.png")' }}>
               <div className="preview-card">
                 <div className="window-plate" aria-hidden="true"/>
                 {"「啊…」\n终于，还是下起来了。"}
@@ -104,19 +104,6 @@ export function SettingsPanel(props: { manifest: Manifest | null; settings: Sett
               <input type="checkbox" id="skip-unread" checked={s.skipUnread}
                 onChange={e => set({skipUnread:e.currentTarget.checked})} />
             </div>
-            {Object.keys(__FILMS__).length>0 && <>
-              <div className="slider" role="group" aria-label="剧情影片画质">
-                <span>影片</span>
-                <div className="tabs">
-                  {(["auto","high","standard"] as const).map(mode=>
-                    <button key={mode} aria-pressed={s.movieQuality===mode}
-                      onClick={()=>set({movieQuality:mode})}>
-                      {{auto:"自动",high:"高清",standard:"省流"}[mode]}
-                    </button>)}
-                </div>
-              </div>
-
-            </>}
             <h3>声音</h3>
             {!audio.supported && <p role="status" className="dim">当前浏览器不支持 Web Audio，剧情语音、音乐与音效不可用。</p>}
             <SettingRange {...controls} setting="bgm" label="BGM" bounds={[0,1,.05]} show={volume} />

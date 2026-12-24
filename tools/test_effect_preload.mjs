@@ -1,20 +1,15 @@
-// Exercise the actual audio manager, alias table, WA2P transformation and
-// cancellation handoff. Replace only the network, worker and audio device.
+// Direct RIFF effect preload, cancellation and playback handoff.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { AudioManager } from "../src/engine/audio.ts";
-import { restoreWave } from "../src/engine/pcm.ts";
-import { encodePcmEffect } from "./pcm_effects.mjs";
 
 const ic="assets/audio/se/ic/se00569.ogg", root=ic.replace("/ic/","/root/");
-const packed=root.replace(".ogg",".bin");
 const other=root.replace("569","568"),third=root.replace("569","567");
 const wav=readFileSync("public/"+root);
 assert(wav.equals(readFileSync("public/"+ic)));
-const compressed=await encodePcmEffect(wav);
-assert(compressed);
+assert.equal(wav.toString("ascii",0,4),"RIFF");
 const calls=[],starts=[];
-let contexts=0,workers=0,decodes=0;
+let contexts=0,decodes=0;
 class Device {
   currentTime=12;
   state="running";
@@ -30,17 +25,6 @@ class Device {
     return {length:wav.readUInt32LE(40)/2,numberOfChannels:1,duration:wav.readUInt32LE(40)/96000};
   }
 }
-function createWorker() {
-  workers++;
-  return {
-    terminate(){},
-    postMessage({id,raw}){
-      let wav;
-      try {wav=restoreWave(raw);} catch { /* damaged hint */ }
-      queueMicrotask(()=>this.onmessage({data:{wav,id}}));
-    },
-  };
-}
 globalThis.window={setTimeout:(fn,ms)=>setTimeout(fn,ms).unref()};
 globalThis.fetch=(url,{signal,priority})=>{
   const gate=Promise.withResolvers();
@@ -50,8 +34,6 @@ globalThis.fetch=(url,{signal,priority})=>{
 };
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const audio=new AudioManager();
-audio.configureVoicePacks(undefined,{"se/ic/se00569.ogg":"se/root/se00569.ogg"});
-audio.configureEffects(["se/root/se00569.ogg"],createWorker);
 const hints=new AbortController();
 await audio.preloadEffect(ic,hints.signal);
 window.AudioContext=Device;
@@ -64,13 +46,13 @@ for (const url of ["https://example.invalid/"+ic,ic+"?v=2",ic.replace("/se/","/v
 assert.equal(calls.length,0);
 
 const first=audio.preloadEffect(ic,hints.signal);
-const alias=audio.preloadEffect(root,hints.signal);
+const duplicate=audio.preloadEffect(ic,hints.signal);
 const second=audio.preloadEffect(other,hints.signal);
 await audio.preloadEffect(third,hints.signal);
-assert.deepEqual(calls.map(c=>[c.url,c.priority]),[[packed,"low"],[other,"low"]]);
+assert.deepEqual(calls.map(c=>[c.url,c.priority]),[[ic,"low"],[other,"low"]]);
 calls[1].finish();
 await second;
-assert.equal(contexts+decodes+workers+starts.length,0);
+assert.equal(contexts+decodes+starts.length,0);
 assert.equal(audio.sePlays,0);
 // The script starts channel 1 before the first request finishes. The
 // movie's cancellation must now discard only the second transfer.
@@ -78,14 +60,13 @@ const play=audio.playSe(ic,1,true,40/255,2000);
 hints.abort();
 audio.cancelEffectPreloads();
 assert(!calls[0].signal.aborted && calls[1].signal.aborted);
-calls[0].finish(compressed);
-await Promise.all([first,alias,play]);
+calls[0].finish(wav);
+await Promise.all([first,duplicate,play]);
 assert.deepEqual(starts,[[12,0,true]]);
 assert.equal(calls.length,2);
 assert.equal(decodes,1);
-assert.equal(workers,1);
 assert.equal(audio.state().active[0].url,ic);
-await audio.preloadEffect(root,new AbortController().signal);
+await audio.preloadEffect(ic,new AbortController().signal);
 assert.equal(calls.length,2);
 audio.stopAll();
 
@@ -129,13 +110,11 @@ assert.equal(starts.length,1);
   assert.equal(starts.length,2);
   audio.stopAll();
 }
-// A bad zlib stream cannot become an AudioBuffer. The repair bypasses
-// damaged browser/SW entries using the normal retry key.
+// Repair a damaged speculative download through a fresh request.
 {
   const fresh=new AudioManager();
-  fresh.configureEffects(["se/root/se00569.ogg"],createWorker);
   const hint=fresh.preloadEffect(root,new AbortController().signal);
-  const damaged=Buffer.from(compressed);
+  const damaged=Buffer.from(wav);
   damaged[damaged.length-1]^=1;
   calls.at(-1).finish(damaged);
   await hint;
@@ -143,8 +122,8 @@ assert.equal(starts.length,1);
   const active=fresh.playSe(root,0);
   await tick();
   assert.equal(calls.length,prior+1);
-  assert(calls.at(-1).url.startsWith(packed+"?wa2-retry="));
-  calls.at(-1).finish(compressed);
+  assert(calls.at(-1).url.startsWith(root+"?wa2-retry="));
+  calls.at(-1).finish(wav);
   await active;
   assert.equal(starts.length,3);
   fresh.stopAll();
@@ -190,31 +169,4 @@ assert.equal(starts.length,1);
   assert.equal(fresh.state().bgm,bgm);
   fresh.stopAll();
 }
-// Only a lone looping restore with sufficient remaining audio may stream.
-// Intercept the decoded buffer to examine scheduling without network I/O.
-{
-  const fresh=new AudioManager();
-  fresh.configureVoicePacks(undefined,{"se/ic/se00569.ogg":"se/root/se00569.ogg"});
-  fresh.configureEffects(["se/root/se00569.ogg"],createWorker,{
-    "se/root/se00569.ogg":{path:root.replace(".ogg","-0123456789abcdef.bin"),rate:48000,
-      channels:1,frames:48000,blocks:Array.from({length:2},()=>[12000,24000,"A".repeat(43)+"="])},
-  });
-  const offered=[];
-  fresh.buffer=async (_url,_signal,offer)=>{
-    offered.push(!!offer);
-    return {duration:8};
-  };
-  const part={url:ic,ch:0,loop:true,vol:1,fadeMs:0,offset:{part:0,seconds:0}};
-  await fresh.playTogether([part]);
-  await fresh.playTogether([{...part,offset:{part:0,seconds:.421333}}]);
-  assert.deepEqual(starts.at(-1),[12,.421333,true]);
-  await fresh.playTogether([{...part,offset:{part:0,seconds:.95}}]);
-  assert.deepEqual(starts.at(-1),[12.02,.95,true]);
-  await fresh.playTogether([part,{...part,ch:1}]);
-  assert.deepEqual(starts.slice(-2),[[12.02,0,true],[12.02,0,true]]);
-  await fresh.playTogether([{...part,loop:false}]);
-  await fresh.playTogether([{...part,url:third}]);
-  assert.deepEqual(offered,[true,true,false,false,false,false,false]);
-  fresh.stopAll();
-}
-console.log("Effect hints: alias and WA2P bytes, budget, silence, cancellation, handoff, network and Adler-32 repair, synchronized playback and restore passed");
+console.log("Direct effect preload, cancellation, repair and synchronized playback passed");

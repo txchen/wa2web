@@ -5,7 +5,6 @@ import {existsSync} from "node:fs";
 import {chromium,firefox,webkit} from "playwright-core";
 import {previewFast} from "./preview_fast.mjs";
 import {beforeStop} from "./story_fixture.mjs";
-import {expectBuild} from "./expect_build.mjs";
 
 const server=process.env.BASE?null:await previewFast(0);
 const base=process.env.BASE??server.resolvedUrls.local[0];
@@ -36,7 +35,6 @@ async function exercise(engine){
     const closed=()=>p.waitForFunction(()=>!history.state?.__wa2Back && !document.querySelector(".overlay"));
     await p.goto(base);
     await beforeStop(p);
-    await expectBuild(p);
     await key("Space");
     await choices.nth(2).waitFor();
     await choices.nth(2).tap();

@@ -2,7 +2,6 @@
 // Keep the real AudioContext clock, decoder, gain graph and playback nodes.
 import {existsSync} from "node:fs";
 import assert from "node:assert/strict";
-import {expectBuild} from "./expect_build.mjs";
 import {chromium,firefox} from "playwright-core";
 import {previewFast} from "./preview_fast.mjs";
 const server=process.env.BASE?null:await previewFast(0);
@@ -57,7 +56,6 @@ async function check(browser,mode) {
       localStorage.setItem("wa2.settings",JSON.stringify({textSpeed:48}));
     });
     await p.goto(new URL("#scene=2003",base).href,{waitUntil:"domcontentloaded"});
-    await expectBuild(p);
     await p.waitForFunction(()=>window.__wa2?.idx===15 && !!window.__wa2.line);
     await p.keyboard.press("Shift");
     await p.waitForFunction(()=>window.audible());

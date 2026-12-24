@@ -10,40 +10,9 @@ import {alphaAt} from "./builtinWipe.ts";
 
 const frameMs=1000/60;
 const opacity=(v:number)=>alphaAt(Math.min(1,Math.max(0,v)))/255;
-const secondSky="assets/bgs/bak/B980100.png";
 
-// Only this exact CATCH pair shares pixels. Do not substitute the patch
-// for an ordinary background, a gallery item or another archive edition.
 function cardFiles(label:number,m:Manifest,scope:string) {
-  const urls=interludeAssets(label).map(name=>bgUrl(m,scope,name));
-  const patched=urls[0]==="assets/bgs/bak/b106002.png" && urls[1]===secondSky &&
-      typeof m.skyPatch==="string" && /^assets\/bgs\/bak\/B980100-[a-f0-9]{16}\.webp$/.test(m.skyPatch) &&
-      !!globalThis.crypto?.subtle;
-  if (patched) urls[1]=m.skyPatch!;
-  return {urls,patched};
-}
-
-// Reassemble once. The CATCH clock and sound run independently of decoding.
-// A valid but unrelated image can also decode successfully. Check all RGBA
-// bytes against B980100 from the two original archives.
-async function reconstructSky(base:HTMLImageElement,patch:HTMLImageElement) {
-  if (base.naturalWidth!==1280 || base.naturalHeight!==720 ||
-      patch.naturalWidth!==510 || patch.naturalHeight!==303) return;
-  const frame=document.createElement("canvas");
-  frame.width=1280;
-  frame.height=720;
-  const ctx=frame.getContext("2d");
-  if (!ctx) return;
-  ctx.drawImage(base,0,0);
-  ctx.drawImage(patch,719,417);
-  const digest=await crypto.subtle.digest("SHA-256",ctx.getImageData(0,0,1280,720).data);
-  if (btoa(String.fromCharCode(...new Uint8Array(digest)))==="HS0ycIHKMxrn5aMYrCrPtG/3LeDuq5fkSXkfUQqDspo=") {
-    frame.addEventListener?.("contextrestored",()=>{
-      ctx.drawImage(base,0,0);
-      ctx.drawImage(patch,719,417);
-    });
-    return frame;
-  }
+  return interludeAssets(label).map(name=>bgUrl(m,scope,name));
 }
 
 /** CATCH is a blocking subroutine. Its clock, sound, wipe buffers and
@@ -55,7 +24,7 @@ export class InterludeLayer {
   static async prepareCard(label:number,manifest:Manifest,scope:string,signal:AbortSignal) {
     if (signal.aborted || ![0,1,100,101,102].includes(label)) return;
     const files:string[]=[];
-    for (const url of cardFiles(label,manifest,scope).urls) {
+    for (const url of cardFiles(label,manifest,scope)) {
       if (!url) return;
       files.push(url);
       preloadImage(url,signal,"chapter");
@@ -68,7 +37,6 @@ export class InterludeLayer {
   }
   private readonly plan:ReturnType<typeof interludePlan>;
   private readonly urls:(string|null)[];
-  private patch?:{started:number; checking?:boolean; failed?:boolean; frame?:HTMLCanvasElement};
   private readonly snow?:WeatherField;
   private wipe?:Wipe;
   private elapsed=0;
@@ -80,9 +48,7 @@ export class InterludeLayer {
 
   constructor(label:number,manifest:Manifest,scope:string){
     this.plan=interludePlan(label);
-    const files=cardFiles(label,manifest,scope);
-    this.urls=files.urls;
-    if (files.patched) this.patch={started:performance.now()};
+    this.urls=cardFiles(label,manifest,scope);
     if (this.plan.weather) this.snow=new WeatherField(this.plan.weather,true,manifest,scope);
     for(const url of this.urls) if(url) getImage(url);
   }
@@ -97,27 +63,7 @@ export class InterludeLayer {
 
   draw(ctx:CanvasRenderingContext2D){
     const images=this.urls.map(url=>url ? getImage(url) : undefined);
-    const patch=this.patch;
-    if (patch && !patch.frame) {
-      const [base,delta]=images;
-      const elapsed=performance.now()-patch.started;
-      // Avoid the full image cache deadline for a missing release file.
-      // On slow links the small patch can arrive long before the first sky.
-      if (patch.failed || base===undefined || delta===undefined ||
-          (elapsed>=2500 && (!delta || patch.checking))) {
-        this.patch=undefined;
-        this.urls[1]=secondSky;
-        images[1]=getImage(secondSky);
-      } else if (base && delta && !patch.checking) {
-        patch.checking=true;
-        patch.started=performance.now();
-        void reconstructSky(base,delta).then(frame=>{
-          if (frame) patch.frame=frame;
-          else patch.failed=true;
-        },()=>{patch.failed=true;});
-      }
-    }
-    this.loading=this.load.track(this.urls,images) || !!(this.patch && !this.patch.frame);
+    this.loading=this.load.track(this.urls,images);
     const p=this.plan;
     // Label 0 enters from a white plate. Hold that initial exposure
     // while the logo textures decode, even when the base stage is black.
@@ -165,7 +111,7 @@ export class InterludeLayer {
     } else if (frame>=p.start && frame<p.fadeAt+p.fadeFrames) {
       const phase=(frame-p.wipeAt)/p.wipeFrames;
       if (phase<1) place(0,0,0,p.enter ? 1 : opacity((frame-p.start)/120));
-      const second=this.patch?.frame??images[1];
+      const second=images[1];
       if (phase>=1 && second) ctx.drawImage(second,0,0);
       else if (phase>0 && second) {
         const mask=images[2];

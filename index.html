@@ -23,51 +23,6 @@
     <script>
       // React cannot offer recovery if its own hashed entry failed.
       (() => {
-        // An edge may briefly return the previous HTML after its bundle
-        // has been retired. Recover only before the game has mounted,
-        // and only after confirming a newer deployment on this origin.
-        const currentURL = new URL(location.href);
-        const retried = /^(\d{13})(\.2)?$/.exec(currentURL.searchParams.get("wa2-refresh") || "");
-        if (retried) {
-          currentURL.searchParams.delete("wa2-refresh");
-          history.replaceState(history.state,"",currentURL);
-        }
-        let checked = false;
-        const probe = async (build,attempt) => {
-          const controller = new AbortController();
-          const timer = setTimeout(()=>controller.abort(),5000);
-          try {
-            const url = new URL("./",location.href);
-            url.searchParams.set("wa2-probe",build);
-            if (attempt) url.searchParams.set("attempt","2");
-            const response = await fetch(url,{cache:"no-store",signal:controller.signal});
-            if (response.status!==200 || response.redirected ||
-                !response.headers.get("Content-Type")?.includes("text/html")) return;
-            return (await response.text()).match(/<meta\s+name="wa2-build"\s+content="(\d{13})"/)?.[1];
-          } catch { /* Keep the manual retry available. */ }
-          finally { clearTimeout(timer); }
-        };
-        const checkRelease = async () => {
-          const build = document.querySelector('meta[name="wa2-build"]')?.content;
-          if (checked || !/^\d{13}$/.test(build) || !navigator.onLine ||
-              (retried && (retried[2] || retried[1]<=build)) ||
-              document.querySelector("#root .app")) return;
-          checked = true;
-          // During propagation either the probe or its following navigation
-          // may still hit an old edge. Allow one delayed check, no polling.
-          let next = retried ? build : await probe(build,false);
-          if (next===build) {
-            await new Promise(resolve=>setTimeout(resolve,2500));
-            if (!navigator.onLine || document.querySelector("#root .app")) return;
-            next = await probe(build,true);
-          }
-          if (!next || next<=build || (retried && next<retried[1]) ||
-              !navigator.onLine || document.querySelector("#root .app")) return;
-          const target = new URL(location.href);
-          target.searchParams.set("wa2-refresh",next+(retried?".2":""));
-          location.replace(target);
-        };
-        addEventListener("wa2-release-mismatch",checkRelease,{once:true});
         const pending = new Set();
         const scheduled = new WeakSet();
         // Some engines report load for a 200 HTML fallback but create
@@ -109,7 +64,6 @@
             next.onerror = () => {
               pending.add(retry);
               update();
-              if (script) void checkRelease();
             };
             if (!script) next.onload = () => { if (empty(next)) next.onerror(); };
             current.replaceWith(next);

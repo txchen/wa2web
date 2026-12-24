@@ -1,5 +1,4 @@
 // Native 1005.bnr statements 5334..5386: clear, 12 stops, redraw 1044.
-import {expectBuild} from "./expect_build.mjs";
 import {chromium} from "playwright-core";
 import {existsSync,readFileSync} from "node:fs";
 import assert from "node:assert/strict";
@@ -27,7 +26,6 @@ try {
   },save);
   await p.goto(new URL("#scene=1005",process.env.BASE).href,{waitUntil:"domcontentloaded"});
   await p.waitForFunction(()=>window.__wa2?.scene==="1005" && !!window.__wa2.line);
-  await expectBuild(p);
   await p.keyboard.press("l");
   const stops=[4011,4013,4017,4020,4023,4026,4029,4032,4035,4038,4041,4044,4047,4052];
   for(const idx of stops){

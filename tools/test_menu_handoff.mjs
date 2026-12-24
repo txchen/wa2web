@@ -5,7 +5,6 @@ import {existsSync} from "node:fs";
 import {chromium,firefox,webkit} from "playwright-core";
 import {previewFast} from "./preview_fast.mjs";
 import {beforeStop} from "./story_fixture.mjs";
-import {expectBuild} from "./expect_build.mjs";
 import {defaultInputs,INPUT_KEY} from "../src/engine/inputPrefs.ts";
 
 const server=process.env.BASE ? null : await previewFast(0);
@@ -32,7 +31,6 @@ async function exercise(engine) {
     const branch=()=>p.waitForFunction(()=>window.__wa2?.scene==="2019" && window.__wa2?.choices===3);
     const settle=()=>p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     await beforeStop(p);
-    await expectBuild(p);
     await key("Space");
     await branch();
     await key("Escape");
@@ -86,7 +84,6 @@ async function exercise(engine) {
     const prefs={...defaultInputs,keys:{...defaultInputs.keys,quickSave:"m",quickLoad:"n"}};
     await p.evaluate(([key,prefs])=>localStorage.setItem(key,JSON.stringify(prefs)),[INPUT_KEY,prefs]);
     await p.reload();
-    await expectBuild(p);
     await branch();
     await key("Escape");
     await menu.waitFor();

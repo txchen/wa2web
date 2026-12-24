@@ -2,7 +2,6 @@ import type { Scenario } from "./flow";
 import { fetchData, type Manifest } from "./manifest.ts";
 
 async function read(m:Manifest,key:string,signal:AbortSignal,priority:RequestPriority) {
-  // Network responses and service-worker cache hits must match the same release.
   const response=await fetchData("data/"+key,signal,m,priority);
   if (response.status!==200 || /html/i.test(response.headers.get("Content-Type")??""))
     throw new Error("Invalid response for "+key);
@@ -14,7 +13,6 @@ async function read(m:Manifest,key:string,signal:AbortSignal,priority:RequestPri
 
 async function loadSceneData(m:Manifest,id:string,signal:AbortSignal,
                              priority:RequestPriority) {
-  const uncontrolled=!globalThis.navigator?.serviceWorker?.controller;
   const [txt,program]=await Promise.all([
     read(m,"scripts/root/"+id+".txt",signal,priority),
     read(m,"scenario/"+id+".json",signal,priority).then<Scenario>(JSON.parse),
@@ -30,7 +28,7 @@ async function loadSceneData(m:Manifest,id:string,signal:AbortSignal,
         (op.t==="branch" && (!Number.isInteger(op.to) || op.to<0 || op.to>program.ops.length)))
       throw new Error("Invalid script reference "+id);
   }
-  return {id,txt,program,uncontrolled};
+  return {id,txt,program};
 }
 
 type SceneData=Awaited<ReturnType<typeof loadSceneData>>;
@@ -104,13 +102,5 @@ export class SceneLibrary {
     this.recent.delete(id);
     this.recent.set(id,data);
     if (this.recent.size>2) this.recent.delete(this.recent.keys().next().value!);
-    const worker=globalThis.navigator?.serviceWorker?.controller;
-    if (data.uncontrolled && worker) {
-      // A cold first visit can switch controllers between preload and use.
-      try {
-        worker.postMessage({type:"cache-current-scene",scene:id,build:this.manifest.build});
-        data.uncontrolled=false;
-      } catch { /* A retiring worker must not prevent navigation. */ }
-    }
   }
 }

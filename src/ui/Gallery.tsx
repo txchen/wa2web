@@ -1,4 +1,3 @@
-import { mediaURL } from "../engine/mediaReader";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { audio } from "../engine/audio";
 import { gallery, type Chapter, type Picture } from "../engine/gallery";
@@ -62,7 +61,7 @@ function watchGrid(grid:HTMLDivElement, selected:number|null) {
     for(const entry of entries) {
       if(!entry.isIntersecting) continue;
       const image=entry.target as HTMLImageElement;
-      image.src=mediaURL(image.dataset.src!);
+      image.src=image.dataset.src!;
       observer.unobserve(image);
     }
   },{root:album,rootMargin:"80px 0px"});
@@ -80,8 +79,8 @@ function Photo({picture,onLoaded,onRetry}:{picture:Picture;onLoaded:(src:string)
   const [state,setState]=useState<"loading"|"ready"|"failed">("loading");
   const [src,setSrc]=useState(picture.image);
   return <div className="album-frame">
-    <img alt={picture.name} src={mediaURL(src)} hidden={state!=="ready"}
-      onLoad={()=>{setState("ready");onLoaded(mediaURL(src));}} onError={()=>setState("failed")}/>
+    <img alt={picture.name} src={src} hidden={state!=="ready"}
+      onLoad={()=>{setState("ready");onLoaded(src);}} onError={()=>setState("failed")}/>
     {state!=="ready" && <div role="status">
       {state==="loading"?"正在加载图片…":<>图片加载失败
         <button onClick={()=>{

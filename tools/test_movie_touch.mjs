@@ -39,15 +39,13 @@ async function run(width,height,mode) {
     },consecutive?{scene:"1013",scope:"root",idx:913,version:1,cursor:{kind:"movie",token:8},
       route:newRoute(),sprites:{},bg:null,filter:null,at:"",label:""}:null);
     await p.goto(base);
-    const build=await p.locator('meta[name="wa2-build"]').first().evaluateAll(m=>m[0]?.content);
-    if (process.env.WA2_EXPECT_BUILD) assert.equal(build,process.env.WA2_EXPECT_BUILD);
     await p.getByRole("button",{name:consecutive?"自动档":"新游戏",exact:true}).tap();
     if(!consecutive) {
       await at(4);
       await p.touchscreen.tap(width/2,height/2);
     }
     await p.waitForFunction(()=>document.querySelector(".videohole video")?.currentTime>.12);
-    const button=await p.locator(".mvhint:not(.film-quality)").boundingBox();
+    const button=await p.locator(".mvhint").boundingBox();
     const x=Math.round(button.x+button.width/2),y=Math.round(button.y+button.height/2);
     const skip=()=>p.touchscreen.tap(x,y);
     await skip();

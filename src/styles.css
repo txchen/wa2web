@@ -779,9 +779,8 @@ canvas,
   margin: auto;
 }
 .movie-actions { position: absolute; }
-.film-quality { left: max(8px,env(safe-area-inset-left)); right:auto; }
 .videohole .mvhint { bottom: max(8px,env(safe-area-inset-bottom)); padding-inline: 10px; }
-.videohole .mvhint:not(.film-quality) { right: max(8px,env(safe-area-inset-right)); }
+.videohole .mvhint { right: max(8px,env(safe-area-inset-right)); }
 .movie-actions button, dialog.scene-status button { min-height: 44px; margin: 4px; }
 dialog.scene-status .row { justify-content: center; flex-wrap: wrap; }
 dialog.scene-status::backdrop { background: #070d1bc9; }

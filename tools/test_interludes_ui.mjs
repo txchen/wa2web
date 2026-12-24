@@ -1,6 +1,6 @@
 import {chromium} from "playwright-core";
 import assert from "node:assert/strict";
-import {beforeStop,physicalAudio} from "./story_fixture.mjs";
+import {beforeStop} from "./story_fixture.mjs";
 import {newRoute} from "../src/engine/flow.ts";
 import {readFileSync} from "node:fs";
 import {cursorAt,isSave} from "../src/engine/store.ts";
@@ -15,7 +15,7 @@ try {
     window.logos=new Set();
     window.logoBottom=[];
     window.sky={snow:0,mask:0,blends:0,early:0,late:0};
-    const masks=new WeakSet(),prepared=new WeakSet(),clipped=new WeakMap(),rebuilt=new WeakSet();
+    const masks=new WeakSet(),prepared=new WeakSet(),clipped=new WeakMap();
     const draw=CanvasRenderingContext2D.prototype.drawImage;
     CanvasRenderingContext2D.prototype.drawImage=function(img,...args){
       const op=this.globalCompositeOperation;
@@ -30,8 +30,7 @@ try {
         masks.add(this.canvas);
       }
       if (op==="copy" && masks.has(img)) prepared.add(this.canvas);
-      if (/\/B980100-[a-f0-9]{16}\.webp$/.test(img.src)) rebuilt.add(this.canvas);
-      const secondSky=rebuilt.has(img) || /\/B980100\.(png|webp)$/.test(img.src);
+      const secondSky=/\/B980100\.png$/.test(img.src);
       if (secondSky && (op==="source-out" || op==="source-in") &&
           prepared.delete(this.canvas)) clipped.set(this.canvas,op==="source-out"?"early":"late");
       if (op==="source-over" && clipped.has(img)) {
@@ -39,7 +38,7 @@ try {
         window.sky.blends++;
         clipped.delete(img);
       }
-      if (this.canvas.isConnected && /\/b106002\.(png|webp)$/.test(img.src)) window.sky.first??=performance.now();
+      if (this.canvas.isConnected && /\/b106002\.png$/.test(img.src)) window.sky.first??=performance.now();
       if (secondSky) window.sky.second??=performance.now();
       return result;
     };
@@ -91,7 +90,7 @@ try {
     await p.route(maskPath,async r=>{await gate.promise; await r.continue();},{times:1});
     const after=idx+2;
     let sounds=0,started,requestedAt;
-    const path=await physicalAudio(p,"assets/audio/se/ic/se00829.ogg");
+    const path="assets/audio/se/ic/se00829.ogg";
     const requests=r=>{if (r.url().endsWith("/"+path)) {sounds++;requestedAt=performance.now();}};
     p.on("request",requests);
     try {

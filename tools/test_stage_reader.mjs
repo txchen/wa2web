@@ -4,8 +4,8 @@ import {preview} from "vite";
 import {existsSync,readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 import {chromium,firefox,webkit} from "playwright-core";
-import {cursorAt,isSave} from "../src/engine/store.ts";
-import {newRoute} from "../src/engine/flow.ts";
+import {cursorAt,isSave} from "../src/output/io/store.ts";
+import {newRoute} from "../src/core/flow.ts";
 
 const target="assets/bgs/ic_bak/b102010.png";
 const data=readFileSync("dist/"+target);

@@ -1,14 +1,14 @@
 import { Component, useCallback, useEffect, useState, type ReactNode, useRef } from "react";
-import { loadManifest, movieUrl, type Manifest } from "./engine/manifest";
-import { SceneLibrary } from "./engine/scenes";
-import { clearPendingChoice, pendingChoice, type PendingChoice } from "./engine/pendingChoice";
-import { permitsPreload, watchPreload } from "./engine/lookahead";
-import { audio } from "./engine/audio";
-import { loadSettings, readAuto, rememberTab, resumeTab, saveSettings, type Settings } from "./engine/store";
-import GameView from "./ui/GameView";
-import { legacyScene, readerScene, setReaderScene } from "./ui/browserBack";
-import Title from "./ui/Title";
-import { BootScreen, GalleryView, ManualView, SettingsPanel } from "./ui/Overlays";
+import { loadManifest, movieUrl, type Manifest } from "./output/io/manifest";
+import { SceneLibrary } from "./output/io/scenes";
+import { clearPendingChoice, pendingChoice, type PendingChoice } from "./output/io/pendingChoice";
+import { permitsPreload, watchPreload } from "./output/video/lookahead";
+import { audio } from "./output/audio/audio";
+import { loadSettings, readAuto, rememberTab, resumeTab, saveSettings, type Settings } from "./output/io/store";
+import GameView from "./output/ui/GameView";
+import { legacyScene, readerScene, setReaderScene } from "./input/browserBack";
+import Title from "./output/ui/Title";
+import { BootScreen, GalleryView, ManualView, SettingsPanel } from "./output/ui/Overlays";
 
 type Screen = "boot" | "title" | "game";
 
@@ -53,7 +53,7 @@ export default function App() {
     session: number;
     scene: string;
     idx: number;
-    blob?: import("./engine/store").SaveBlob | null;
+    blob?: import("./output/io/store").SaveBlob | null;
   } | null>(null);
   const titleLibrary=useRef<SceneLibrary>();
   const prepare=useCallback((id:string)=>{
@@ -148,7 +148,7 @@ export default function App() {
     (
       scene: string,
       idx = 0,
-      blob?: import("./engine/store").SaveBlob | null,
+      blob?: import("./output/io/store").SaveBlob | null,
       selection?:PendingChoice,
     ) => {
       audio.ensure();

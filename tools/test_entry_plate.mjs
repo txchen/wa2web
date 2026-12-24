@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright-core";
-import { newRoute } from "../src/engine/flow.ts";
+import { newRoute } from "../src/core/flow.ts";
 import { previewFast } from "./preview_fast.mjs";
 import { platePaths } from "./story_fixture.mjs";
 

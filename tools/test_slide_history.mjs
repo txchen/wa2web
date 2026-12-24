@@ -26,7 +26,7 @@ const browser=await chromium.launch({executablePath:process.env.CHROME??[
   "/usr/bin/google-chrome","/usr/bin/chromium"].find(existsSync)});
 try {
   const page=await browser.newPage();
-  const source=stripTypeScriptTypes(readFileSync("src/engine/builtinWipe.ts","utf8"));
+  const source=stripTypeScriptTypes(readFileSync("src/output/video/builtinWipe.ts","utf8"));
   const runs=await page.evaluate(async ({source,transition,fade,samples})=>{
     const {makeBuiltinWipe}=await import("data:text/javascript,"+encodeURIComponent(source));
     function layer() {

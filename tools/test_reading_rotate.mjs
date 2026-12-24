@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import {existsSync,readFileSync} from "node:fs";
 import {chromium,firefox} from "playwright-core";
-import {newRoute} from "../src/engine/flow.ts";
+import {newRoute} from "../src/core/flow.ts";
 import {previewFast} from "./preview_fast.mjs";
 
 const server=process.env.BASE?null:await previewFast(0);

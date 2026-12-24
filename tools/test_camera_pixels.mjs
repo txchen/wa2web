@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {readFileSync,existsSync} from "node:fs";
 import {chromium} from "playwright-core";
 import {build} from "esbuild";
-import {cameraRect} from "../src/engine/camera.ts";
+import {cameraRect} from "../src/core/camera.ts";
 
 const shots=[
   ["2001",27,0,50,1.5],["2001",32,-120,0,1.5],["2001",49,120,0,2],
@@ -27,9 +27,9 @@ const shots=[
   return {scene,pc,cues,samples};
 });
 const bundle=await build({stdin:{resolveDir:process.cwd(),contents:[
-  'export {Stage} from "./src/engine/stage.ts";',
-  'export {Runner} from "./src/engine/runner.ts";',
-  'export {newRoute} from "./src/engine/flow.ts";',
+  'export {Stage} from "./src/output/video/stage.ts";',
+  'export {Runner} from "./src/core/runner.ts";',
+  'export {newRoute} from "./src/core/flow.ts";',
 ].join("\n")},bundle:true,write:false,format:"iife",globalName:"CameraTest"});
 const browser=await chromium.launch({executablePath:process.env.CHROME??[
   "C:/Program Files/Google/Chrome/Application/chrome.exe",

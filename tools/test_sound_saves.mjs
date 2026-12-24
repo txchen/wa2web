@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { audio } from "../src/engine/audio.ts";
-import { captureSound, restoreSound, refreshSavedMusic } from "../src/engine/sound.ts";
-import { newRoute } from "../src/engine/flow.ts";
-import { musicUrls, soundUrl, voiceUrl } from "../src/engine/manifest.ts";
-import { backupProfile, previewProfile, previousProfile } from "../src/engine/profile.ts";
+import { audio } from "../src/output/audio/audio.ts";
+import { captureSound, restoreSound, refreshSavedMusic } from "../src/output/audio/sound.ts";
+import { newRoute } from "../src/core/flow.ts";
+import { musicUrls, soundUrl, voiceUrl } from "../src/output/io/manifest.ts";
+import { backupProfile, previewProfile, previousProfile } from "../src/output/io/profile.ts";
 import { DEFAULT_SETTINGS, cursorAt, exportSave, importSave, isSave, loadSettings, readSave,
-  saveSettings, writeSave } from "../src/engine/store.ts";
-import { cleanText } from "../src/engine/text.ts";
-import { performers, voiceIndex } from "../src/engine/voiceMix.ts";
+  saveSettings, writeSave } from "../src/output/io/store.ts";
+import { cleanText } from "../src/core/text.ts";
+import { voiceIndex } from "../src/output/audio/voiceIndex.ts";
+import { performers } from "../src/core/voiceMix.ts";
 
 const data=new Map();
 Object.defineProperty(globalThis,"localStorage",{value:{

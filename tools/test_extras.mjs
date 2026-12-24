@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { chromium } from "playwright-core";
-import { extraChapter, extraSeries } from "../src/engine/extras.ts";
+import { extraChapter, extraSeries } from "../src/core/extras.ts";
 import { previewFast } from "./preview_fast.mjs";
 
 const read = path => readFileSync(new URL("../public/" + path, import.meta.url), "utf8");

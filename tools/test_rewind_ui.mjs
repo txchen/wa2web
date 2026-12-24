@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { beforeStop } from "./story_fixture.mjs";
 import { previewFast } from "./preview_fast.mjs";
-import { MAX_LINES, MAX_UNITS } from "../src/engine/rewind.ts";
+import { MAX_LINES, MAX_UNITS } from "../src/core/rewind.ts";
 
 const server=process.env.BASE ? null : await previewFast(0);
 const base=process.env.BASE ?? server.resolvedUrls.local[0];

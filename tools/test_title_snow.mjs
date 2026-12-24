@@ -8,7 +8,7 @@ const bundle=await build({
   stdin:{resolveDir:process.cwd(),loader:"tsx",contents:`
     import {createRoot} from "react-dom/client";
     import {StrictMode} from "react";
-    import {TitleSnow} from "./src/ui/TitleSnow";
+    import {TitleSnow} from "./src/output/ui/TitleSnow";
     const root=createRoot(document.querySelector("main"));
     root.render(<StrictMode><TitleSnow /></StrictMode>);
     window.unmount=()=>root.unmount();

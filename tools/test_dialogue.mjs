@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {dialogue,RevealClock} from "../src/engine/text.ts";
-import {finishReading,hasRead} from "../src/engine/reading.ts";
+import {dialogue,RevealClock} from "../src/core/text.ts";
+import {finishReading,hasRead} from "../src/output/io/reading.ts";
 
 const data=new Map();
 Object.defineProperty(globalThis,"localStorage",{value:{

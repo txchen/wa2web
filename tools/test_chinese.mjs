@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { cleanText } from "../src/engine/text.ts";
+import { cleanText } from "../src/core/text.ts";
 
 const root = new URL("../", import.meta.url);
 const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });

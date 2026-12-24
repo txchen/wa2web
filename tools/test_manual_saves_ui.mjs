@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync,existsSync } from "node:fs";
 import { chromium, firefox } from "playwright-core";
 import { previewFast } from "./preview_fast.mjs";
-import { PAGE_COUNT,PAGE_SIZE } from "../src/engine/store.ts";
+import { PAGE_COUNT,PAGE_SIZE } from "../src/output/io/store.ts";
 
 const server=process.env.BASE?null:await previewFast(0);
 const base=process.env.BASE ?? server.resolvedUrls.local[0];

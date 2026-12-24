@@ -1,7 +1,7 @@
 // Direct RIFF effect preload, cancellation and playback handoff.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { AudioManager } from "../src/engine/audio.ts";
+import { AudioManager } from "../src/output/audio/audio.ts";
 
 const ic="assets/audio/se/ic/se00569.ogg", root=ic.replace("/ic/","/root/");
 const other=root.replace("569","568"),third=root.replace("569","567");

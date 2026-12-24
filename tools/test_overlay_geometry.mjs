@@ -2,7 +2,8 @@
 // against their arithmetic, without fetching or displaying artwork.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { applyOverlay, drawOverlays, finishOverlays, restoreLayers } from "../src/engine/overlays.ts";
+import { drawOverlays } from "../src/output/video/drawOverlays.ts";
+import { applyOverlay, finishOverlays, restoreLayers } from "../src/core/overlays.ts";
 
 const f = Math.fround;
 const integer = n => Math.trunc(n) || 0;

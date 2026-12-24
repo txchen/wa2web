@@ -5,9 +5,9 @@ import {readFile} from "node:fs/promises";
 import {availableParallelism} from "node:os";
 import {Worker,parentPort,workerData} from "node:worker_threads";
 import {OggVorbisDecoder} from "@wasm-audio-decoders/ogg-vorbis";
-import {voiceUrl} from "../src/engine/manifest.ts";
-import {voiceDuration} from "../src/engine/voiceDelivery.ts";
-import {playableVoice} from "../src/engine/codec.ts";
+import {voiceUrl} from "../src/output/io/manifest.ts";
+import {voiceDuration} from "../src/core/voiceDelivery.ts";
+import {playableVoice} from "../src/output/audio/codec.ts";
 
 async function audit(all) {
   const manifest=JSON.parse(await readFile("dist/data/manifest.json","utf8"));

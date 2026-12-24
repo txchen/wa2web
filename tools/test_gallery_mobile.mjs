@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { chromium, firefox, webkit } from "playwright-core";
-import { SHELF_KEY } from "../src/engine/gallery.ts";
+import { SHELF_KEY } from "../src/output/io/gallery.ts";
 import { previewFast } from "./preview_fast.mjs";
 
 const manifest=JSON.parse(readFileSync("public/data/manifest.json"));

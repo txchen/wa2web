@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { build } from "esbuild";
 import { chromium } from "playwright-core";
 
-const bundle=await build({entryPoints:["src/engine/interlude.ts"],bundle:true,
+const bundle=await build({entryPoints:["src/output/video/interlude.ts"],bundle:true,
   platform:"browser",format:"iife",globalName:"CatchTest",write:false});
 const manifest=JSON.parse(readFileSync("public/data/manifest.json"));
 const plates={

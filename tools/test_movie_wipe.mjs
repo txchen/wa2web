@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import {existsSync,readFileSync} from "node:fs";
 import {setTimeout as delay} from "node:timers/promises";
 import {chromium} from "playwright-core";
-import {Runner} from "../src/engine/runner.ts";
-import {newRoute} from "../src/engine/flow.ts";
-import {nextWipe,postMovieSong,postMovieWipe} from "../src/engine/lookahead.ts";
+import {Runner} from "../src/core/runner.ts";
+import {newRoute} from "../src/core/flow.ts";
+import {nextWipe,postMovieSong,postMovieWipe} from "../src/output/video/lookahead.ts";
 import {previewFast} from "./preview_fast.mjs";
 import {platePaths} from "./story_fixture.mjs";
 

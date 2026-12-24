@@ -1,8 +1,8 @@
 /** Verify the two built-in transitions actually used by story LSCR, separate from bitmap wipes. */
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { makeBuiltinWipe } from "../src/engine/builtinWipe.ts";
-import { maskName } from "../src/engine/transitions.ts";
+import { makeBuiltinWipe } from "../src/output/video/builtinWipe.ts";
+import { maskName } from "../src/core/mask.ts";
 
 const load=key=>JSON.parse(readFileSync("public/data/"+key+".json","utf8"));
 const counts={},zooms={},durations={},slides=[],reverse={};
@@ -60,7 +60,7 @@ console.log("Built-in transition calls, frame timing, zoom centre and upward mot
 if(process.argv.includes("--browser")){
   const { chromium }=await import("playwright-core");
   const { stripTypeScriptTypes }=await import("node:module");
-  const js=stripTypeScriptTypes(readFileSync("src/engine/builtinWipe.ts","utf8"));
+  const js=stripTypeScriptTypes(readFileSync("src/output/video/builtinWipe.ts","utf8"));
   const browser=await chromium.launch({executablePath:process.env.CHROME??[
     "C:/Program Files/Google/Chrome/Application/chrome.exe","C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
     "/usr/bin/chromium","/usr/bin/google-chrome"].find(existsSync)});

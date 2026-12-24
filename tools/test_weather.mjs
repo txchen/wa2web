@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
-import { bgUrl } from "../src/engine/manifest.ts";
-import { drawRain } from "../src/engine/overlays.ts";
-import { shakeOffset } from "../src/engine/stage.ts";
-import { Runner } from "../src/engine/runner.ts";
-import { newRoute } from "../src/engine/flow.ts";
+import { bgUrl } from "../src/output/io/manifest.ts";
+import { drawRain } from "../src/output/video/drawOverlays.ts";
+import { shakeOffset } from "../src/output/video/stage.ts";
+import { Runner } from "../src/core/runner.ts";
+import { newRoute } from "../src/core/flow.ts";
 
 const read = name => JSON.parse(readFileSync("public/data/"+name+".json","utf8"));
 const m = read("manifest");

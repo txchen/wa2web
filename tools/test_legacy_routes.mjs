@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {newRoute} from "../src/engine/flow.ts";
-import {Runner} from "../src/engine/runner.ts";
-import {cursorAt,exportSave,importSave,resumeIndex,resumeSpeaker,validateReturnStack} from "../src/engine/store.ts";
+import {newRoute} from "../src/core/flow.ts";
+import {Runner} from "../src/core/runner.ts";
+import {cursorAt,exportSave,importSave,resumeIndex,resumeSpeaker,validateReturnStack} from "../src/output/io/store.ts";
 import {returnSites} from "./return_sites.mjs";
-import {cleanText} from "../src/engine/text.ts";
+import {cleanText} from "../src/core/text.ts";
 
 const read=path=>readFileSync("public/data/"+path,"utf8");
 const scenes=JSON.parse(read("manifest.json")).scripts.root;

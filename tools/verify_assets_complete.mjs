@@ -1,6 +1,6 @@
 /** Audit static paths and scenario references in public/. */
 import { manifest } from "./check_scenes.mjs";
-import { assetScope, bgUrl, spriteUrl, musicUrls, soundUrl, movieUrl, voiceUrl } from "../src/engine/manifest.ts";
+import { assetScope, bgUrl, spriteUrl, musicUrls, soundUrl, movieUrl, voiceUrl } from "../src/output/io/manifest.ts";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";

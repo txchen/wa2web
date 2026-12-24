@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { newRoute } from "../src/engine/flow.ts";
+import { newRoute } from "../src/core/flow.ts";
 import { DELETED_KEY, MANUAL_KEYS, NOTE_LENGTH, PAGE_COUNT, PAGE_SIZE, checkpoints, cursorAt, exportSave,
-  hasAnySave, importSave, latestSave, readSave, writeSave } from "../src/engine/store.ts";
-import { deleteSave, deletedSaves, matchesSlot, renameSave, restoreDeleted } from "../src/engine/manualSaves.ts";
-import { backupProfile, previewProfile } from "../src/engine/profile.ts";
+  hasAnySave, importSave, latestSave, readSave, writeSave } from "../src/output/io/store.ts";
+import { deleteSave, deletedSaves, matchesSlot, renameSave, restoreDeleted } from "../src/output/io/manualSaves.ts";
+import { backupProfile, previewProfile } from "../src/output/io/profile.ts";
 
 const data=new Map();
 let blocked,denyDelete,full;

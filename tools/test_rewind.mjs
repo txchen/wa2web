@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { cursorAt,exportSave,importSave,isSave } from "../src/engine/store.ts";
-import { defaultInputs,INPUT_KEY } from "../src/engine/inputPrefs.ts";
-import { backupProfile,previewProfile } from "../src/engine/profile.ts";
-import { cleanText } from "../src/engine/text.ts";
-import { newRoute } from "../src/engine/flow.ts";
-import { MAX_LINES,MAX_UNITS,packHistory,unpackHistory } from "../src/engine/rewind.ts";
+import { cursorAt,exportSave,importSave,isSave } from "../src/output/io/store.ts";
+import { defaultInputs,INPUT_KEY } from "../src/core/inputPrefs.ts";
+import { backupProfile,previewProfile } from "../src/output/io/profile.ts";
+import { cleanText } from "../src/core/text.ts";
+import { newRoute } from "../src/core/flow.ts";
+import { MAX_LINES,MAX_UNITS,packHistory,unpackHistory } from "../src/core/rewind.ts";
 
 const read=path=>readFileSync("public/"+path,"utf8");
 const scene="5000", scope="root";

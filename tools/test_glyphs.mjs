@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {chromium,firefox,webkit} from "playwright-core";
 import {createServer} from "vite";
 import {readFileSync,existsSync} from "node:fs";
-import {cleanText} from "../src/engine/text.ts";
+import {cleanText} from "../src/core/text.ts";
 const data=path=>readFileSync("public/data/"+path,"utf8");
 const glyphs=new Map();
 const ids=JSON.parse(data("manifest.json")).scripts.root;

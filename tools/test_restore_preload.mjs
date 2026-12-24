@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright-core";
 import { previewFast } from "./preview_fast.mjs";
-import { prepareRestore } from "../src/engine/sound.ts";
+import { prepareRestore } from "../src/output/audio/sound.ts";
 
 const controller=new AbortController();
 assert.equal(prepareRestore({voice0:{url:"https://invalid.example/v.ogg",vol:1,loop:false}},controller.signal),undefined);

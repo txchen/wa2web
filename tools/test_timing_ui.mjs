@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {chromium} from "playwright-core";
 import {readFileSync} from "node:fs";
-import {newRoute} from "../src/engine/flow.ts";
+import {newRoute} from "../src/core/flow.ts";
 
 const browser=await chromium.launch({executablePath:process.env.CHROME??"C:/Program Files/Google/Chrome/Application/chrome.exe"});
 try {

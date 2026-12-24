@@ -7,7 +7,7 @@ const browser=await chromium.launch({executablePath:process.env.CHROME??[
  "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe","/usr/bin/chromium"].find(existsSync)});
 
 import {readFileSync} from "node:fs";
-import {newRoute} from "../src/engine/flow.ts";
+import {newRoute} from "../src/core/flow.ts";
 try{
   const p=await browser.newPage({serviceWorkers:"block",reducedMotion:"no-preference"});
   p.setDefaultTimeout(8500);

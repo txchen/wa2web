@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import {readFileSync,readdirSync} from "node:fs";
-import {assetScope,musicUrls,soundUrl,voiceUrl} from "../src/engine/manifest.ts";
-import {newRoute} from "../src/engine/flow.ts";
-import {Runner} from "../src/engine/runner.ts";
-import {validSoundState} from "../src/engine/sound.ts";
+import {assetScope,musicUrls,soundUrl,voiceUrl} from "../src/output/io/manifest.ts";
+import {newRoute} from "../src/core/flow.ts";
+import {Runner} from "../src/core/runner.ts";
+import {validSoundState} from "../src/core/sound.ts";
 
 const read = f=>readFileSync("public/data/"+f,"utf8");
 const m=JSON.parse(read("manifest.json"));

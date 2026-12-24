@@ -1,9 +1,9 @@
 /** Calendar cards use the four existing system sheets. No story art is opened. */
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { calendarFace, digits, weekdays, calendarPose } from "../src/engine/calendar.ts";
-import { Runner } from "../src/engine/runner.ts";
-import { newRoute } from "../src/engine/flow.ts";
+import { calendarFace, digits, weekdays, calendarPose } from "../src/core/calendar.ts";
+import { Runner } from "../src/core/runner.ts";
+import { newRoute } from "../src/core/flow.ts";
 
 const read=key=>JSON.parse(readFileSync("public/data/"+key+".json","utf8"));
 const cards=[], manifest=read("manifest");
@@ -74,7 +74,7 @@ if (process.argv.includes("--browser")) {
   const {outputFiles}=await build({
     stdin:{contents:[
       'import { createRoot } from "react-dom/client";',
-      'import { Calendar } from "./src/ui/Calendar.tsx";',
+      'import { Calendar } from "./src/output/ui/Calendar.tsx";',
       'const root=createRoot(document.querySelector(".stage"));',
       'window.show=(card,compact)=>root.render(<Calendar card={card} reduced compact={compact}/>);'
     ].join("\n"),loader:"tsx",resolveDir:process.cwd()},

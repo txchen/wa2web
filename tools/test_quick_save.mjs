@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { chromium } from "playwright-core";
-import { defaultInputs, inputPrefs, isInputPrefs, INPUT_KEY } from "../src/engine/inputPrefs.ts";
-import { QUICK_KEY } from "../src/engine/store.ts";
+import { defaultInputs, inputPrefs, isInputPrefs, INPUT_KEY } from "../src/core/inputPrefs.ts";
+import { QUICK_KEY } from "../src/output/io/store.ts";
 import { previewFast } from "./preview_fast.mjs";
 import { beforeStop } from "./story_fixture.mjs";
 

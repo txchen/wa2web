@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import { passage, hasRead, finishReading } from "../src/engine/reading.ts";
-import { Runner } from "../src/engine/runner.ts";
-import { newRoute } from "../src/engine/flow.ts";
-import { cleanText } from "../src/engine/text.ts";
+import { passage, hasRead, finishReading } from "../src/output/io/reading.ts";
+import { Runner } from "../src/core/runner.ts";
+import { newRoute } from "../src/core/flow.ts";
+import { cleanText } from "../src/core/text.ts";
 
 const data = new Map();
 Object.defineProperty(globalThis,"localStorage",{value:{
@@ -72,7 +72,7 @@ function newspaper(paragraph) {
 }
 finishReading(newspaper(1));
 assert(!hasRead(newspaper(2)));
-const other=await import("../src/engine/reading.ts?test=reload");
+const other=await import("../src/output/io/reading.ts?test=reload");
 assert(other.hasRead(newspaper(1)));
 assert(!other.hasRead(newspaper(2)));
 other.finishReading(newspaper(2));

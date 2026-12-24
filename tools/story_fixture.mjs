@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { newRoute } from "../src/engine/flow.ts";
+import { newRoute } from "../src/core/flow.ts";
 
 // A saved scene and the runtime use the archive's .png identity. A wire
 // assertion must compare the actual encoded file chosen by this build.

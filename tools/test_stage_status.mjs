@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import {mock} from "node:test";
-import {Stage} from "../src/engine/stage.ts";
-import {Runner} from "../src/engine/runner.ts";
-import {configurePlates,FrameImages} from "../src/engine/imageCache.ts";
-import {currentLoads,recentFailures} from "../src/engine/loadStatus.ts";
-import {applyOverlay} from "../src/engine/overlays.ts";
+import {Stage} from "../src/output/video/stage.ts";
+import {Runner} from "../src/core/runner.ts";
+import {configurePlates,FrameImages} from "../src/output/video/imageCache.ts";
+import {currentLoads,recentFailures} from "../src/output/io/loadStatus.ts";
+import {applyOverlay} from "../src/core/overlays.ts";
 
 let now=100,online=true;
 const images=[],timings=[];

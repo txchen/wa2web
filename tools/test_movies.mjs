@@ -9,7 +9,7 @@ import { existsSync, readFileSync, readdirSync, statSync, openSync, closeSync, r
 import { join, basename } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { movieUrl } from "../src/engine/manifest.ts";
+import { movieUrl } from "../src/output/io/manifest.ts";
 
 const exec = promisify(execFile);
 const game = process.env.WA2_GAME;

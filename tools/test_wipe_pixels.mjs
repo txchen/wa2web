@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import {existsSync,readFileSync} from "node:fs";
 import {stripTypeScriptTypes} from "node:module";
 import {chromium} from "playwright-core";
-import {maskName} from "../src/engine/transitions.ts";
-import {interludePlan} from "../src/engine/interludeScript.ts";
+import { maskName } from "../src/core/mask.ts";
+import {interludePlan} from "../src/core/interludeScript.ts";
 
 const read=key=>JSON.parse(readFileSync("public/data/"+key+".json"));
 const masks=new Map(),durations=new Set();
@@ -39,7 +39,7 @@ const browser=await chromium.launch({executablePath:process.env.CHROME??[
   "/usr/bin/google-chrome","/usr/bin/chromium"].find(existsSync)});
 try {
   const page=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:390,height:844},deviceScaleFactor:2});
-  const script=stripTypeScriptTypes(readFileSync("src/engine/transitions.ts","utf8"));
+  const script=stripTypeScriptTypes(readFileSync("src/output/video/transitions.ts","utf8"));
   const fixtures=[...masks].map(([name,code])=>({
     name,code,src:"data:image/png;base64,"+readFileSync("public/assets/bgs/root/"+name+".png").toString("base64"),
   }));

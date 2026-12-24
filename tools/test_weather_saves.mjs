@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import {existsSync,readFileSync} from "node:fs";
 import {chromium} from "playwright-core";
-import {newRoute} from "../src/engine/flow.ts";
-import {cursorAt,isSave,exportSave,importSave} from "../src/engine/store.ts";
-import {rainSheet,rainTicks,updateWeather} from "../src/engine/weather.ts";
-import {WeatherField} from "../src/engine/weatherField.ts";
-import {packHistory} from "../src/engine/rewind.ts";
+import {newRoute} from "../src/core/flow.ts";
+import {cursorAt,isSave,exportSave,importSave} from "../src/output/io/store.ts";
+import {rainSheet,rainTicks,updateWeather} from "../src/core/weather.ts";
+import {WeatherField} from "../src/output/video/weatherField.ts";
+import {packHistory} from "../src/core/rewind.ts";
 import {previewFast} from "./preview_fast.mjs";
 
 const read=path=>JSON.parse(readFileSync("public/data/"+path+".json"));

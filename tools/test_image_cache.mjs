@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { chapterPreview, configurePlates, FrameImages, getImage, interimPlate, preloadImage, preloadPreview, prepareSavedPreview, settleFrame, waitForStageArt, unavailableThumbnail, imageFailure, retryImage } from "../src/engine/imageCache.ts";
+import { chapterPreview, configurePlates, FrameImages, getImage, interimPlate, preloadImage, preloadPreview, prepareSavedPreview, settleFrame, waitForStageArt, unavailableThumbnail, imageFailure, retryImage } from "../src/output/video/imageCache.ts";
 import {mock} from "node:test";
-import { entryCast,upcomingImage,plateAfterClear } from "../src/engine/lookahead.ts";
+import { entryCast,upcomingImage,plateAfterClear } from "../src/output/video/lookahead.ts";
 import { readFileSync } from "node:fs";
-import { Runner } from "../src/engine/runner.ts";
-import { newRoute } from "../src/engine/flow.ts";
+import { Runner } from "../src/core/runner.ts";
+import { newRoute } from "../src/core/flow.ts";
 
 const m={icScenes:["1002"],bgs:{ic_bak:["b101","b102"]},sprites:{ic:["Foo"]}};
 const runner=new Runner(),line={t:"line",token:0};

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { Runner } from "../src/engine/runner.ts";
-import { newRoute } from "../src/engine/flow.ts";
-import { cleanText } from "../src/engine/text.ts";
+import { Runner } from "../src/core/runner.ts";
+import { newRoute } from "../src/core/flow.ts";
+import { cleanText } from "../src/core/text.ts";
 
 const read = path => readFileSync("public/data/" + path, "utf8");
 const ids = JSON.parse(read("manifest.json")).scripts.root.filter(id => /^[1235]/.test(id));

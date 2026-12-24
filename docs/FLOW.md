@@ -4,7 +4,7 @@
 
 先按 [README](../README.md#本地开发) 准备游戏资源。直接编辑 `public/data/scripts/root/*.txt` 中的简体中文文本，保留逗号分隔符和文本顺序。`public/data/manifest.json` 中的 `icScenes` 记录使用 IC 资源的场景。
 
-[播放器](../src/engine/runner.ts)根据选项、变量和通关标记执行 `public/data/scenario/*.json` 中的场景指令。修改指令顺序时要考虑旧存档中的位置和子场景返回地址。
+[播放器](../src/core/runner.ts)根据选项、变量和通关标记执行 `public/data/scenario/*.json` 中的场景指令。修改指令顺序时要考虑旧存档中的位置和子场景返回地址。
 
 修改后，在 `public/data/manifest.json` 的 `integrity` 中更新对应文件的校验值（`sha256-` 加上 SHA-256 摘要的 Base64 编码）。运行 `node tools/check_scenes.mjs` 核对清单，再运行 `npm run test:story` 检查分支和结局。
 

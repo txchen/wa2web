@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {Runner} from "../src/engine/runner.ts";
-import {newRoute} from "../src/engine/flow.ts";
+import {Runner} from "../src/core/runner.ts";
+import {newRoute} from "../src/core/flow.ts";
 
 const read=path=>JSON.parse(readFileSync("public/data/"+path,"utf8"));
 const black={}, counts={flash:0,exposure:0,waitSe:0};

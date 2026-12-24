@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { DEFAULT_SETTINGS, cursorAt } from "../src/engine/store.ts";
-import { newRoute } from "../src/engine/flow.ts";
-import { noteChoice } from "../src/engine/journey.ts";
-import { backupProfile, previousProfile, previewProfile, PROFILE_LIMIT } from "../src/engine/profile.ts";
+import { DEFAULT_SETTINGS, cursorAt } from "../src/output/io/store.ts";
+import { newRoute } from "../src/core/flow.ts";
+import { noteChoice } from "../src/output/io/journey.ts";
+import { backupProfile, previousProfile, previewProfile, PROFILE_LIMIT } from "../src/output/io/profile.ts";
 
 const scenes=JSON.parse(readFileSync("public/data/manifest.json")).scripts.root;
 const data=new Map([["unrelated-key","safe"]]);

@@ -2,14 +2,14 @@
 // shared storage is this in-memory map, never a browser or player profile.
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {Runner} from "../src/engine/runner.ts";
-import {newRoute} from "../src/engine/flow.ts";
-import * as a from "../src/engine/store.ts";
-import * as b from "../src/engine/store.ts?tab=b";
-import * as left from "../src/engine/reading.ts";
-import * as right from "../src/engine/reading.ts?tab=b";
-import {bindGallery,gallery,rememberArtwork,SHELF_KEY} from "../src/engine/gallery.ts";
-import {backupProfile,previewProfile,previousProfile} from "../src/engine/profile.ts";
+import {Runner} from "../src/core/runner.ts";
+import {newRoute} from "../src/core/flow.ts";
+import * as a from "../src/output/io/store.ts";
+import * as b from "../src/output/io/store.ts?tab=b";
+import * as left from "../src/output/io/reading.ts";
+import * as right from "../src/output/io/reading.ts?tab=b";
+import {bindGallery,gallery,rememberArtwork,SHELF_KEY} from "../src/output/io/gallery.ts";
+import {backupProfile,previewProfile,previousProfile} from "../src/output/io/profile.ts";
 
 const memory=new Map();
 let fail;
@@ -133,7 +133,7 @@ left.finishReading(x);
 assert(right.hasRead(branch(1)));
 right.finishReading(y);
 const both=await backupProfile(scenes);
-const fresh=await import("../src/engine/reading.ts?tab=fresh");
+const fresh=await import("../src/output/io/reading.ts?tab=fresh");
 assert(fresh.hasRead(branch(1)) && fresh.hasRead(branch(2)),"both routes must survive a reload");
 await restore(beforeChoices);
 const next=branch(1);

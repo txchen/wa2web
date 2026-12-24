@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { chromium, firefox } from "playwright-core";
-import { newRoute } from "../src/engine/flow.ts";
+import { newRoute } from "../src/core/flow.ts";
 import { beforeStop } from "./story_fixture.mjs";
 import { previewFast } from "./preview_fast.mjs";
 

@@ -5,7 +5,7 @@ import {existsSync} from "node:fs";
 import {chromium,firefox,webkit} from "playwright-core";
 import {previewFast} from "./preview_fast.mjs";
 import {beforeStop} from "./story_fixture.mjs";
-import {defaultInputs,INPUT_KEY} from "../src/engine/inputPrefs.ts";
+import {defaultInputs,INPUT_KEY} from "../src/core/inputPrefs.ts";
 
 const server=process.env.BASE ? null : await previewFast(0);
 const base=process.env.BASE??server.resolvedUrls.local[0];

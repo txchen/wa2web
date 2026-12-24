@@ -2,8 +2,8 @@
 import {chromium,firefox,webkit} from "playwright-core";
 import assert from "node:assert/strict";
 import {existsSync,readFileSync} from "node:fs";
-import {newRoute} from "../src/engine/flow.ts";
-import {cursorAt} from "../src/engine/store.ts";
+import {newRoute} from "../src/core/flow.ts";
+import {cursorAt} from "../src/output/io/store.ts";
 
 const base=process.env.BASE??"http://localhost:4174/";
 const chrome=process.env.CHROME??["C:/Program Files/Google/Chrome/Application/chrome.exe",

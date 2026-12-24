@@ -1,10 +1,10 @@
 /** Execute all five WSZ sites. The mock canvas has no image sources. */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { Runner } from "../src/engine/runner.ts";
-import { Stage } from "../src/engine/stage.ts";
-import { newRoute } from "../src/engine/flow.ts";
-import { cursorAt, exportSave, importSave, isSave } from "../src/engine/store.ts";
+import { Runner } from "../src/core/runner.ts";
+import { Stage } from "../src/output/video/stage.ts";
+import { newRoute } from "../src/core/flow.ts";
+import { cursorAt, exportSave, importSave, isSave } from "../src/output/io/store.ts";
 
 const read=key=>JSON.parse(readFileSync("public/data/"+key+".json","utf8"));
 const cases={"2001":1200,"2024":400,"2033":1750,"2503":400,"3003":900};

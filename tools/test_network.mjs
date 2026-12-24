@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import {effectiveType,observeStartup,slowStartup} from "../src/engine/network.ts";
-import {permitsPreload,permitsConstrainedPreload} from "../src/engine/lookahead.ts";
+import {effectiveType,observeStartup,slowStartup} from "../src/output/io/network.ts";
+import {permitsPreload,permitsConstrainedPreload} from "../src/output/video/lookahead.ts";
 
 const origin="https://example.invalid";
 const body=(path,bytes,start,end)=>({name:origin+path,transferSize:bytes+300,encodedBodySize:bytes,

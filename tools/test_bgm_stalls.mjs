@@ -1,6 +1,6 @@
 // Drive the audio clock without waiting for real network stalls.
 import assert from "node:assert/strict";
-import { AudioManager } from "../src/engine/audio.ts";
+import { AudioManager } from "../src/output/audio/audio.ts";
 const url="intro", tail="loop";
 function setup(duration=4) {
   const audio=new AudioManager();

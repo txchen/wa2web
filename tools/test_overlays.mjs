@@ -1,10 +1,11 @@
 /** Read-only story and layer timing audit. No artwork is decoded or displayed. */
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { assetScope, bgUrl } from "../src/engine/manifest.ts";
-import { newRoute } from "../src/engine/flow.ts";
-import { applyOverlay, drawOverlays, prepareOverlays, finishOverlays, restoreLayers, layerTimes } from "../src/engine/overlays.ts";
-import { Runner } from "../src/engine/runner.ts";
+import { assetScope, bgUrl } from "../src/output/io/manifest.ts";
+import { newRoute } from "../src/core/flow.ts";
+import { drawOverlays, prepareOverlays } from "../src/output/video/drawOverlays.ts";
+import { applyOverlay, finishOverlays, restoreLayers, layerTimes } from "../src/core/overlays.ts";
+import { Runner } from "../src/core/runner.ts";
 
 const read = name => readFileSync("public/data/"+name,"utf8");
 const m = JSON.parse(read("manifest.json"));

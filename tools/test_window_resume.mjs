@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import { readFileSync,existsSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { previewFast } from "./preview_fast.mjs";
-import { cursorAt } from "../src/engine/store.ts";
-import { newRoute } from "../src/engine/flow.ts";
+import { cursorAt } from "../src/output/io/store.ts";
+import { newRoute } from "../src/core/flow.ts";
 
 const server=process.env.BASE?null:await previewFast(0);
 const base=process.env.BASE??server.resolvedUrls.local[0];

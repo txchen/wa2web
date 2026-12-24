@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { beforeStop } from "./story_fixture.mjs";
-import { newRoute } from "../src/engine/flow.ts";
+import { newRoute } from "../src/core/flow.ts";
 
 const base = process.env.BASE ?? "http://localhost:4174/";
 const executablePath = process.env.CHROME ?? [

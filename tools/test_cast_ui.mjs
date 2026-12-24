@@ -7,8 +7,8 @@ const browser=await chromium.launch({executablePath:process.env.CHROME??[
  "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe","/usr/bin/chromium"].find(existsSync)});
 
 import {readFileSync} from "node:fs";
-import {newRoute} from "../src/engine/flow.ts";
-import {cursorAt} from "../src/engine/store.ts";
+import {newRoute} from "../src/core/flow.ts";
+import {cursorAt} from "../src/output/io/store.ts";
 const read=scene=>JSON.parse(readFileSync("public/data/scenario/"+scene+".json"));
 
 try {

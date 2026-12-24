@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { previewFast } from "./preview_fast.mjs";
-import { MAX_LINES, MAX_UNITS } from "../src/engine/rewind.ts";
+import { MAX_LINES, MAX_UNITS } from "../src/core/rewind.ts";
 
 const executablePath=process.env.CHROME ?? [
   "C:/Program Files/Google/Chrome/Application/chrome.exe",

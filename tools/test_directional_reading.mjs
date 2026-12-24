@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { chromium, webkit } from "playwright-core";
-import { defaultInputs, INPUT_KEY } from "../src/engine/inputPrefs.ts";
-import { newRoute } from "../src/engine/flow.ts";
+import { defaultInputs, INPUT_KEY } from "../src/core/inputPrefs.ts";
+import { newRoute } from "../src/core/flow.ts";
 import { beforeStop } from "./story_fixture.mjs";
 import { previewFast } from "./preview_fast.mjs";
 

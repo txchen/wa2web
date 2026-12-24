@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { previewFast } from "./preview_fast.mjs";
-import { newRoute } from "../src/engine/flow.ts";
+import { newRoute } from "../src/core/flow.ts";
 
 const server=process.env.BASE?null:await previewFast(0);
 const base=(process.env.BASE??server.resolvedUrls.local[0]).replace(/\/?$/,"/");

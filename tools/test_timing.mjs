@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {Runner} from "../src/engine/runner.ts";
-import {newRoute} from "../src/engine/flow.ts";
-import {cursorAt,resumeIndex} from "../src/engine/store.ts";
+import {Runner} from "../src/core/runner.ts";
+import {newRoute} from "../src/core/flow.ts";
+import {cursorAt,resumeIndex} from "../src/output/io/store.ts";
 
 const read=name=>readFileSync("public/data/"+name,"utf8");
 const program=id=>JSON.parse(read("scenario/"+id+".json"));

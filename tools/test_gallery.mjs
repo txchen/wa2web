@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { chromium } from "playwright-core";
-import { gallery, rememberArtwork, SHELF_KEY } from "../src/engine/gallery.ts";
+import { gallery, rememberArtwork, SHELF_KEY } from "../src/output/io/gallery.ts";
 
 const manifest=JSON.parse(readFileSync("public/data/manifest.json"));
 const storage=new Map();

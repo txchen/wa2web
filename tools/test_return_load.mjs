@@ -2,8 +2,8 @@
 import {chromium,firefox,webkit} from "playwright-core";
 import {existsSync,readFileSync} from "node:fs";
 import assert from "node:assert/strict";
-import {cursorAt,isSave} from "../src/engine/store.ts";
-import {newRoute} from "../src/engine/flow.ts";
+import {cursorAt,isSave} from "../src/output/io/store.ts";
+import {newRoute} from "../src/core/flow.ts";
 import {previewFast} from "./preview_fast.mjs";
 
 const server=process.env.BASE?null:await previewFast(0);

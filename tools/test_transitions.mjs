@@ -1,10 +1,11 @@
 /** Script audit plus optional browser compositing test using synthetic colours only. */
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { bgUrl } from "../src/engine/manifest.ts";
-import { maskAlpha, maskName } from "../src/engine/transitions.ts";
-import { Runner } from "../src/engine/runner.ts";
-import { newRoute } from "../src/engine/flow.ts";
+import { bgUrl } from "../src/output/io/manifest.ts";
+import { maskName } from "../src/core/mask.ts";
+import { maskAlpha } from "../src/output/video/transitions.ts";
+import { Runner } from "../src/core/runner.ts";
+import { newRoute } from "../src/core/flow.ts";
 
 const read = key => JSON.parse(readFileSync("public/data/"+key+".json","utf8"));
 const m = read("manifest");
@@ -77,7 +78,7 @@ assert.deepEqual(runner.transition,{code:128,frames:120});
 if(process.argv.includes("--browser")){
   const { chromium }=await import("playwright-core");
   const { stripTypeScriptTypes }=await import("node:module");
-  const js=stripTypeScriptTypes(readFileSync("src/engine/transitions.ts","utf8"));
+  const js=stripTypeScriptTypes(readFileSync("src/output/video/transitions.ts","utf8"));
   const executablePath=process.env.CHROME || [
     "C:/Program Files/Google/Chrome/Application/chrome.exe",
     "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"

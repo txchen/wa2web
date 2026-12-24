@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { WeatherParticles } from "../src/engine/weatherParticles.ts";
-import { titleSnow } from "../src/engine/weather.ts";
-import { bgUrl } from "../src/engine/manifest.ts";
+import { WeatherParticles } from "../src/output/video/weatherParticles.ts";
+import { titleSnow } from "../src/core/weather.ts";
+import { bgUrl } from "../src/output/io/manifest.ts";
 
 const m=JSON.parse(readFileSync("public/data/manifest.json"));
 globalThis.Image=class {

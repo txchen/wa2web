@@ -4,10 +4,10 @@ import assert from "node:assert/strict";
 import {readFileSync,existsSync} from "node:fs";
 import {build} from "esbuild";
 import {chromium} from "playwright-core";
-import {Runner} from "../src/engine/runner.ts";
-import {newRoute} from "../src/engine/flow.ts";
-import {restoreCast} from "../src/engine/cast.ts";
-import {cursorAt,isSave,exportSave,importSave} from "../src/engine/store.ts";
+import {Runner} from "../src/core/runner.ts";
+import {newRoute} from "../src/core/flow.ts";
+import {restoreCast} from "../src/core/cast.ts";
+import {cursorAt,isSave,exportSave,importSave} from "../src/output/io/store.ts";
 
 const scenario=JSON.parse(readFileSync("public/data/scenario/1003.json"));
 const script=readFileSync("public/data/scripts/root/1003.txt","utf8");
@@ -25,7 +25,7 @@ reused.spriteStyle={tak:{slot:2},chi:{slot:4},ioo:{slot:0}};
 const legacy=new Runner();
 restoreCast(legacy,scenario,324,{sprites:r.sprites,positions:r.positions});
 
-const source=await build({entryPoints:["src/engine/stage.ts"],bundle:true,write:false,format:"iife",
+const source=await build({entryPoints:["src/output/video/stage.ts"],bundle:true,write:false,format:"iife",
   platform:"browser",globalName:"OrderTest"});
 const browser=await chromium.launch({executablePath:process.env.CHROME??[
   "C:/Program Files/Google/Chrome/Application/chrome.exe",

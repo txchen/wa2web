@@ -1,10 +1,11 @@
 // Use actual scenario instructions and INAS cells. Record draw calls only.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { newRoute } from "../src/engine/flow.ts";
-import { applyOverlay, drawOverlays, finishOverlays, layerTimes, restoreLayers } from "../src/engine/overlays.ts";
-import { Runner } from "../src/engine/runner.ts";
-import { Stage } from "../src/engine/stage.ts";
+import { newRoute } from "../src/core/flow.ts";
+import { drawOverlays } from "../src/output/video/drawOverlays.ts";
+import { applyOverlay, finishOverlays, layerTimes, restoreLayers } from "../src/core/overlays.ts";
+import { Runner } from "../src/core/runner.ts";
+import { Stage } from "../src/output/video/stage.ts";
 
 const read=name=>readFileSync("public/data/"+name,"utf8");
 const data=name=>JSON.parse(read(name+".json"));

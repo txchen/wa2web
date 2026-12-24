@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
-import { dialogue } from "../src/engine/text.ts";
+import { dialogue } from "../src/core/text.ts";
 import { previewFast } from "./preview_fast.mjs";
 import { beforeStop } from "./story_fixture.mjs";
 

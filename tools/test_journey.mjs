@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {newRoute} from "../src/engine/flow.ts";
-import {Runner} from "../src/engine/runner.ts";
-import {cursorAt,isSave} from "../src/engine/store.ts";
-import {journey, noteChoice, noteSelection, pathTo} from "../src/engine/journey.ts";
+import {newRoute} from "../src/core/flow.ts";
+import {Runner} from "../src/core/runner.ts";
+import {cursorAt,isSave} from "../src/output/io/store.ts";
+import {journey, noteChoice, noteSelection, pathTo} from "../src/output/io/journey.ts";
 
 const memory = new Map();
 let blocked = false;

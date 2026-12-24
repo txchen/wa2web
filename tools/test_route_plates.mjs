@@ -3,11 +3,11 @@
 import assert from "node:assert/strict";
 import {existsSync,readFileSync} from "node:fs";
 import {chromium} from "playwright-core";
-import {restoredPlate} from "../src/engine/cast.ts";
-import {newRoute} from "../src/engine/flow.ts";
-import {correctedStems,savedFrame} from "../src/engine/lookahead.ts";
-import {bgUrl} from "../src/engine/manifest.ts";
-import {cursorAt,isSave} from "../src/engine/store.ts";
+import {restoredPlate} from "../src/core/cast.ts";
+import {newRoute} from "../src/core/flow.ts";
+import {correctedStems,savedFrame} from "../src/output/video/lookahead.ts";
+import {bgUrl} from "../src/output/io/manifest.ts";
+import {cursorAt,isSave} from "../src/output/io/store.ts";
 import {previewFast} from "./preview_fast.mjs";
 
 const data=file=>JSON.parse(readFileSync("public/data/"+file+".json"));

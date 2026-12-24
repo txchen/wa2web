@@ -1,6 +1,5 @@
 /** Build only the application in memory and serve media read-only from public/. */
 import { build, preview } from "vite";
-import { pathToFileURL } from "node:url";
 
 export async function previewFast(port = 4175, {productionMedia=false}={}) {
   const bundle = await build({ publicDir: false, build: { write: false }, logLevel: "error" });
@@ -29,9 +28,4 @@ export async function previewFast(port = 4175, {productionMedia=false}={}) {
       },
     }],
   });
-}
-
-if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  const server = await previewFast(Number(process.argv[2] ?? 4175));
-  server.printUrls();
 }

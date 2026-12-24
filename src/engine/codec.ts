@@ -1,7 +1,6 @@
 // RIFF effects and Ogg Vorbis clips share a legacy .ogg URL suffix.
 type Pcm = {failed?:boolean; channelData:Float32Array[]; sampleRate:number; samplesDecoded:number};
 
-let waitingForControl=false;
 function vorbis(context:AudioContext,raw:ArrayBuffer,signal:AbortSignal):Promise<AudioBuffer> {
   return new Promise((resolve,reject)=>{
     // Resolve the bundled URL only on fallback. Plain Node imports used by

@@ -1,8 +1,7 @@
 * text=auto eol=lf
 
-# Keep the extractor's character lookup tables byte-exact.
+# Keep the character lookup table byte-exact.
 tools/chinese.txt -text
-tools/font.map -text
 
 *.png binary
 *.jpg binary

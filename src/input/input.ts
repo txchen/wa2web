@@ -5,7 +5,7 @@ import {
   isInputPrefs,
   type InputPrefs,
   type SwipeDirection,
-} from "../core/inputPrefs";
+} from "../core/inputPrefs.ts";
 
 export const gestureNames = { up: "上滑", down: "下滑", left: "左滑", right: "右滑" };
 export const actionNames = {
@@ -39,12 +39,25 @@ function publish(value: InputPrefs) {
 function sync(e: StorageEvent) {
   if (e.key === INPUT_KEY || e.key === null) publish(load());
 }
+function syncHostImport(e: Event) {
+  const detail = (e as CustomEvent<{ kind?: string }>).detail;
+  if (detail?.kind === "import") publish(load());
+}
+export function reloadInputPrefs() {
+  publish(load());
+}
 export function subscribeInputPrefs(fn: () => void) {
-  if (!listeners.size) window.addEventListener("storage", sync);
+  if (!listeners.size) {
+    window.addEventListener("storage", sync);
+    window.addEventListener("wa2:storage-change", syncHostImport);
+  }
   listeners.add(fn);
   return () => {
     listeners.delete(fn);
-    if (!listeners.size) window.removeEventListener("storage", sync);
+    if (!listeners.size) {
+      window.removeEventListener("storage", sync);
+      window.removeEventListener("wa2:storage-change", syncHostImport);
+    }
   };
 }
 export const getInputPrefs = () => prefs;
@@ -53,6 +66,17 @@ export function saveInputPrefs(next: InputPrefs) {
   publish(next);
   try {
     localStorage.setItem(INPUT_KEY, JSON.stringify(next));
+    if (
+      typeof window !== "undefined" &&
+      typeof window.dispatchEvent === "function" &&
+      typeof CustomEvent !== "undefined"
+    ) {
+      window.dispatchEvent(
+        new CustomEvent("wa2:storage-change", {
+          detail: { kind: "settings", key: INPUT_KEY, timestamp: Date.now() },
+        }),
+      );
+    }
     return true;
   } catch {
     return false;

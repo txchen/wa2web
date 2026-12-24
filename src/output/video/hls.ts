@@ -34,6 +34,8 @@ export function attachVideoSource(
     ("ManagedMediaSource" in window || !("MediaSource" in window));
   const useNative = !isHlsUrl(src) || supportsNativeHls;
 
+  const isOffline = () => typeof navigator !== "undefined" && navigator.onLine === false;
+
   const cancelPending = () => {
     settleReady?.(new DOMException("HLS cancelled", "AbortError"));
     settleReady = null;
@@ -64,8 +66,10 @@ export function attachVideoSource(
       runId++;
       cancelPending();
       destroyHls();
-      video.removeAttribute("src");
-      video.load();
+      if (video.hasAttribute("src")) {
+        video.removeAttribute("src");
+        video.load();
+      }
     },
   };
 
@@ -105,7 +109,7 @@ export function attachVideoSource(
         });
         hls.on(Hls.Events.ERROR, (_event, data) => {
           if (!data.fatal || disposed || id !== runId || hlsInstance !== hls) return;
-          if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRetries < 1) {
+          if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRetries < 1 && !isOffline()) {
             networkRetries++;
             hls.startLoad();
             return;

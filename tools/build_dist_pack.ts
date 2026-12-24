@@ -57,6 +57,7 @@ interface CliOptions {
   dryRun: boolean;
   sample: boolean;
   skipAppBuild: boolean;
+  externalSw: boolean;
 }
 
 function parseArgs(argv: string[]): CliOptions {
@@ -67,6 +68,7 @@ function parseArgs(argv: string[]): CliOptions {
   let dryRun = false;
   let sample = false;
   let skipAppBuild = false;
+  let externalSw = false;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -81,6 +83,7 @@ function parseArgs(argv: string[]): CliOptions {
     else if (arg === "--dry-run") dryRun = true;
     else if (arg === "--sample") sample = true;
     else if (arg === "--skip-app-build") skipAppBuild = true;
+    else if (arg === "--external-sw") externalSw = true;
     else if (arg === "--help" || arg === "-h") {
       console.log(`Usage: node tools/build_dist_pack.ts [options]
   --profile <path>   Profile JSON (default: tools/pack-profiles/gameroom-default.json)
@@ -89,13 +92,14 @@ function parseArgs(argv: string[]): CliOptions {
   --jobs <N>         Parallel worker count (default: cpus - 1)
   --dry-run          Plan inventory, pruning, dedup and cache hits without encoding
   --sample           Build a small representative sample bundle for E2E verification
-  --skip-app-build   Skip Vite app build step`);
+  --skip-app-build   Skip Vite app build step
+  --external-sw      Build with WA2_EXTERNAL_SW=1 and omit pack-sw.js for host SW integration`);
       process.exit(0);
     } else {
       throw new Error(`Unknown argument: ${arg}`);
     }
   }
-  return { profilePath, outDir, cacheDir, jobs, dryRun, sample, skipAppBuild };
+  return { profilePath, outDir, cacheDir, jobs, dryRun, sample, skipAppBuild, externalSw };
 }
 
 export function categorizeAsset(relPath: string): { category: AssetCategory; chunkGroup: ChunkGroup } {
@@ -188,6 +192,8 @@ function selectSampleSubset(
     "data/scripts/root/1001.txt",
     "data/scenario/5000.json",
     "data/scripts/root/5000.txt",
+    "manual/index.htm",
+    "manual/thanks.htm",
     "favicon.png",
     "app.webmanifest",
     "assets/bgs/ic/T0000.png",
@@ -282,18 +288,24 @@ function emptyCategorySummary(): CategorySummary {
     dedupAliases: 0,
     rawBytes: 0,
     packedBytes: 0,
+    gzipEntries: 0,
+    gzipRawBytes: 0,
+    gzipPackedBytes: 0,
     cacheHits: 0,
     cacheMisses: 0,
   };
 }
 
-function runVitePackBuild(outDir: string): Promise<void> {
+function runVitePackBuild(outDir: string, externalSw: boolean): Promise<void> {
   return new Promise((resolveRun, rejectRun) => {
     const vpBin = join(REPO_ROOT, "node_modules/.bin/vp");
+    const env: NodeJS.ProcessEnv = { ...process.env, WA2_PACK_BUILD: "1" };
+    if (externalSw) env.WA2_EXTERNAL_SW = "1";
+    else delete env.WA2_EXTERNAL_SW;
     const child = spawn(vpBin, ["build", "--outDir", outDir], {
       cwd: REPO_ROOT,
       stdio: "inherit",
-      env: { ...process.env, WA2_PACK_BUILD: "1" },
+      env,
     });
     child.on("error", rejectRun);
     child.on("exit", (code) => {
@@ -519,6 +531,7 @@ async function main() {
       profile: profile.name,
       sample: opts.sample,
       dryRun: true,
+      externalSw: opts.externalSw,
       generatedAt: new Date().toISOString(),
       chunkSizeMiB: profile.chunkSizeMiB,
       totals: {
@@ -528,6 +541,12 @@ async function main() {
         dedupAliases: totalDedupAliases,
         rawBytes: totalRawBytes,
         packedChunkBytes: 0,
+        volatileRawBytes: 0,
+        volatilePackedBytes: 0,
+        gzipEntries: 0,
+        gzipRawBytes: 0,
+        gzipPackedBytes: 0,
+        gzipSavedBytes: 0,
         hlsMovieBytes: 0,
         chunksCount: 0,
         mediaChunksCount: 0,
@@ -592,7 +611,7 @@ async function main() {
 
   // Real build: first build Vite app (if not skipped), then transcode & pack!
   if (!opts.skipAppBuild) {
-    await runVitePackBuild(outDir);
+    await runVitePackBuild(outDir, opts.externalSw);
   } else {
     await mkdir(outDir, { recursive: true });
   }
@@ -619,15 +638,10 @@ async function main() {
 
   // Assemble pack inputs for deterministic chunk packing.
   const packInputs: PackInputItem[] = [];
-  const countedUnique = new Set<string>();
   for (const job of plannedJobs) {
     const dedupId = profile.dedupByHash ? `${job.encodeKey}|${job.outputMime}` : job.relPath;
     const bytes = encodedByKey.get(dedupId);
     if (!bytes) throw new Error(`Missing encoded bytes for ${job.relPath}`);
-    if (!countedUnique.has(dedupId)) {
-      countedUnique.add(dedupId);
-      categories[job.category].packedBytes += bytes.byteLength;
-    }
     packInputs.push({
       relPath: job.relPath,
       category: job.category,
@@ -644,6 +658,15 @@ async function main() {
     dedupByHash: profile.dedupByHash,
   });
 
+  for (const [cat, stats] of Object.entries(packed.categoryStats)) {
+    const summary = categories[cat as AssetCategory];
+    if (!summary) continue;
+    summary.packedBytes = stats.packedBytes;
+    summary.gzipEntries = stats.gzipEntries;
+    summary.gzipRawBytes = stats.gzipRawBytes;
+    summary.gzipPackedBytes = stats.gzipPackedBytes;
+  }
+
   const chunksDir = join(outDir, "chunks");
   await rm(chunksDir, { recursive: true, force: true });
   await mkdir(chunksDir, { recursive: true });
@@ -654,9 +677,13 @@ async function main() {
 
   const indexJson = JSON.stringify(packed.index);
   const indexHash = sha256Buffer(Buffer.from(indexJson, "utf8")).slice(0, 16);
-  const swSource = await readFile(SW_PACK_SRC, "utf8");
   await writeFile(join(outDir, "pack-index.json"), indexJson);
-  await writeFile(join(outDir, "pack-sw.js"), `// pack-index: ${indexHash}\n${swSource}`);
+  if (opts.externalSw) {
+    await rm(join(outDir, "pack-sw.js"), { force: true });
+  } else {
+    const swSource = await readFile(SW_PACK_SRC, "utf8");
+    await writeFile(join(outDir, "pack-sw.js"), `// pack-index: ${indexHash}\n${swSource}`);
+  }
 
   // Emit small root web shell files alongside index.html so browser icon/manifest work before SW claim.
   for (const loose of ["favicon.png", "app.webmanifest"]) {
@@ -690,10 +717,14 @@ async function main() {
   }
 
   const packedChunkBytes = packed.chunks.reduce((sum, c) => sum + c.bytes.byteLength, 0);
+  const volatileChunks = packed.chunks.filter((c) => c.group === "volatile");
+  const volatileRawBytes = volatileChunks.reduce((sum, c) => sum + c.rawBytes, 0);
+  const volatilePackedBytes = volatileChunks.reduce((sum, c) => sum + c.bytes.byteLength, 0);
   const report: BuildReport = {
     profile: profile.name,
     sample: opts.sample,
     dryRun: false,
+    externalSw: opts.externalSw,
     generatedAt: new Date().toISOString(),
     chunkSizeMiB: profile.chunkSizeMiB,
     totals: {
@@ -703,10 +734,16 @@ async function main() {
       dedupAliases: packed.dedupAliases,
       rawBytes: totalRawBytes,
       packedChunkBytes,
+      volatileRawBytes,
+      volatilePackedBytes,
+      gzipEntries: packed.gzip.entries,
+      gzipRawBytes: packed.gzip.rawBytes,
+      gzipPackedBytes: packed.gzip.packedBytes,
+      gzipSavedBytes: packed.gzip.savedBytes,
       hlsMovieBytes,
       chunksCount: packed.chunks.length,
       mediaChunksCount: packed.chunks.filter((c) => c.group === "media").length,
-      volatileChunksCount: packed.chunks.filter((c) => c.group === "volatile").length,
+      volatileChunksCount: volatileChunks.length,
       cacheHits: totalCacheHits,
       cacheMisses: totalCacheMisses,
     },
@@ -717,10 +754,15 @@ async function main() {
 
   await writeFile(join(outDir, "build-report.json"), JSON.stringify(report, null, 2));
 
+  const gzipPct =
+    packed.gzip.rawBytes > 0 ? ((packed.gzip.savedBytes / packed.gzip.rawBytes) * 100).toFixed(1) : "0.0";
   console.log(`\n=== WA2 Dist Pack Built (${profile.name}${opts.sample ? " [SAMPLE]" : ""}) ===`);
   console.log(`Output: ${outDir}`);
   console.log(
     `Files packed: ${Object.keys(packed.index.files).length} (${packed.dedupAliases} dedup aliases) -> ${packed.chunks.length} chunk(s) (${formatMiB(packedChunkBytes)})`,
+  );
+  console.log(
+    `Volatile chunks: ${formatMiB(volatileRawBytes)} raw -> ${formatMiB(volatilePackedBytes)} packed | Gzip: ${packed.gzip.entries} entries, saved ${formatMiB(packed.gzip.savedBytes)} (${gzipPct}%)`,
   );
   console.log(
     `Movies (lazy HLS): ${movieReports.length} (${formatMiB(hlsMovieBytes)}) | Cache hits: ${totalCacheHits}/${totalCacheHits + totalCacheMisses}`,

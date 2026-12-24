@@ -85,6 +85,7 @@ export default defineConfig(({ command, isPreview }) => ({
   define: {
     __RETURN_SITES__: JSON.stringify(returnSites(resolve("public/data"))),
     __PACK_MODE__: JSON.stringify(process.env.WA2_PACK_BUILD === "1"),
+    __EXTERNAL_SW__: JSON.stringify(process.env.WA2_EXTERNAL_SW === "1"),
   },
   build: {
     // Resolve CSS URLs against public/, but let wa2-static-assets copy the tree once.

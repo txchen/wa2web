@@ -3,6 +3,7 @@ import { onMounted, onUnmounted, watch, watchEffect, shallowRef, ref, onErrorCap
 import Controls from "./output/ui/Controls.vue";
 import BootScreen from "./output/ui/BootScreen.vue";
 import { loadManifest, movieUrl, type Manifest } from "./output/io/manifest";
+import { installHostBridge } from "./output/io/hostBridge";
 import { SceneLibrary } from "./output/io/scenes";
 import { clearPendingChoice, pendingChoice, type PendingChoice } from "./output/io/pendingChoice";
 import { permitsPreload, watchPreload } from "./output/video/lookahead";
@@ -94,6 +95,7 @@ watch(
       .then((m) => {
         if (!live) return;
         manifest.value = m;
+        installHostBridge(m);
         // A fresh navigation to the same address may copy history.state.
         // Only session restoration and browser traversal resume the reader.
         const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
@@ -137,8 +139,13 @@ onMounted(() => {
     parked = false;
     onVis();
   };
+  const onStorageChange = (event: Event) => {
+    const detail = (event as CustomEvent<{ kind?: string }>).detail;
+    if (detail?.kind === "import") settings.value = loadSettings();
+  };
   window.addEventListener("pagehide", hide);
   window.addEventListener("pageshow", show);
+  window.addEventListener("wa2:storage-change", onStorageChange);
   document.addEventListener("visibilitychange", onVis);
   // A restored tab may have been opened without a user gesture.
   const unlock = () => {
@@ -150,6 +157,7 @@ onMounted(() => {
     document.removeEventListener("visibilitychange", onVis);
     window.removeEventListener("pagehide", hide);
     window.removeEventListener("pageshow", show);
+    window.removeEventListener("wa2:storage-change", onStorageChange);
     document.removeEventListener("pointerup", unlock, true);
     document.removeEventListener("keydown", unlock, true);
   });

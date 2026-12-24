@@ -11,6 +11,7 @@ import { validMix, type VoiceMix } from "../../core/voiceMix.ts";
 import { readFlight } from "./weatherFlight.ts";
 import { rainTicks } from "../../core/weather.ts";
 import { validLayerTimes } from "../../core/overlays.ts";
+import { notifyStorageChange } from "./storageEvents.ts";
 
 export { cursorAt, resumeIndex, resumeSpeaker, validateReturnStack, type SaveMeta, type SaveBlob, type HistoryLine } from "../../core/save.ts";
 
@@ -92,6 +93,7 @@ export function loadSettings(): Settings {
 export function saveSettings(s: Settings) {
   try {
     localStorage.setItem(SET_KEY, JSON.stringify({...s,...volumeSettings(s)}));
+    notifyStorageChange("settings", SET_KEY);
   } catch {
     /* ignore */
   }
@@ -270,6 +272,7 @@ export function writeCheckpoint(blob:SaveBlob):boolean {
   try {
     if (!isSave(blob)) return false;
     archive(blob);
+    notifyStorageChange("auto", BACKUPS);
     return true;
   } catch { return false; }
 }
@@ -281,6 +284,7 @@ function writeSlot(key:string, blob:SaveBlob):boolean {
     if (!previous && localStorage.getItem(key)!==null) return false;
     const next=previous?.note && blob.note===undefined ? {...blob,note:previous.note} : blob;
     persistWithBackup(key,next,previous);
+    notifyStorageChange("manual", key);
     return true;
   } catch { return false; }
 }
@@ -296,6 +300,7 @@ export function writeAuto(blob: SaveBlob, preserve = false): boolean {
     const backup=old && (old.scene !== blob.scene ||
       ((preserve || old.cursor?.kind === "choice") && !sameStop(old,blob)));
     persistWithBackup(AUTO_KEY,blob,backup ? old : null);
+    notifyStorageChange("auto", AUTO_KEY);
     return true;
   } catch { return false; }
 }
@@ -539,6 +544,7 @@ function flushFlags(owner:number) {
     flagsRaw=raw;
     persisted=merged;
     pending=[];
+    notifyStorageChange("progress", FLAGS);
   } catch { /* Keep the unlock in memory and retry on the next stop. */ }
 }
 

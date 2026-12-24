@@ -1,6 +1,25 @@
 import { createHash } from "node:crypto";
-import type { PackFileTuple, PackIndex } from "../../src/output/io/packReader.ts";
+import { extname } from "node:path";
+import { gzipSync } from "node:zlib";
+import type { PackEncoding, PackFileTuple, PackIndex } from "../../src/output/io/packReader.ts";
 import type { ChunkGroup, ChunkSummary } from "./types.ts";
+
+const COMPRESSIBLE_EXTENSIONS = new Set([
+  ".json",
+  ".txt",
+  ".html",
+  ".htm",
+  ".css",
+  ".js",
+  ".svg",
+  ".xml",
+  ".map",
+  ".webmanifest",
+]);
+
+export function isCompressibleAsset(relPath: string): boolean {
+  return COMPRESSIBLE_EXTENSIONS.has(extname(relPath).toLowerCase());
+}
 
 export interface PackInputItem {
   relPath: string;
@@ -15,8 +34,24 @@ export interface PackedChunkData {
   file: string;
   group: ChunkGroup;
   bytes: Uint8Array;
+  rawBytes: number;
   uniqueEntries: number;
   logicalFiles: number;
+  gzipEntries: number;
+}
+
+export interface GzipStats {
+  entries: number;
+  rawBytes: number;
+  packedBytes: number;
+  savedBytes: number;
+}
+
+export interface CategoryPackStats {
+  packedBytes: number;
+  gzipEntries: number;
+  gzipRawBytes: number;
+  gzipPackedBytes: number;
 }
 
 export interface PackChunksOutput {
@@ -24,6 +59,8 @@ export interface PackChunksOutput {
   chunks: PackedChunkData[];
   summaries: ChunkSummary[];
   dedupAliases: number;
+  gzip: GzipStats;
+  categoryStats: Record<string, CategoryPackStats>;
 }
 
 const CATEGORY_ORDER: Record<string, number> = {
@@ -73,20 +110,44 @@ export function packIntoChunks(
   const chunks: PackedChunkData[] = [];
   const files: Record<string, PackFileTuple> = {};
   let dedupAliases = 0;
+  let gzipEntriesTotal = 0;
+  let gzipRawBytesTotal = 0;
+  let gzipPackedBytesTotal = 0;
+  const categoryStats: Record<string, CategoryPackStats> = {};
+  const ensureCat = (cat: string): CategoryPackStats => {
+    let s = categoryStats[cat];
+    if (!s) {
+      s = { packedBytes: 0, gzipEntries: 0, gzipRawBytes: 0, gzipPackedBytes: 0 };
+      categoryStats[cat] = s;
+    }
+    return s;
+  };
 
   for (const group of ["media", "volatile"] as const) {
     const groupItems = sorted.filter((item) => item.chunkGroup === group);
     if (!groupItems.length) continue;
 
     // Deduplicate within each chunk group so volatile metadata never accidentally aliases media.
-    const seenByKey = new Map<string, { chunkIdx: number; offset: number; length: number; mimeIdx: number }>();
+    const seenByKey = new Map<
+      string,
+      { chunkIdx: number; offset: number; length: number; mimeIdx: number; enc: PackEncoding }
+    >();
 
     interface PendingChunk {
       parts: Uint8Array[];
       size: number;
+      rawBytes: number;
       uniqueEntries: number;
       logicalFiles: number;
-      entries: Array<{ relPath: string; dedupKey: string; offset: number; length: number; mimeIdx: number }>;
+      gzipEntries: number;
+      entries: Array<{
+        relPath: string;
+        dedupKey: string;
+        offset: number;
+        length: number;
+        mimeIdx: number;
+        enc: PackEncoding;
+      }>;
     }
 
     const pendingChunks: PendingChunk[] = [];
@@ -100,11 +161,15 @@ export function packIntoChunks(
 
     for (const item of groupItems) {
       const mimeIdx = getMimeIdx(item.mime);
-      const dedupLookup = options.dedupByHash ? `${item.dedupKey}|${mimeIdx}` : "";
+      const compressible = isCompressibleAsset(item.relPath);
+      const dedupLookup = options.dedupByHash ? `${item.dedupKey}|${mimeIdx}|${compressible ? 1 : 0}` : "";
       if (options.dedupByHash) {
         const existing = seenByKey.get(dedupLookup);
         if (existing) {
-          files[item.relPath] = [existing.chunkIdx, existing.offset, existing.length, existing.mimeIdx];
+          files[item.relPath] =
+            existing.enc === 1
+              ? [existing.chunkIdx, existing.offset, existing.length, existing.mimeIdx, 1]
+              : [existing.chunkIdx, existing.offset, existing.length, existing.mimeIdx];
           const targetLocalIdx = existing.chunkIdx - chunks.length;
           if (targetLocalIdx >= 0 && targetLocalIdx < pendingChunks.length) {
             pendingChunks[targetLocalIdx].logicalFiles++;
@@ -116,25 +181,57 @@ export function packIntoChunks(
         }
       }
 
-      if (current && current.size > 0 && current.size + item.bytes.byteLength > options.chunkSizeBytes) {
+      let storedBytes = item.bytes;
+      let enc: PackEncoding = 0;
+      if (compressible) {
+        const gz = gzipSync(item.bytes, { level: 9 });
+        if (gz.byteLength < item.bytes.byteLength) {
+          storedBytes = gz;
+          enc = 1;
+        }
+      }
+
+      const catStat = ensureCat(item.category);
+      catStat.packedBytes += storedBytes.byteLength;
+      if (enc === 1) {
+        catStat.gzipEntries++;
+        catStat.gzipRawBytes += item.bytes.byteLength;
+        catStat.gzipPackedBytes += storedBytes.byteLength;
+        gzipEntriesTotal++;
+        gzipRawBytesTotal += item.bytes.byteLength;
+        gzipPackedBytesTotal += storedBytes.byteLength;
+      }
+
+      if (current && current.size > 0 && current.size + storedBytes.byteLength > options.chunkSizeBytes) {
         flushCurrent();
       }
       if (!current) {
-        current = { parts: [], size: 0, uniqueEntries: 0, logicalFiles: 0, entries: [] };
+        current = {
+          parts: [],
+          size: 0,
+          rawBytes: 0,
+          uniqueEntries: 0,
+          logicalFiles: 0,
+          gzipEntries: 0,
+          entries: [],
+        };
       }
 
       const chunkIdx = chunks.length + pendingChunks.length;
       const offset = current.size;
-      const length = item.bytes.byteLength;
-      current.parts.push(item.bytes);
+      const length = storedBytes.byteLength;
+      current.parts.push(storedBytes);
       current.size += length;
+      current.rawBytes += item.bytes.byteLength;
       current.uniqueEntries++;
       current.logicalFiles++;
-      current.entries.push({ relPath: item.relPath, dedupKey: dedupLookup, offset, length, mimeIdx });
+      if (enc === 1) current.gzipEntries++;
+      current.entries.push({ relPath: item.relPath, dedupKey: dedupLookup, offset, length, mimeIdx, enc });
 
-      files[item.relPath] = [chunkIdx, offset, length, mimeIdx];
+      files[item.relPath] =
+        enc === 1 ? [chunkIdx, offset, length, mimeIdx, 1] : [chunkIdx, offset, length, mimeIdx];
       if (options.dedupByHash) {
-        seenByKey.set(dedupLookup, { chunkIdx, offset, length, mimeIdx });
+        seenByKey.set(dedupLookup, { chunkIdx, offset, length, mimeIdx, enc });
       }
     }
     flushCurrent();
@@ -147,8 +244,10 @@ export function packIntoChunks(
         file,
         group,
         bytes: merged,
+        rawBytes: pending.rawBytes,
         uniqueEntries: pending.uniqueEntries,
         logicalFiles: pending.logicalFiles,
+        gzipEntries: pending.gzipEntries,
       });
     }
   }
@@ -156,6 +255,7 @@ export function packIntoChunks(
   const index: PackIndex = {
     version: 1,
     profile: options.profile,
+    chunkSizeMiB: Math.round((options.chunkSizeBytes / (1024 * 1024)) * 100) / 100,
     chunks: chunks.map((c) => c.file),
     chunkSizes: chunks.map((c) => c.bytes.byteLength),
     mimes,
@@ -166,9 +266,18 @@ export function packIntoChunks(
     file: c.file,
     group: c.group,
     bytes: c.bytes.byteLength,
+    rawBytes: c.rawBytes,
     uniqueEntries: c.uniqueEntries,
     logicalFiles: c.logicalFiles,
+    gzipEntries: c.gzipEntries,
   }));
 
-  return { index, chunks, summaries, dedupAliases };
+  const gzip: GzipStats = {
+    entries: gzipEntriesTotal,
+    rawBytes: gzipRawBytesTotal,
+    packedBytes: gzipPackedBytesTotal,
+    savedBytes: gzipRawBytesTotal - gzipPackedBytesTotal,
+  };
+
+  return { index, chunks, summaries, dedupAliases, gzip, categoryStats };
 }

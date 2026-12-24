@@ -6,13 +6,13 @@
   "audio": {
     "format": "opus",
     "voice": {
-      "bitrate": "16k",
+      "bitrate": "14k",
       "application": "audio",
       "channels": 1,
       "compressionLevel": 10
     },
     "bgm": {
-      "bitrate": "64k",
+      "bitrate": "56k",
       "application": "audio",
       "compressionLevel": 10
     },
@@ -30,7 +30,7 @@
         "compressionLevel": 10
       },
       "long": {
-        "bitrate": "48k",
+        "bitrate": "40k",
         "application": "audio",
         "compressionLevel": 10
       }
@@ -43,13 +43,13 @@
       "preset": 6,
       "alphaFallback": {
         "format": "webp",
-        "quality": 80,
+        "quality": 75,
         "effort": 6
       }
     },
     "sprites": {
       "format": "webp",
-      "quality": 80,
+      "quality": 75,
       "effort": 6
     }
   },

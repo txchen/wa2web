@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, shallowRef, watchPostEffect } from "vue";
 import StartupMovie from "./StartupMovie.vue";
+import { notifyStorageChange } from "../io/storageEvents";
 import "./startup.css";
 const KEY = "wa2.startup";
 function readPreference() {
@@ -20,6 +21,7 @@ const trigger = shallowRef<HTMLButtonElement>();
 function toggle() {
   try {
     localStorage.setItem(KEY, automatic.value ? "0" : "1");
+    notifyStorageChange("settings", KEY);
     automatic.value = !automatic.value;
     notice.value = false;
   } catch {
@@ -56,6 +58,7 @@ watchPostEffect(() => {
     v-if="open && src"
     :src="src"
     :automatic="automatic"
+    :auto-opened="!manual"
     :toggle="toggle"
     :notice="notice"
     :close="() => (open = false)"

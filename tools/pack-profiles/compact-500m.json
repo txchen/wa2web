@@ -6,8 +6,8 @@
   "audio": {
     "format": "opus",
     "voice": {
-      "bitrate": "12k",
-      "application": "voip",
+      "bitrate": "14k",
+      "application": "audio",
       "channels": 1,
       "compressionLevel": 10
     },

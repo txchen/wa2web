@@ -1,5 +1,6 @@
 import { DELETED_KEY, DELETED_LIMIT, MANUAL_KEYS, isSave, readSave, writeSave, type SaveBlob } from "./store.ts";
 import { plainHistory } from "../../core/rewind.ts";
+import { notifyStorageChange } from "./storageEvents.ts";
 
 export type DeletedSave={slot:number; deletedAt:string; save:SaveBlob};
 const changed="存档已变更，请重新选择。";
@@ -37,6 +38,7 @@ export function renameSave(slot:number,expected:SaveBlob,note:string) {
   if (!isSave(next)) throw new Error("备注格式无效。");
   // A note edit must preserve the original timestamp and consume no checkpoint.
   localStorage.setItem(MANUAL_KEYS[slot],JSON.stringify(next));
+  notifyStorageChange("manual", MANUAL_KEYS[slot]);
 }
 
 function writeBin(list:DeletedSave[]) {
@@ -56,8 +58,10 @@ export function deleteSave(slot:number, expected:SaveBlob) {
   const entry={slot,deletedAt:new Date().toISOString(),save:expected};
   // Copy before removing. A failed delete must never destroy the only copy.
   writeBin([entry,...previous.slice(0,DELETED_LIMIT-1)]);
-  try { localStorage.removeItem(MANUAL_KEYS[slot]); }
-  catch(error) {
+  try {
+    localStorage.removeItem(MANUAL_KEYS[slot]);
+    notifyStorageChange("manual", MANUAL_KEYS[slot]);
+  } catch(error) {
     if (before===null) localStorage.removeItem(DELETED_KEY);
     else localStorage.setItem(DELETED_KEY,before);
     throw error;

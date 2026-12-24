@@ -1,6 +1,7 @@
 import type { Route } from "../../core/flow.ts";
 import { isSave, progressSession, type SaveBlob } from "./store.ts";
 import { plainHistory } from "../../core/rewind.ts";
+import { notifyStorageChange } from "./storageEvents.ts";
 
 const KEY = "wa2.journey.v1";
 type Pick = { value: number; text: string };
@@ -81,6 +82,7 @@ function persist(nodes: Decision[]) {
   try {
     localStorage.setItem(KEY, JSON.stringify(nodes));
     hadData=true;
+    notifyStorageChange("progress", KEY);
   } catch { /* Reconcile with current storage again on the next decision. */ }
 }
 

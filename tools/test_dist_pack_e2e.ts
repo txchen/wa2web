@@ -122,7 +122,44 @@ async function main() {
     assert(!existsSync(join(distDir, forbiddenDir)), `Unpacked directory should not exist: ${forbiddenDir}`);
   }
 
+  // Confirm build-report.json records lossless gzip savings on data/ + manual/.
+  const report = JSON.parse(readFileSync(join(distDir, "build-report.json"), "utf8")) as {
+    totals: {
+      volatileRawBytes: number;
+      volatilePackedBytes: number;
+      gzipEntries: number;
+      gzipRawBytes: number;
+      gzipPackedBytes: number;
+      gzipSavedBytes: number;
+    };
+    categories: Record<
+      string,
+      { rawBytes: number; packedBytes: number; gzipEntries: number; gzipRawBytes: number; gzipPackedBytes: number }
+    >;
+  };
+  assert(report.totals.gzipEntries > 0, "build-report.json must record gzipped entries");
+  assert(report.totals.gzipSavedBytes > 0, "build-report.json must record positive gzip byte savings");
+  assert(
+    report.totals.volatilePackedBytes < report.totals.volatileRawBytes,
+    "volatile chunk bytes must be smaller than raw bytes after gzip",
+  );
+  assert(report.categories.data.gzipEntries > 0, "data/ category must have gzipped entries");
+  assert(
+    report.categories.data.gzipPackedBytes < report.categories.data.gzipRawBytes,
+    "data/ category must show gzip byte savings",
+  );
+  assert(report.categories.manual.gzipEntries > 0, "manual/ category must have gzipped entries");
+  assert(
+    report.categories.manual.gzipPackedBytes < report.categories.manual.gzipRawBytes,
+    "manual/ category must show gzip byte savings",
+  );
+
   const packIndex = JSON.parse(readFileSync(join(distDir, "pack-index.json"), "utf8")) as PackIndex;
+  assert.equal(packIndex.files["data/scenario/1001.json"]?.[4], 1, "1001.json must be stored gzipped");
+  assert.equal(packIndex.files["data/scripts/root/1001.txt"]?.[4], 1, "1001.txt must be stored gzipped");
+  assert.equal(packIndex.files["manual/index.htm"]?.[4], 1, "manual/index.htm must be stored gzipped");
+  const expectedScenarioGzipLen = packIndex.files["data/scenario/1001.json"]![2];
+  const expectedScriptGzipLen = packIndex.files["data/scripts/root/1001.txt"]![2];
   const pickFile = (prefix: string, mime?: string) => {
     for (const [rel, tuple] of Object.entries(packIndex.files)) {
       if (!rel.startsWith(prefix)) continue;
@@ -186,6 +223,42 @@ async function main() {
         const rangeRes = await fetch(sampleVoice, { headers: { Range: "bytes=0-63" } });
         const rangeBuf = await rangeRes.arrayBuffer();
 
+        // Verify gzipped scenario/script files: Content-Encoding: gzip, clean decode,
+        // Fetch SRI integrity pass, HEAD headers, and Range -> 200 OK full gzip response.
+        const manifestRes = await fetch("data/manifest.json");
+        const manifestJson = (await manifestRes.json()) as { integrity?: Record<string, string> };
+        const scenarioSri = manifestJson.integrity?.["scenario/1001.json"];
+        const scriptSri = manifestJson.integrity?.["scripts/root/1001.txt"];
+
+        const checkGzipSri = async (path: string, integrity: string | undefined, parseJson = false) => {
+          const res = await fetch(path, { integrity });
+          const text = await res.text();
+          if (parseJson) JSON.parse(text);
+          const headRes = await fetch(path, { method: "HEAD" });
+          const gzipRangeRes = await fetch(path, { headers: { Range: "bytes=0-31" } });
+          const gzipRangeText = await gzipRangeRes.text();
+          return {
+            ok: res.ok,
+            status: res.status,
+            contentEncoding: res.headers.get("Content-Encoding"),
+            contentType: res.headers.get("Content-Type"),
+            contentLength: res.headers.get("Content-Length"),
+            vary: res.headers.get("Vary"),
+            decodedBytes: new TextEncoder().encode(text).byteLength,
+            decodedLen: text.length,
+            prefix: text.slice(0, 64),
+            headStatus: headRes.status,
+            headEncoding: headRes.headers.get("Content-Encoding"),
+            headLength: headRes.headers.get("Content-Length"),
+            rangeStatus: gzipRangeRes.status,
+            rangeEncoding: gzipRangeRes.headers.get("Content-Encoding"),
+            rangeMatchesFull: gzipRangeText === text,
+          };
+        };
+
+        const scenarioGzipCheck = await checkGzipSri("data/scenario/1001.json", scenarioSri, true);
+        const scriptGzipCheck = await checkGzipSri("data/scripts/root/1001.txt", scriptSri, false);
+
         const decodeImg = (src: string) =>
           new Promise<{ width: number; height: number; hasTransparent: boolean; hasOpaque: boolean }>(
             (resolve, reject) => {
@@ -227,6 +300,10 @@ async function main() {
             size: rangeBuf.byteLength,
             contentRange: rangeRes.headers.get("Content-Range"),
           },
+          scenarioGzipCheck,
+          scriptGzipCheck,
+          scenarioSriPresent: Boolean(scenarioSri),
+          scriptSriPresent: Boolean(scriptSri),
           avifImg: await decodeImg(sampleAvifBg),
           alphaBgImg: await decodeImg(sampleAlphaBg),
           spriteImg: await decodeImg(sampleSprite),
@@ -262,6 +339,29 @@ async function main() {
     assert.equal(swAndImages.rangeCheck.status, 206);
     assert.equal(swAndImages.rangeCheck.size, 64);
     assert(swAndImages.rangeCheck.contentRange?.startsWith("bytes 0-63/"));
+
+    assert(swAndImages.scenarioSriPresent, "manifest.integrity must include scenario/1001.json");
+    assert(swAndImages.scriptSriPresent, "manifest.integrity must include scripts/root/1001.txt");
+    for (const [label, check, expectedLen] of [
+      ["data/scenario/1001.json", swAndImages.scenarioGzipCheck, expectedScenarioGzipLen],
+      ["data/scripts/root/1001.txt", swAndImages.scriptGzipCheck, expectedScriptGzipLen],
+    ] as const) {
+      assert.equal(check.status, 200, `${label} status`);
+      assert.equal(check.contentEncoding, null, `${label} decompressed SW stream must omit Content-Encoding`);
+      assert.equal(check.contentLength, null, `${label} decompressed SW stream must omit compressed Content-Length`);
+      assert.equal(check.vary, null, `${label} decompressed SW stream must omit Vary`);
+      assert(check.decodedBytes > expectedLen, `${label} decoded bytes must exceed gzip length`);
+      assert.equal(check.headStatus, 200, `${label} HEAD status`);
+      assert.equal(check.headEncoding, null, `${label} HEAD must omit Content-Encoding`);
+      assert.equal(check.headLength, null, `${label} HEAD must omit compressed Content-Length`);
+      assert.equal(check.rangeStatus, 200, `${label} Range must return full 200 OK`);
+      assert.equal(check.rangeEncoding, null, `${label} Range must omit Content-Encoding`);
+      assert.equal(check.rangeMatchesFull, true, `${label} Range body must equal full decoded text`);
+    }
+    const rawScenarioBytes = readFileSync(join(REPO_ROOT, "public/data/scenario/1001.json")).byteLength;
+    const rawScriptBytes = readFileSync(join(REPO_ROOT, "public/data/scripts/root/1001.txt")).byteLength;
+    assert.equal(swAndImages.scenarioGzipCheck.decodedBytes, rawScenarioBytes, "Decoded 1001.json byte count");
+    assert.equal(swAndImages.scriptGzipCheck.decodedBytes, rawScriptBytes, "Decoded 1001.txt byte count");
 
     assert(swAndImages.avifImg.width > 0 && swAndImages.avifImg.height > 0, "AVIF BG decoded");
     assert(
@@ -306,6 +406,29 @@ async function main() {
     assert(server.requests.some((r) => r.startsWith(MOUNT_PREFIX) && r.endsWith(".m4s")), "Requested fMP4 segment");
     assert.deepEqual(server.escapedRootRequests, [], "No request may escape /g/wa2/ sub-path");
     assert.deepEqual(errors, []);
+
+    // Close startup movie overlay back to Title screen, then verify offline movie auto-skip!
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(".startup", { state: "detached", timeout: 5_000 });
+
+    // 1b. Offline movie auto-skip: go offline with chunks cached and start New Game (1001),
+    // which immediately encounters opening movie mv010 at 1001/4. StoryMovie must auto-skip
+    // cleanly within < 1.5s and reach the first dialogue line without stalling on an error modal.
+    await context.setOffline(true);
+    const offlineStart = Date.now();
+    await page.click('.title-item[aria-label="新游戏"]');
+    await page.waitForFunction(
+      () => {
+        const g = window as unknown as { __wa2?: { scene?: string; line?: string | null; movie?: unknown } };
+        return g.__wa2?.scene === "1001" && Boolean(g.__wa2?.line) && !g.__wa2?.movie;
+      },
+      { timeout: 3_000 },
+    );
+    const offlineSkipMs = Date.now() - offlineStart;
+    const offlineErrorModal = await page.locator(".movie-actions").count();
+    await context.setOffline(false);
+    assert(offlineSkipMs < 1500, `Offline movie auto-skip took ${offlineSkipMs}ms (expected < 1500ms)`);
+    assert.equal(offlineErrorModal, 0, "Offline movie auto-skip must not show a blocking error modal");
 
     // 2. Opus audio decode via real AudioManager (native AND forced opus.worker WASM fallback).
     const runAudioCheck = async (forceWasmFallback: boolean) => {
@@ -415,10 +538,13 @@ async function main() {
       mountPrefix: MOUNT_PREFIX,
       escapedRootRequests: server.escapedRootRequests.length,
       chunksCached: swAndImages.cachedUrls.filter((u) => u.startsWith(`${MOUNT_PREFIX}chunks/`)).length,
+      gzipEntries: report.totals.gzipEntries,
+      gzipSavedBytes: report.totals.gzipSavedBytes,
       avifBg: `${swAndImages.avifImg.width}x${swAndImages.avifImg.height}`,
       alphaBgWebp: `${swAndImages.alphaBgImg.width}x${swAndImages.alphaBgImg.height} (alpha ok)`,
       alphaSpriteWebp: `${swAndImages.spriteImg.width}x${swAndImages.spriteImg.height} (alpha ok)`,
       hlsAv1: `${hlsStats.videoWidth}x${hlsStats.videoHeight} @ ${hlsStats.currentTime.toFixed(2)}s`,
+      offlineMovieAutoSkipMs: offlineSkipMs,
       opusNativeStarts: nativeAudio.starts.length,
       opusWasmStarts: wasmAudio.starts.length,
       opusWasmWorkers: wasmAudio.opusWorkers,

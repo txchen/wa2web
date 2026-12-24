@@ -60,19 +60,21 @@ let offset = 0,
 const status = ref<Status>("waiting");
 const slow = ref(false);
 const visible = ref(!document.hidden);
+const isOffline = () => typeof navigator !== "undefined" && navigator.onLine === false;
 // Native media controls and the OS may pause independently of our
 // visibility handler. A tap should offer to resume, never skip that pause.
 const paused = (v: HTMLVideoElement) => {
   if (document.hidden || !v.paused || v.ended || v.error || finished) return;
   if (status.value !== "failed") status.value = "blocked";
 };
-const failed = () => {
-  status.value = "failed";
-};
 const finish = () => {
   if (finished) return;
   finished = true;
   props.onFinish();
+};
+const failed = () => {
+  if (isOffline()) finish();
+  else status.value = "failed";
 };
 const play = async (reload = false) => {
   const v = player.value;
@@ -89,7 +91,7 @@ const play = async (reload = false) => {
     if (id !== version || finished) return;
     await v.play();
   } catch (e) {
-    if (id !== version) return;
+    if (id !== version || finished) return;
     if (e instanceof DOMException && e.name === "NotAllowedError") status.value = "blocked";
     else if (e instanceof DOMException && e.name === "AbortError" && v.paused && !v.error) paused(v);
     else failed();

@@ -5,11 +5,15 @@ import { validDecision } from "./journey.ts";
 import { available, type Scenario, type Option } from "../../core/flow.ts";
 import { SHELF_KEY } from "./gallery.ts";
 import { INPUT_KEY, inputPrefs } from "../../core/inputPrefs.ts";
+import { reloadInputPrefs } from "../../input/input.ts";
+import { clearPendingChoice } from "./pendingChoice.ts";
+import { notifyStorageChange } from "./storageEvents.ts";
 
 export const PROFILE_LIMIT = 8 * 1024 * 1024;
 const UNDO = "wa2.restore.v1";
 const fixed = ["wa2.settings", INPUT_KEY, "wa2.startup", "wa2.flags", SHELF_KEY, "wa2.journey.v1", "wa2.checkpoints",
   "wa2.save.auto", QUICK_KEY, ...MANUAL_KEYS, DELETED_KEY];
+const readKeyRe = /^wa2\.read\.[1235]\d{3}(?:_\d+)*$/;
 const allowed = (scenes:string[]) => [...fixed,...scenes.filter(s=>/^[1235]\d{3}(?:_\d+)*$/.test(s)).map(s=>"wa2.read."+s)];
 const invalid = "备份内容无效或版本不兼容";
 
@@ -94,6 +98,9 @@ function commit(keys:string[], target:Raw, initial:Raw) {
     replace(keys,target);
     localStorage.setItem(PROFILE_REVISION,revision);
     rememberTab(null);
+    clearPendingChoice();
+    reloadInputPrefs();
+    notifyStorageChange("import");
   } catch (error) {
     replace(keys,original);
     replace(markerKeys,prior);
@@ -199,6 +206,23 @@ export async function previewProfile(raw:string, scenes:string[]) {
   for(const [key,value] of Object.entries(file.entries))
     if(Array.isArray(value)) entries.set(key,JSON.stringify(value));
   return { at:file.at, counts, deleted, restore:()=>commit(keys,entries,original) };
+}
+
+export function persistentProfileKeys(scenes?: string[]): string[] {
+  if (scenes) return allowed(scenes).filter((key) => localStorage.getItem(key) !== null);
+  const present: string[] = [];
+  for (const key of fixed) {
+    if (localStorage.getItem(key) !== null) present.push(key);
+  }
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (key && readKeyRe.test(key)) present.push(key);
+  }
+  return present;
+}
+
+export function exportProfileSnapshot(scenes?: string[]): string {
+  return encode(snapshot(persistentProfileKeys(scenes)));
 }
 
 export async function backupProfile(scenes:string[]) {

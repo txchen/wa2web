@@ -121,7 +121,8 @@ async function serveFromPack(request, relPath) {
   const tuple = index.files[relPath];
   if (!tuple) return fetch(request);
 
-  const [chunkIdx, offset, length, mimeIdx] = tuple;
+  const [chunkIdx, offset, length, mimeIdx, enc] = tuple;
+  const isGzip = enc === 1;
   const chunkUrl = scopeUrl(index.chunks[chunkIdx]);
   const expectedSize = Array.isArray(index.chunkSizes) ? Number(index.chunkSizes[chunkIdx] || 0) : 0;
   const mime = index.mimes[mimeIdx] || "application/octet-stream";
@@ -134,6 +135,23 @@ async function serveFromPack(request, relPath) {
   }
 
   const isHead = request.method === "HEAD";
+  if (isGzip) {
+    // Per Fetch Spec, synthetic SW Responses are not HTTP-content-decoded by the browser,
+    // so decompress via DecompressionStream and omit Content-Encoding / compressed
+    // Content-Length / Vary (Safari/WebKit and Fetch SRI expect decoded representation headers).
+    // RFC 9110: never slice mid-gzip stream; Range requests also return the full 200 OK body.
+    const body = isHead
+      ? null
+      : chunkBlob.slice(offset, offset + length).stream().pipeThrough(new DecompressionStream("gzip"));
+    return new Response(body, {
+      status: 200,
+      headers: {
+        "Content-Type": mime,
+        "Cache-Control": "public, max-age=31536000, immutable",
+      },
+    });
+  }
+
   const rangeHeader = request.headers.get("Range");
 
   if (rangeHeader) {

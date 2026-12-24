@@ -2,6 +2,7 @@
 import type { Runner } from "../../core/runner.ts";
 import { finishPassage } from "../../core/text.ts";
 import { progressSession } from "./store.ts";
+import { notifyStorageChange } from "./storageEvents.ts";
 
 export { passage } from "../../core/text.ts";
 
@@ -64,6 +65,7 @@ function flush(key:string,p:Page|undefined) {
     localStorage.setItem(key,raw);
     p.raw=raw;
     p.dirty=false;
+    notifyStorageChange("progress", key);
   } catch { /* Retry on the next stop, including a repeat of this line. */ }
 }
 

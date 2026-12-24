@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { deflateSync } from "node:zlib";
+import { deflateSync, gunzipSync } from "node:zlib";
 import { describe, expect, test } from "vite-plus/test";
 import {
   lookupPackEntry,
@@ -8,7 +8,7 @@ import {
   parsePackIndex,
   sliceChunkRange,
 } from "../src/output/io/packReader";
-import { packIntoChunks, type PackInputItem } from "../tools/pack/chunker";
+import { isCompressibleAsset, packIntoChunks, type PackInputItem } from "../tools/pack/chunker";
 import { canEncodeAvifSafely, inspectPng, probeAudioDuration } from "../tools/pack/mediaProbe";
 import { collectReachableAssets } from "../tools/pack/reachability";
 import { computeEncodeKey, selectSeEncodeSpec, sha256Buffer } from "../tools/pack/transcode";
@@ -191,6 +191,156 @@ describe("chunker, compact pack-index, dedup, slicing & cache isolation", () => 
 
     const invalid = sliceChunkRange(mediaChunk, e1!.offset, e1!.length, e1!.mime, "bytes=99-120");
     expect(invalid.status).toBe(416);
+  });
+
+  test("losslessly gzips compressible text assets only when smaller and never byte-slices gzip", () => {
+    expect(isCompressibleAsset("data/scenario/1001.json")).toBe(true);
+    expect(isCompressibleAsset("data/scripts/root/1001.txt")).toBe(true);
+    expect(isCompressibleAsset("manual/index.htm")).toBe(true);
+    expect(isCompressibleAsset("index.html")).toBe(true);
+    expect(isCompressibleAsset("assets/style.css")).toBe(true);
+    expect(isCompressibleAsset("assets/app.js")).toBe(true);
+    expect(isCompressibleAsset("assets/icon.svg")).toBe(true);
+    expect(isCompressibleAsset("assets/data.xml")).toBe(true);
+    expect(isCompressibleAsset("assets/app.js.map")).toBe(true);
+    for (const skip of [
+      "a.opus",
+      "a.ogg",
+      "a.avif",
+      "a.webp",
+      "a.png",
+      "a.jpg",
+      "a.mp4",
+      "a.m4s",
+      "a.wasm",
+    ]) {
+      expect(isCompressibleAsset(skip)).toBe(false);
+    }
+
+    const largeJson = Buffer.from(
+      JSON.stringify({ lines: Array.from({ length: 80 }, (_, i) => `line-${i}`) }),
+    );
+    const tinyJson = Buffer.from("{}");
+    const mediaBlob = Buffer.alloc(1024, 0x41); // highly compressible bytes, but .ogg must never be gzipped
+
+    const packed = packIntoChunks(
+      [
+        {
+          relPath: "data/scenario/1001.json",
+          category: "data",
+          chunkGroup: "volatile",
+          dedupKey: sha256Buffer(largeJson),
+          mime: "application/json; charset=utf-8",
+          bytes: largeJson,
+        },
+        {
+          relPath: "data/tiny.json",
+          category: "data",
+          chunkGroup: "volatile",
+          dedupKey: sha256Buffer(tinyJson),
+          mime: "application/json; charset=utf-8",
+          bytes: tinyJson,
+        },
+        {
+          relPath: "assets/audio/voice/root/v00001.ogg",
+          category: "voice",
+          chunkGroup: "media",
+          dedupKey: sha256Buffer(mediaBlob),
+          mime: "audio/ogg",
+          bytes: mediaBlob,
+        },
+      ],
+      { profile: "test", chunkSizeBytes: 1024 * 1024, dedupByHash: true },
+    );
+
+    const parsed = parsePackIndex(JSON.parse(JSON.stringify(packed.index)));
+    const gzTuple = parsed.files["data/scenario/1001.json"];
+    const tinyTuple = parsed.files["data/tiny.json"];
+    const mediaTuple = parsed.files["assets/audio/voice/root/v00001.ogg"];
+
+    expect(gzTuple).toHaveLength(5);
+    expect(gzTuple[4]).toBe(1);
+    expect(gzTuple[2]).toBeLessThan(largeJson.byteLength);
+    expect(tinyTuple).toHaveLength(4);
+    expect(mediaTuple).toHaveLength(4);
+
+    expect(packed.gzip.entries).toBe(1);
+    expect(packed.gzip.rawBytes).toBe(largeJson.byteLength);
+    expect(packed.gzip.packedBytes).toBe(gzTuple[2]);
+    expect(packed.gzip.savedBytes).toBe(largeJson.byteLength - gzTuple[2]);
+
+    const entry = lookupPackEntry(parsed, "data/scenario/1001.json")!;
+    expect(entry.enc).toBe(1);
+    const volChunk = packed.chunks[entry.chunkIdx].bytes;
+    const res = sliceChunkRange(volChunk, entry.offset, entry.length, entry.mime, "bytes=0-15", entry.enc);
+    expect(res.status).toBe(200);
+    expect(res.headers["Content-Encoding"]).toBe("gzip");
+    expect(res.headers["Content-Length"]).toBe(String(entry.length));
+    expect(res.headers.Vary).toBe("Accept-Encoding");
+    expect(gunzipSync(res.body).equals(largeJson)).toBe(true);
+
+    // Reject invalid encoding marker in pack-index.json.
+    expect(() =>
+      parsePackIndex({
+        ...parsed,
+        files: { "data/bad.json": [0, 0, 1, 0, 2] },
+      }),
+    ).toThrow(/Invalid pack encoding/);
+  });
+
+  test("gameroom-default profile matches confirmed B-tier parameters", () => {
+    const profile = JSON.parse(
+      readFileSync("tools/pack-profiles/gameroom-default.json", "utf8"),
+    ) as PackProfile;
+    expect(profile.chunkSizeMiB).toBe(20);
+    expect(profile.audio.voice).toEqual({
+      bitrate: "14k",
+      application: "audio",
+      channels: 1,
+      compressionLevel: 10,
+    });
+    expect(profile.audio.bgm).toEqual({
+      bitrate: "56k",
+      application: "audio",
+      compressionLevel: 10,
+    });
+    expect(profile.audio.se.short).toEqual({
+      maxSec: 30,
+      bitrate: "48k",
+      application: "audio",
+      compressionLevel: 10,
+    });
+    expect(profile.audio.se.mid).toEqual({
+      maxSec: 120,
+      bitrate: "32k",
+      application: "audio",
+      compressionLevel: 10,
+    });
+    expect(profile.audio.se.long).toEqual({
+      bitrate: "40k",
+      application: "audio",
+      compressionLevel: 10,
+    });
+    expect(profile.images.bgs).toEqual({
+      format: "avif",
+      crf: 26,
+      preset: 6,
+      alphaFallback: { format: "webp", quality: 75, effort: 6 },
+    });
+    expect(profile.images.sprites).toEqual({
+      format: "webp",
+      quality: 75,
+      effort: 6,
+    });
+    expect(profile.movies).toMatchObject({
+      mode: "hls-lazy",
+      drop480p: true,
+      codec: "av1",
+      crf: 28,
+      preset: 6,
+      audioBitrate: "128k",
+      hlsTimeSec: 6,
+    });
   });
 
   test("cache keys stay identical for unaffected categories when changing chunkSizeMiB or bgm bitrate", () => {

@@ -1,5 +1,6 @@
 import { bgUrl, musicUrls, type Manifest } from "./manifest.ts";
 import { progressSession } from "./store.ts";
+import { notifyStorageChange } from "./storageEvents.ts";
 
 export type Chapter = "ic" | "root";
 export interface Picture { id:string; name:string; image:string; preview:string }
@@ -47,6 +48,7 @@ export function rememberArtwork(chapter:string, image:string) {
   try {
     localStorage.setItem(SHELF_KEY, JSON.stringify([...viewed]));
     pending.clear();
+    notifyStorageChange("progress", SHELF_KEY);
   }
   catch { /* Remains available for the lifetime of this tab. */ }
 }

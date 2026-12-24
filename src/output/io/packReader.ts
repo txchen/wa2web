@@ -1,10 +1,15 @@
 export const PACK_CACHE_NAME = "wa2-pack-chunks-v1";
 
-export type PackFileTuple = [chunkIdx: number, offset: number, length: number, mimeIdx: number];
+export type PackEncoding = 0 | 1;
+
+export type PackFileTuple =
+  | [chunkIdx: number, offset: number, length: number, mimeIdx: number]
+  | [chunkIdx: number, offset: number, length: number, mimeIdx: number, enc: PackEncoding];
 
 export interface PackIndex {
   version: 1;
   profile: string;
+  chunkSizeMiB?: number;
   chunks: string[];
   chunkSizes: number[];
   mimes: string[];
@@ -17,6 +22,7 @@ export interface PackEntry {
   offset: number;
   length: number;
   mime: string;
+  enc: PackEncoding;
 }
 
 export interface RangeSliceResult {
@@ -58,15 +64,17 @@ export function parsePackIndex(raw: unknown): PackIndex {
     : chunks.map(() => 0);
   const files: Record<string, PackFileTuple> = {};
   for (const [key, value] of Object.entries(obj.files as Record<string, unknown>)) {
-    if (!Array.isArray(value) || value.length !== 4) {
+    if (!Array.isArray(value) || (value.length !== 4 && value.length !== 5)) {
       throw new Error(`Invalid pack tuple for ${key}`);
     }
-    const tuple: PackFileTuple = [
-      Number(value[0]),
-      Number(value[1]),
-      Number(value[2]),
-      Number(value[3]),
-    ];
+    const encRaw = value.length === 5 ? Number(value[4]) : 0;
+    if (encRaw !== 0 && encRaw !== 1) {
+      throw new Error(`Invalid pack encoding for ${key}`);
+    }
+    const tuple: PackFileTuple =
+      encRaw === 1
+        ? [Number(value[0]), Number(value[1]), Number(value[2]), Number(value[3]), 1]
+        : [Number(value[0]), Number(value[1]), Number(value[2]), Number(value[3])];
     if (
       tuple[0] < 0 ||
       tuple[0] >= chunks.length ||
@@ -79,20 +87,33 @@ export function parsePackIndex(raw: unknown): PackIndex {
     }
     files[key] = tuple;
   }
-  return { version: 1, profile: obj.profile, chunks, chunkSizes, mimes, files };
+  const chunkSizeMiB =
+    typeof obj.chunkSizeMiB === "number" && Number.isFinite(obj.chunkSizeMiB) && obj.chunkSizeMiB > 0
+      ? obj.chunkSizeMiB
+      : undefined;
+  return {
+    version: 1,
+    profile: obj.profile,
+    ...(chunkSizeMiB !== undefined ? { chunkSizeMiB } : {}),
+    chunks,
+    chunkSizes,
+    mimes,
+    files,
+  };
 }
 
 export function lookupPackEntry(index: PackIndex, relPath: string): PackEntry | null {
   const normalized = normalizePackPath(relPath);
   const tuple = index.files[normalized];
   if (!tuple) return null;
-  const [chunkIdx, offset, length, mimeIdx] = tuple;
+  const [chunkIdx, offset, length, mimeIdx, enc = 0] = tuple;
   return {
     chunkUrl: index.chunks[chunkIdx],
     chunkIdx,
     offset,
     length,
     mime: index.mimes[mimeIdx],
+    enc: enc === 1 ? 1 : 0,
   };
 }
 
@@ -120,14 +141,34 @@ export function parseByteRange(
   return { start, end };
 }
 
+/**
+ * Slice a packed entry for raw HTTP wire responses (e.g. a Node or edge server).
+ * For `enc === 1`, returns raw gzipped bytes with `Content-Encoding: gzip`;
+ * synthetic Service Worker responses must instead stream through
+ * `DecompressionStream("gzip")` and omit `Content-Encoding` / compressed `Content-Length`.
+ */
 export function sliceChunkRange(
   chunkBytes: Uint8Array,
   offset: number,
   length: number,
   mime: string,
   rangeHeader?: string | null,
+  enc: PackEncoding = 0,
 ): RangeSliceResult {
   const fileSlice = chunkBytes.subarray(offset, offset + length);
+  if (enc === 1) {
+    // RFC 9110: never slice mid-gzip stream; return full 200 OK with Content-Encoding: gzip.
+    return {
+      status: 200,
+      body: fileSlice,
+      headers: {
+        "Content-Type": mime,
+        "Content-Length": String(length),
+        "Content-Encoding": "gzip",
+        Vary: "Accept-Encoding",
+      },
+    };
+  }
   if (!rangeHeader) {
     return {
       status: 200,

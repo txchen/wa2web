@@ -91,6 +91,9 @@ export interface CategorySummary {
   dedupAliases: number;
   rawBytes: number;
   packedBytes: number;
+  gzipEntries: number;
+  gzipRawBytes: number;
+  gzipPackedBytes: number;
   cacheHits: number;
   cacheMisses: number;
 }
@@ -99,14 +102,17 @@ export interface ChunkSummary {
   file: string;
   group: ChunkGroup;
   bytes: number;
+  rawBytes: number;
   uniqueEntries: number;
   logicalFiles: number;
+  gzipEntries: number;
 }
 
 export interface BuildReport {
   profile: string;
   sample: boolean;
   dryRun: boolean;
+  externalSw: boolean;
   generatedAt: string;
   chunkSizeMiB: number;
   totals: {
@@ -116,6 +122,12 @@ export interface BuildReport {
     dedupAliases: number;
     rawBytes: number;
     packedChunkBytes: number;
+    volatileRawBytes: number;
+    volatilePackedBytes: number;
+    gzipEntries: number;
+    gzipRawBytes: number;
+    gzipPackedBytes: number;
+    gzipSavedBytes: number;
     hlsMovieBytes: number;
     chunksCount: number;
     mediaChunksCount: number;

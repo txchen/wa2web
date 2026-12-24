@@ -6,6 +6,7 @@ import { attachVideoSource } from "../video/hls";
 const props = defineProps<{
   src: string;
   automatic: boolean;
+  autoOpened?: boolean;
   toggle: () => void;
   notice: boolean;
   close: () => void;
@@ -16,13 +17,18 @@ const muted = ref(false),
   failed = ref(false),
   credit = ref(false),
   ended = ref(false);
+const isOffline = () => typeof navigator !== "undefined" && navigator.onLine === false;
+const handleFailure = () => {
+  if (props.autoOpened && isOffline()) props.close();
+  else failed.value = true;
+};
 watchPostEffect((cleanup) => {
   const video = player.value!;
   let live = true,
     resume = false,
     frame = 0;
   const attachment = attachVideoSource(video, props.src, () => {
-    if (live) failed.value = true;
+    if (live) handleFailure();
   });
   const play = async () => {
     try {
@@ -40,8 +46,14 @@ watchPostEffect((cleanup) => {
         } catch {
           /* Let the user explicitly start it. */
         }
+        if (live) paused.value = true;
+        return;
       }
-      if (live) paused.value = true;
+      if (e instanceof DOMException && e.name === "AbortError") {
+        if (live) paused.value = true;
+        return;
+      }
+      if (live) handleFailure();
     }
   };
   const check = () => {
@@ -109,7 +121,7 @@ function toggleMute() {
       preload="auto"
       @playing="paused = false"
       @pause="paused = true"
-      @error="failed = true"
+      @error="handleFailure"
       @ended="
         credit = true;
         ended = true;

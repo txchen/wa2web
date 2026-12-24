@@ -1,6 +1,71 @@
 # Packaging & External Host Integration Guide
 
-Reference specification for building compressed chunked bundles (`dist-pack/`) and integrating `white-album-2-web` into an external static web-game host (sub-path mount, external Service Worker, and cloud save sync).
+Reference specification for the lossless master asset layout (`public/`), building compressed chunked bundles (`dist-pack/`), and integrating `white-album-2-web` into an external static web-game host (sub-path mount, external Service Worker, and cloud save sync).
+
+---
+
+## 0. Lossless Master Asset Structure (`public/` & `wa2web-assets.tar.zst`)
+
+The repository separates **Git-tracked app shell files** from **Git-ignored lossless game master assets** under `public/`.
+
+- **Git-tracked in `public/` (3 files, `0.24 MiB`)**: `app.webmanifest`, `third-party-audio.txt`, `vorbis-worker-source.zip`.
+- **Git-ignored master overlay roots (`51,441` files, `5,224.03 MiB`)**: `assets/`, `data/`, `manual/`, `favicon.png`.
+
+### 0.1 Directory Tree (`public/`)
+
+```text
+public/                               # 51,444 files total (5,224.27 MiB raw)
+├── app.webmanifest                   # [tracked] Web App Manifest
+├── third-party-audio.txt             # [tracked] Audio decoder license notices
+├── vorbis-worker-source.zip          # [tracked] Vorbis WASM worker source archive
+├── favicon.png                       # [ignored] App icon (0.01 MiB)
+├── assets/
+│   ├── audio/
+│   │   ├── voice/{ic,root}/          # 46,007 Ogg Vorbis voice clips (1,610.05 MiB)
+│   │   ├── bgm/{ic,root}/            # 165 Ogg Vorbis BGM tracks (262.63 MiB)
+│   │   └── se/{ic,root}/             # 1,962 Ogg Vorbis sound effects & stems (1,149.95 MiB)
+│   ├── bgs/{bak,ic,ic_bak,patch,root}/  # 1,179 lossless PNG backgrounds & UI plates (781.60 MiB)
+│   ├── sprites/{ic,root}/            # 1,693 lossless RGBA PNG character sprites (354.97 MiB)
+│   ├── fonts/                        # 3 legacy bitmap font atlases (3.61 MiB; pruned in dist-pack)
+│   └── movies/                       # 32 H.264 MP4s: 16 HD 720p + 16 480p (1,042.06 MiB)
+├── data/                             # 377 files (17.68 MiB)
+│   ├── manifest.json                 # Resource manifest & SRI integrity hashes
+│   ├── fontmap.json                  # Glyph font mapping table
+│   ├── glyphboxes.json               # Glyph bounding-box table
+│   ├── scenario/                     # 187 compiled scenario JSON files (12.10 MiB)
+│   └── scripts/root/                 # 187 Simplified Chinese script TXT files (5.16 MiB)
+└── manual/                           # 22 files (1.47 MiB): 15 .htm pages + image/ (7 files)
+```
+
+### 0.2 Master Inventory Summary
+
+| Path in `public/` | Git Status | Files | Raw Size (MiB) | Notes |
+| --- | --- | ---: | ---: | --- |
+| `assets/audio/voice/` | ignored | 46,007 | 1,610.05 | Mono Ogg Vorbis voice lines (`ic/`, `root/`) |
+| `assets/audio/bgm/` | ignored | 165 | 262.63 | Stereo Ogg Vorbis soundtrack (`ic/`, `root/`) |
+| `assets/audio/se/` | ignored | 1,962 | 1,149.95 | SFX, ambience loops, and concert stems |
+| `assets/bgs/` | ignored | 1,179 | 781.60 | Lossless PNG backgrounds, CGs, and UI plates |
+| `assets/sprites/` | ignored | 1,693 | 354.97 | Lossless RGBA PNG character sprites |
+| `assets/fonts/` | ignored | 3 | 3.61 | Legacy `fnt.png`, `fnt14.png`, `fon.png` (unreferenced) |
+| `assets/movies/` | ignored | 32 | 1,042.06 | 16 HD 720p + 16 SD 480p MP4s |
+| `data/` | ignored | 377 | 17.68 | `manifest.json`, `fontmap.json`, `glyphboxes.json`, 187 scenarios + 187 scripts |
+| `manual/` | ignored | 22 | 1.47 | 15 HTML manual pages + 7 images |
+| `favicon.png` | ignored | 1 | 0.01 | Root icon |
+| `app.webmanifest`, `third-party-audio.txt`, `vorbis-worker-source.zip` | tracked | 3 | 0.24 | Repository shell files preserved across unpacks |
+| **Total (`public/`)** | — | **51,444** | **5,224.27** | Archives to `~4,392.3 MiB` in `../wa2web-assets.tar.zst` (hardlink-deduped) |
+
+### 0.3 Archiving, Restoring, and Auditing the Lossless Master
+
+```bash
+# Restore ../wa2web-assets.tar.zst into public/ (preserves tracked shell files)
+npm run assets:unpack
+
+# Audit all static code paths, manifest entries, and 187 scenario op references (expects 0 missing / 0 unresolved)
+node tools/verify_assets_complete.mjs
+
+# Re-archive the lossless master from public/ into ../wa2web-assets.tar.zst
+npm run assets:pack
+```
 
 ---
 
@@ -34,30 +99,30 @@ CLI options (`tools/build_dist_pack.ts`):
 
 ### 1.2 Output Directory Layout (`dist-pack/<profile>/`)
 
-All app assets use relative `./` URLs (`WA2_PACK_BUILD=1` sets Vite `base: "./"`), so the output directory can be mounted at `/` or any sub-path (for example `/games/wa2/`).
+All app assets use relative `./` URLs (`WA2_PACK_BUILD=1` sets Vite `base: "./"`), so the output directory can be mounted at `/` or any sub-path (for example `/g/wa2/`).
 
 ```text
-dist-pack/<profile>/
-├── index.html                        # App shell entry (relative ./ asset paths)
-├── favicon.png                       # Loose root shell icon (available before SW claim)
-├── app.webmanifest                   # Loose web manifest (available before SW claim)
-├── pack-index.json                   # Chunk directory & file-to-chunk byte-range table
-├── pack-sw.js                        # Bundled Service Worker (omitted with --external-sw)
-├── build-report.json                 # Exact per-category, chunk, gzip & movie metrics
-├── assets/
-│   ├── index-<hash>.js               # Main Vue app bundle
-│   ├── index-<hash>.css              # Main stylesheet (relative url(...) paths)
-│   ├── hls-<hash>.js                 # Lazy hls.js chunk (loaded only when playing HLS)
-│   ├── opus.worker-<hash>.js         # WASM Opus fallback worker (Safari / no native Opus)
-│   ├── opus-ml-<hash>.js             # WASM Opus decoder module
-│   ├── vorbis.worker-<hash>.js       # WASM Vorbis fallback worker
-│   └── movies/
-│       └── <stem>/                   # Lazy-streamed AV1 fMP4 HLS (never chunk-packed)
-│           ├── index.m3u8            # Playlist with #EXT-X-INDEPENDENT-SEGMENTS
-│           ├── init.mp4              # fMP4 initialization segment
-│           └── seg_000.m4s ...       # 6s media segments
-└── chunks/
-    └── <sha256-16>.bin               # Immutable content-addressed binary pack chunks
+dist-pack/gameroom-default/           # Measured full build (672 files total, 1,049.44 MiB on disk)
+├── index.html                        # App shell entry (relative ./ asset paths, 4.5 KB)
+├── favicon.png                       # Loose root shell icon (available before SW claim, 0.01 MiB)
+├── app.webmanifest                   # Loose web manifest (available before SW claim, 0.5 KB)
+├── pack-index.json                   # Chunk directory & file-to-chunk byte-range table (2.70 MiB)
+├── pack-sw.js                        # Bundled Service Worker (0.01 MiB; omitted with --external-sw)
+├── build-report.json                 # Exact per-category, chunk, gzip & movie metrics (0.01 MiB)
+├── assets/                           # 633 files (425.98 MiB)
+│   ├── index-<hash>.js               # Main Vue app bundle (0.35 MiB)
+│   ├── index-<hash>.css              # Main stylesheet with relative url(...) paths (0.08 MiB)
+│   ├── hls-<hash>.js                 # Lazy hls.js chunk loaded only for HLS playback (0.55 MiB)
+│   ├── opus.worker-<hash>.js         # WASM Opus fallback worker for browsers without native Opus (0.11 MiB)
+│   ├── opus-ml-<hash>.js             # WASM Opus decoder module (3.90 MiB)
+│   ├── vorbis.worker-<hash>.js       # WASM Vorbis fallback worker (0.10 MiB)
+│   └── movies/                       # 16 lazy-streamed AV1 fMP4 HLS movies (627 files, 420.88 MiB)
+│       └── <stem>/                   # Never chunk-packed; bypassed by SW
+│           ├── index.m3u8            # Playlist with #EXT-X-INDEPENDENT-SEGMENTS (16 files)
+│           ├── init.mp4              # fMP4 initialization segment (16 files)
+│           └── seg_000.m4s ...       # 6s media segments (595 files across all 16 movies)
+└── chunks/                           # 33 immutable content-addressed binary pack chunks (620.73 MiB)
+    └── <sha256-16>.bin               # 32 media chunks (616.25 MiB) + 1 volatile gzipped chunk (4.48 MiB)
 ```
 
 No unpacked `assets/audio/`, `assets/bgs/`, `assets/sprites/`, `data/`, or `manual/` directories exist in `dist-pack/`.
@@ -66,12 +131,12 @@ No unpacked `assets/audio/`, `assets/bgs/`, `assets/sprites/`, `data/`, or `manu
 
 `tools/pack/chunker.ts` packs assets into two strictly separated chunk groups that are never mixed in the same `chunks/<hash>.bin` file:
 
-| Group | Categories | Behavior on Code / Script Updates |
-| --- | --- | --- |
-| `media` | `bgs`, `sprites`, `bgm`, `se`, `voice`, `fonts` | Content hashes remain identical when scripts, manifest, or app JS change (~550 MiB stays cached). |
-| `volatile` | `data`, `manual`, `shell` | Small (~3–5 MiB post-gzip) chunk(s); only volatile chunk hashes change on text/script edits. |
+| Group | Categories | Measured (`gameroom-default`) | Behavior on Code / Script Updates |
+| --- | --- | --- | --- |
+| `media` | `bgs`, `sprites`, `bgm`, `se`, `voice`, `fonts` | `32` chunks (`616.25 MiB`) | Content hashes remain identical when scripts, manifest, or app JS change (`616.25 MiB` stays cached). |
+| `volatile` | `data`, `manual`, `shell` | `1` chunk (`4.48 MiB` packed from `19.39 MiB` raw; `389` gzipped entries save `14.91 MiB` / `81.0%`) | Small chunk; only volatile chunk hash changes on text/script edits. |
 
-Deduplication (`dedupByHash: true`) aliases identical files within the same chunk group to the same `[chunkIdx, offset, length, mimeIdx, enc?]` slice.
+Deduplication (`dedupByHash: true`) aliases identical files within the same chunk group to the same `[chunkIdx, offset, length, mimeIdx, enc?]` slice (`255` dedup aliases in `gameroom-default`).
 
 ### 1.4 `pack-index.json` Schema
 
@@ -114,7 +179,7 @@ When integrating into a host that manages its own content-addressed Service Work
 | Artifact Class | Source in `dist-pack/<profile>/` | Host Cache Tier | Notes |
 | --- | --- | --- | --- |
 | App shell | `index.html`, `favicon.png`, `app.webmanifest`, `assets/index-*.js`, `assets/index-*.css`, `assets/*.worker-*.js`, `assets/opus-ml-*.js`, `assets/hls-*.js`, `pack-index.json` | `startup` (eager) | Small shell needed before first paint. |
-| Volatile chunk(s) | `chunks/<hash>.bin` where `build-report.json` `chunks[].group === "volatile"` | `startup` (eager) | Contains `data/manifest.json`, scenarios, scripts, manual (~3–5 MiB). |
+| Volatile chunk(s) | `chunks/<hash>.bin` where `build-report.json` `chunks[].group === "volatile"` | `startup` (eager) | Contains `data/manifest.json`, scenarios, scripts, manual (`4.48 MiB` in `gameroom-default`). |
 | Media chunks | `chunks/<hash>.bin` where `build-report.json` `chunks[].group === "media"` | `all` (lazy or background precache) | Immutable 20 MiB chunks; fetch on demand + cache by content hash. |
 | Lazy HLS movies | `assets/movies/<stem>/{index.m3u8,init.mp4,seg_*.m4s}` | `passthrough` (network-only / HTTP cache) | Never precache into SW CacheStorage; streamed on demand via `hls.js`. |
 
@@ -148,23 +213,40 @@ A host SW serving requests under `<mountPrefix>` only needs to:
 
 ### 2.2 Preserved Profiles
 
-| Profile | Target Core Size (excl. HLS) | Chunk Size | Voice | BGM | SE (`<30s / 30–120s / >120s`) | BGs (AVIF / alpha WebP) | Sprites (WebP) | Movies (AV1 HLS) |
+| Profile | Core Chunks Size (excl. HLS) | Chunk Size | Voice | BGM | SE (`<30s / 30–120s / >120s`) | BGs (AVIF / alpha WebP) | Sprites (WebP) | Movies (AV1 HLS) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `gameroom-default.json` | ~545–560 MiB | 20 MiB | `14k audio` mono | `56k` | `48k / 32k / 40k` | `crf=26` / `q=75` | `q=75` | `crf=28`, `128k` AAC |
-| `high-quality.json` | ~615–635 MiB | 20 MiB | `16k audio` mono | `64k` | `48k / 32k / 48k` | `crf=26` / `q=80` | `q=80` | `crf=26`, `128k` AAC |
-| `compact-500m.json` | ~470–510 MiB | 10 MiB | `14k audio` mono | `48k` | `32k / 24k / 32k` | `crf=32` / `q=72` | `q=72` | `crf=34`, `96k` AAC |
+| `gameroom-default.json` | **620.73 MiB** (measured, 33 chunks) | 20 MiB | `14k audio` mono | `56k` | `48k / 32k / 40k` | `crf=26` / `q=75` | `q=75` | `crf=28`, `128k` AAC (**420.88 MiB**) |
+| `high-quality.json` | ~680–700 MiB (est.) | 20 MiB | `16k audio` mono | `64k` | `48k / 32k / 48k` | `crf=26` / `q=80` | `q=80` | `crf=26`, `128k` AAC |
+| `compact-500m.json` | ~520–560 MiB (est.) | 10 MiB | `14k audio` mono | `48k` | `32k / 24k / 32k` | `crf=32` / `q=72` | `q=72` | `crf=34`, `96k` AAC |
 
-### 2.3 Measured Quality & Size Trade-offs
+### 2.3 Measured `gameroom-default` Breakdown & Quality Trade-offs
 
-| Asset Category | Parameter Notes | Measured Characteristics |
+Full build measured from `dist-pack/gameroom-default/build-report.json`: **`51,444`** files in `public/` (`5,224.27 MiB`) → **`1,892`** pruned + **`255`** dedup aliases → **`49,552`** kept (`4,350.14 MiB` raw) → **`620.73 MiB`** core chunks (`33` chunks: `32` media = `616.25 MiB` + `1` volatile gzipped = `4.48 MiB`) + **`420.88 MiB`** lazy AV1 HLS movies (`16` movies, `627` files) = **`1,041.61 MiB`** combined payload.
+
+| Category | Total in `public/` | Kept (Referenced) | Pruned | Unique Encoded | Dedup Aliases | Raw Kept (MiB) | Packed (MiB) | Ratio |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `voice` | 46,007 | 45,777 | 230 | 45,777 | 0 | 1,595.26 | **359.04** | 22.5% |
+| `bgm` | 165 | 165 | 0 | 108 | 57 | 262.63 | **88.39** | 33.7% |
+| `se` | 1,962 | 817 | 1,145 | 653 | 164 | 584.35 | **105.03** | 18.0% |
+| `bgs` | 1,179 | 1,002 | 177 | 981 | 21 | 729.89 | **29.86** | 4.1% |
+| `sprites` | 1,693 | 1,372 | 321 | 1,363 | 9 | 288.37 | **33.94** | 11.8% |
+| `fonts` | 3 | 0 | 3 | 0 | 0 | 0.00 | **0.00** | — |
+| `data` | 377 | 377 | 0 | 373 | 4 | 17.68 | **3.24** | 18.3% |
+| `manual` | 22 | 22 | 0 | 22 | 0 | 1.47 | **1.04** | 71.0% |
+| `shell` | 4 | 4 | 0 | 4 | 0 | 0.24 | **0.19** | 79.5% |
+| **Core Chunks Subtotal** | **51,412** | **49,536** | **1,876** | **49,281** | **255** | **3,479.89** | **620.73** | **17.8%** |
+| `movies` (lazy HLS) | 32 | 16 | 16 | 16 | 0 | 870.25 | **420.88** | 48.4% |
+| **Combined Total** | **51,444** | **49,552** | **1,892** | **49,297** | **255** | **4,350.14** | **1,041.61** | **23.9%** |
+
+| Asset Category | Parameter Notes | Quality & Behavior Notes |
 | --- | --- | --- |
-| **Voice** (~45,777 mono clips, 1,595 MiB raw) | `12k` (`voip` or `audio`) vs `14k audio` vs `16k audio` | At `12k`, Opus drops into an ~8.3 kHz wideband bandwidth cliff with audible sibilance dulling. At **`14k audio`** and **`16k audio`**, Opus stays in super-wideband (~14.7 kHz) with clean vocal clarity. `14k` saves ~45–55 MiB over `16k` with negligible perceptual loss. |
-| **BGM** (108 unique tracks, 263 MiB raw) | `48k` / `56k` / `64k` stereo `audio` | Piano/guitar-heavy soundtrack remains transparent at `56k–64k`; `48k` trades slight high-frequency sheen for smaller footprint. |
-| **SE** (653 unique clips, 584 MiB raw) | Duration-tiered: `<=30s`, `30–120s`, `>120s` | Short UI/SFX transients need `48k`; mid-length environmental loops (`30–120s`) compress cleanly at `32k`; `>120s` clips include multi-channel live concert instrument stems (`40k–48k` preserves musical timbre). |
-| **BGs** (981 unique PNGs, 730 MiB raw) | Opaque `AVIF crf=26, preset=6`; alpha/strip fallback `WebP q=75–80` | `inspectPng` + `canEncodeAvifSafely` guarantees zero alpha corruption on UI overlays/logos (`T0010.png`, `sys_*.png`) and tiny strips (`catch_H.png`). |
-| **Sprites** (1,363 unique PNGs, 288 MiB raw) | `WebP q=75–80, effort=6` | Preserves crisp alpha edges and anime lineart at ~10–15% of raw PNG size. |
-| **Text / Data** (`data/` + `manual/`, 19.2 MiB raw) | Lossless `gzipSync` level 9 inside volatile chunk | ~75–80% byte reduction (~4 MiB packed), zero fidelity loss, SRI-verified. |
-| **Movies** (16 HD MP4s when `drop480p: true`, 870 MiB raw) | Lazy `AV1` (`libsvtav1`) `crf=26–28, preset=6` + `AAC 128k` fMP4 HLS (`6s` segments) | Streamed only when played; bypasses pack chunk cache completely. |
+| **Voice** (`45,777` mono clips, `1,595.26 MiB` → `359.04 MiB`) | `12k` (`voip` or `audio`) vs `14k audio` vs `16k audio` | At `12k`, Opus drops into an ~8.3 kHz wideband bandwidth cliff with audible sibilance dulling. At **`14k audio`** and **`16k audio`**, Opus stays in super-wideband (~14.7 kHz) with clean vocal clarity. `14k` saves ~45–55 MiB over `16k` with negligible perceptual loss. |
+| **BGM** (`108` unique tracks, `262.63 MiB` → `88.39 MiB`) | `48k` / `56k` / `64k` stereo `audio` | Piano/guitar-heavy soundtrack remains transparent at `56k–64k`; `48k` trades slight high-frequency sheen for smaller footprint. |
+| **SE** (`653` unique clips, `584.35 MiB` → `105.03 MiB`) | Duration-tiered: `<=30s`, `30–120s`, `>120s` | Short UI/SFX transients need `48k`; mid-length environmental loops (`30–120s`) compress cleanly at `32k`; `>120s` clips include multi-channel live concert instrument stems (`40k–48k` preserves musical timbre). |
+| **BGs** (`981` unique PNGs, `729.89 MiB` → `29.86 MiB`) | Opaque `AVIF crf=26, preset=6`; alpha/strip fallback `WebP q=75–80` | `inspectPng` + `canEncodeAvifSafely` guarantees zero alpha corruption on UI overlays/logos (`T0010.png`, `sys_*.png`) and tiny strips (`catch_H.png`). |
+| **Sprites** (`1,363` unique PNGs, `288.37 MiB` → `33.94 MiB`) | `WebP q=75–80, effort=6` | Preserves crisp alpha edges and anime lineart at `11.8%` of raw PNG size. |
+| **Volatile Text / Data** (`data/` + `manual/` + `shell`, `19.39 MiB` → `4.48 MiB`) | Lossless `gzipSync` level 9 inside volatile chunk | `389` gzipped entries save `14.91 MiB` (`81.0%` reduction on gzipped entries), zero fidelity loss, SRI-verified. |
+| **Movies** (`16` HD MP4s when `drop480p: true`, `870.25 MiB` → `420.88 MiB`) | Lazy `AV1` (`libsvtav1`) `crf=26–28, preset=6` + `AAC 128k` fMP4 HLS (`6s` segments) | Streamed only when played (`627` files total: `595` `.m4s` segments + `16` `init.mp4` + `16` `index.m3u8`); bypasses pack chunk cache completely. |
 
 ### 2.4 Incremental Rebuilds & `FFMPEG` Requirement
 
@@ -173,6 +255,13 @@ A host SW serving requests under `<mountPrefix>` only needs to:
 
 ```bash
 FFMPEG=/path/to/ffmpeg node tools/build_dist_pack.ts --profile tools/pack-profiles/gameroom-default.json
+```
+
+- **macOS (Homebrew)**: Homebrew's core `ffmpeg` formula (9.0+) omits `libwebp` on macOS, which causes WebP sprite/alpha-BG encoding to fail with `Unknown encoder 'libwebp'`. Install the keg-only `ffmpeg-full` formula (`brew install ffmpeg-full`) and pass it explicitly:
+
+```bash
+FFMPEG=/opt/homebrew/opt/ffmpeg-full/bin/ffmpeg FFPROBE=/opt/homebrew/opt/ffmpeg-full/bin/ffprobe \
+  npm run dist:pack
 ```
 
 ---

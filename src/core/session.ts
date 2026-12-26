@@ -41,7 +41,7 @@ export interface SessionPorts {
   sceneFailed?(id:string,error:unknown,invalidSave:boolean,retry:()=>void):void;
   now?():string;
   changed?():void;
-  toast?(message:string):void;
+  toast?(message:string,error?:boolean):void;
   exit?():void;
   closeMenu?():void;
   flags?():number[];
@@ -285,7 +285,7 @@ export class GameSession {
     this.currentStop=save;
     const ok=this.io.autosave?.(save,this.preserveAuto)??true;
     if (ok) this.preserveAuto=false;
-    if (!ok && !this.autoFailed) this.io.toast?.("自动存档失败，请检查浏览器存储空间或权限");
+    if (!ok && !this.autoFailed) this.io.toast?.("自动存档失败，请检查浏览器存储空间或权限",true);
     this.autoFailed=!ok;
   }
 
@@ -312,13 +312,14 @@ export class GameSession {
     const toast=this.io.toast;
     if (!point) return toast?.("请等场景载入完成后再存档");
     if (action.type==="save") {
-      toast?.(this.io.save?.(action.slot,point) ? "已存档" : "存档失败，请检查浏览器存储空间或权限");
+      return !!this.io.save?.(action.slot,point);
     } else if (action.type==="quickSave") {
-      toast?.(this.io.writeQuick?.(point) ? "已快速存档" : "快速存档失败，请检查存储空间和权限");
+      const ok=this.io.writeQuick?.(point);
+      toast?.(ok ? "已快速存档" : "快速存档失败，请检查存储空间和权限",!ok);
     } else {
       const saved=this.io.readQuick?.();
       if (!saved) return toast?.("暂无可用的快速存档");
-      if (!this.io.checkpoint?.(point)) return toast?.("无法备份当前进度，已取消快速读档");
+      if (!this.io.checkpoint?.(point)) return toast?.("无法备份当前进度，已取消快速读档",true);
       void this.restoreSave(saved,true);
     }
   }
@@ -330,7 +331,7 @@ export class GameSession {
     this.currentStop=next;
     const entry=this.log[this.log.length-1];
     if (entry) this.points.set(entry,{...next,history:undefined});
-    if (this.io.updateOffset?.(saved,next)===false) this.io.toast?.("阅读位置未保存，请检查存储空间");
+    if (this.io.updateOffset?.(saved,next)===false) this.io.toast?.("阅读位置未保存，请检查存储空间",true);
   }
 
   private commitChoice(r:Runner,c:Choice) {
@@ -595,7 +596,8 @@ export class GameSession {
         this.autoMs=0;
         break;
       case "rewind": this.rewind(action.index); return;
-      case "quickSave": case "quickLoad": case "save": this.store(action); break;
+      case "save": return this.store(action)===true;
+      case "quickSave": case "quickLoad": this.store(action); break;
       case "readOffset": this.updateOffset(action.offset); return;
     }
     this.io.changed?.();

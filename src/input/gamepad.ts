@@ -1,5 +1,5 @@
 import type { GameAction } from "../core/actions";
-import type { InputPrefs, SwipeDirection } from "../core/inputPrefs";
+import type { SwipeDirection } from "../core/inputPrefs";
 import type { GameSession } from "../core/session";
 
 const buttons = [
@@ -80,7 +80,7 @@ export type Reader = Pick<
 
 /** Only a fresh confirm can select a script value. The session owns all
  * timing, read receipts, skip protection and rewind eligibility. */
-export function gamepadAction(reader: Reader, command: Command, prefs: InputPrefs): GameAction | undefined {
+export function gamepadAction(reader: Reader, command: Command): GameAction | undefined {
   if (reader.loading || reader.panel) return;
   if (reader.movie) {
     if (command === "confirm" || command === "cancel" || command === "menu") return { type: "movieEnded" };
@@ -91,6 +91,7 @@ export function gamepadAction(reader: Reader, command: Command, prefs: InputPref
     return;
   }
   const { choices, selected } = reader;
+  if (choices.length && ["auto", "skip", "hide"].includes(command)) return;
   switch (command) {
     case "confirm":
       return choices.length ? { type: "choose", value: choices[selected].value } : { type: "advance" };
@@ -115,23 +116,43 @@ export function gamepadAction(reader: Reader, command: Command, prefs: InputPref
       return;
   }
   if (choices.length) {
-    const delta = command === "up" || command === "left" ? -1 : 1;
-    return { type: "highlight", index: (selected + delta + choices.length) % choices.length, focus: true };
-  }
-  if (!reader.line) return;
-  if (!prefs.enabled) {
-    if (command === "up") return { type: "previousPage" };
-    if (command === "down") return { type: "replayVoice" };
-    return;
-  }
-  switch (prefs.swipe[command]) {
-    case "log":
-      return { type: "openPanel", panel: "history" };
-    case "menu":
-      return { type: "openPanel", panel: "menu" };
-    case "hide":
-      return { type: "toggleHide" };
-    case "advance":
-      return { type: "advance" };
-  }
+    if (command === "left" || command === "right") return;
+    const index = selected + (command === "up" ? -1 : 1);
+    if (choices[index]) return { type: "highlight", index, focus: true };
+  } else if (reader.line && command === "up") return { type: "openPanel", panel: "history" };
 }
+
+export function skipHold() {
+  let owner: string | number | undefined;
+  return {
+    start(source: string | number, reader: Reader, toggle: () => void) {
+      if (
+        owner !== undefined ||
+        reader.hidden ||
+        reader.panel ||
+        reader.movie ||
+        reader.loading ||
+        reader.choices.length ||
+        reader.skip ||
+        !reader.line
+      )
+        return;
+      toggle();
+      if (reader.skip) owner = source;
+    },
+    release(reader: Reader, toggle: () => void, source = owner) {
+      if (owner === undefined || owner !== source) return;
+      owner = undefined;
+      if (reader.skip) toggle();
+    },
+    get owner() {
+      return owner;
+    },
+  };
+}
+export const glyphs = {
+  xbox: ["A", "B", "X", "Y", "LB", "RB", "LT", "RT"],
+  ps: ["×", "○", "□", "△", "L1", "R1", "L2", "R2"],
+  switch: ["B", "A", "Y", "X", "L", "R", "ZL", "ZR"],
+  position: ["下键", "右键", "左键", "上键", "左肩", "右肩", "左扳机", "右扳机"],
+};

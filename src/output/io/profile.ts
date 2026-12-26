@@ -39,7 +39,7 @@ function settings(s: unknown) {
     if (key==="skipUnread" || key==="timedDialogue") check(typeof value==="boolean");
     else if (key==="voiceMix") check(validMix(value));
     else if (key==="fontFamily") check(value==="serif" || value==="sans");
-    else if (key==="windowStyle") check(value==="modern" || value==="classic");
+    else if (key==="windowStyle" || key==="style") { check(value==="modern" || value==="classic"); delete s[key]; }
     else {
       const range=ranges[key];
       check(Array.isArray(range) && typeof value==="number" && value>=range[0] && value<=range[1]);

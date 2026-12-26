@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, shallowRef, watch, computed, onMounted, onUnmounted, nextTick } from "vue";
+import { vModal } from "./modal";
 import { audio } from "../audio/audio";
 import type { HistoryLine, SaveBlob, Settings } from "../io/store";
 import { trapTab } from "../../input/focus";
@@ -113,6 +114,14 @@ function preservePosition(list: HTMLDivElement) {
 }
 
 const props = defineProps<Props>();
+const rollback = shallowRef<{ line: HistoryLine; point: SaveBlob }>();
+function back() {
+  if (toolsOpen.value && search.value?.getClientRects().length && document.activeElement === search.value) {
+    closeTools();
+    return;
+  }
+  props.close();
+}
 const query = ref(""),
   filter = ref("all"),
   oldestFirst = ref(false);
@@ -405,6 +414,7 @@ function replayKey(e: KeyboardEvent, id: number) {
     aria-label="历史"
     @click="close"
     @keydown="keyboard"
+    @pad-tools="openTools()"
     @pad-page="page(($event as CustomEvent<number>).detail)"
   >
     <div class="panel history-panel" @click.stop>
@@ -432,7 +442,7 @@ function replayKey(e: KeyboardEvent, id: number) {
         >
           {{ toolsOpen && !away ? "收起" : "查找" }}
         </button>
-        <button v-focus @click="close">关闭</button>
+        <button data-back v-focus @click="back">关闭</button>
       </header>
       <div class="history-body" @touchmove.passive="browse" @wheel.passive="browse">
         <div
@@ -527,19 +537,31 @@ function replayKey(e: KeyboardEvent, id: number) {
               >
               <b v-if="line.speaker">{{ line.speaker }}：</b>{{ line.text }}
             </p>
-            <button
-              v-if="point"
-              class="rewind"
-              @click="
-                stop();
-                onRewind(line, point);
-              "
-            >
+            <button v-if="point" class="rewind" @click="rollback = { line, point }">
               {{ point.cursor?.kind === "choice" ? "重选" : "回到此句" }}
             </button>
           </div>
         </div>
       </div>
     </div>
+    <dialog
+      v-if="rollback"
+      v-modal
+      class="panel sheet"
+      aria-label="回退确认"
+      @cancel.prevent="rollback = undefined"
+    >
+      <h2>{{ rollback.point.cursor?.kind === "choice" ? "重新选择？" : "回到此句？" }}</h2>
+      <p>{{ rollback.line.text }}</p>
+      <button autofocus @click="rollback = undefined">取消</button>
+      <button
+        @click="
+          stop();
+          onRewind(rollback.line, rollback.point);
+        "
+      >
+        确认回退
+      </button>
+    </dialog>
   </div>
 </template>

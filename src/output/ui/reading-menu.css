@@ -15,13 +15,12 @@
   max-width: none;
   padding: max(10px,var(--safe-top)) max(var(--gutter),var(--safe-right))
            max(10px,var(--safe-bottom)) max(var(--gutter),var(--safe-left));
-  background: radial-gradient(ellipse at 45% 0%,#27779bac,transparent 48%),
-    linear-gradient(165deg,#07455bd9,#031c31ef 67%,#06425cee);
-  backdrop-filter: blur(12px);
-  border: 0;
-  border-left: 1px solid #a0eeffb3;
-  border-radius: 0;
-  box-shadow: inset 4px 0 #062641,inset 5px 0 #9de6ff57,-14px 0 48px #00172840;
+  background:linear-gradient(#254e708e,#0a223bc9);
+  backdrop-filter:blur(var(--blur)) saturate(1.12);
+  border:0;
+  border-left:1px solid var(--line);
+  border-radius:0;
+  box-shadow:-14px 0 48px #00172840;
 }
 .reading-menu:not([hidden]) {
   display: flex;

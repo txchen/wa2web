@@ -50,7 +50,7 @@ async function exercise(engine) {
     const click=(name,root)=>press(button(name,root));
     const closed=()=>p.waitForFunction(()=>!history.state?.__wa2Back && !document.querySelector(".overlay"));
     const title=async label=>{
-      await button("新游戏").waitFor();
+      await button("开始游戏").waitFor();
       await closed();
       await check(label);
     };
@@ -70,13 +70,13 @@ async function exercise(engine) {
       await click("读档");
       await slot.waitFor();
       await check("load panel");
-      await click("读",slot);
+      await press(slot.locator(".primary"));
       assert.deepEqual(await line("1001","load manual save"),saved);
     };
 
     await visit(base);
     await title("title");
-    await click("新游戏");
+    await click("开始游戏");
     await p.locator(".videohole").waitFor();
     await check("opening movie");
     await p.keyboard.press("Escape");
@@ -87,7 +87,7 @@ async function exercise(engine) {
     const saved=await line("1001","advance");
     await click("菜单");
     await click("存档");
-    await click("存",slot);
+    await press(slot.locator(".primary"));
     assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem("wa2.save.0")).idx),saved.idx);
     await check("manual save");
     await click("关闭");

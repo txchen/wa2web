@@ -6,7 +6,9 @@ import { directions, type InputPrefs } from "../../core/inputPrefs";
 import { actionNames, gestureNames } from "../../input/input";
 import "./controls.css";
 
-function bindings({ enabled, swipe, keys }: InputPrefs) {
+import { glyphs } from "../../input/gamepad";
+function bindings({ enabled, swipe, keys, rightClick, prompts }: InputPrefs) {
+  const [a, b, x, y, lb, rb, lt, rt] = glyphs[prompts];
   const gestures = directions
     .filter((dir) => swipe[dir] !== "none")
     .map((dir) => gestureNames[dir] + actionNames[swipe[dir]]);
@@ -17,7 +19,9 @@ function bindings({ enabled, swipe, keys }: InputPrefs) {
         ["单击 / 空格 / 回车 / →", "显示整句、翻页或继续。自动与跳过模式中可暂停。"],
         ["↑ ↓ / 回车", "移动焦点并确认选项。菜单中也可用 Tab 切换。"],
         ["Page Up / Page Down", "翻回上一页或向前阅读。遇到分支会停下，回退后可以重新选择。"],
-        ["右键 / 上滚 / " + keys.log.toUpperCase(), "打开历史。滚轮浏览，右键或 Esc 返回。"],
+        ["右键", rightClick === "hide" ? "隐藏或恢复对白与工具栏。" : "打开菜单。"],
+        ["下滚 / 按住 Ctrl", "继续阅读 / 暂时跳过。"],
+        ["上滚 / " + keys.log.toUpperCase(), "打开历史。滚轮浏览，右键或 Esc 返回。"],
         ["Ctrl + F / ⌘ + F", "在历史中查找台词或角色。回车定位到第一条结果。"],
         ["Esc", "打开菜单或关闭当前窗口。"],
         [(keys.auto + " / " + keys.skip).toUpperCase(), "切换自动阅读或跳过。默认保护未读剧情。"],
@@ -45,12 +49,12 @@ function bindings({ enabled, swipe, keys }: InputPrefs) {
       "手柄",
       [
         ["十字键 / 左摇杆", "移动焦点、选择分支；左右调节滑块或切换选项。按住可连续移动。"],
-        ["阅读方向", enabled ? gestures.join("，") || "未设置方向操作。" : "上翻回上一句，下重播语音。"],
-        ["A", "显示整句、继续、确认选择或跳过影片。"],
-        ["B", "恢复对白、停止自动或快进、打开菜单。窗口内返回，影片中跳过。"],
-        ["X / Y", "打开或关闭历史 / 隐藏或恢复对白。"],
-        ["LB / RB", "LB 自动阅读，RB 快进（默认保护未读剧情）。窗口内切换标签页。"],
-        ["LT / RT", "LT 上一句，RT 重播语音。历史与手册中翻页，查看原图时切换图片。"],
+        ["阅读方向", "上查看历史，下进入工具栏。"],
+        [a, "显示整句、继续、确认选择或跳过影片。"],
+        [b, "恢复对白、停止自动或快进、打开菜单。窗口内返回，影片中跳过。"],
+        [x + " / " + y, "打开历史或更多操作 / 隐藏或恢复对白。"],
+        [lb + " / " + rb, "切换自动阅读 / 按住跳过（默认保护未读剧情）。窗口内切换标签页。"],
+        [lt + " / " + rt, "上一句 / 重播语音。历史与手册中翻页，查看原图时切换图片。"],
         ["Start / Select（View）", "打开或关闭菜单 / 查看或关闭操作说明。"],
       ],
     ],

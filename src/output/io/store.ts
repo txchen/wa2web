@@ -21,7 +21,6 @@ export interface Settings extends SessionSettings {
   voice: number;
   textSize: number;
   fontFamily: "sans" | "serif";
-  windowStyle: "modern" | "classic";
   lineSpacing: number; // percentage of the current orientation's line height
   dialogOpacity: number; // horizontal dialogue panel, percent
   voiceMix: VoiceMix;
@@ -34,7 +33,6 @@ export const DEFAULT_SETTINGS: Settings = {
   ...defaultSessionSettings,
   textSize: 100,
   fontFamily: "sans",
-  windowStyle: "modern",
   lineSpacing: 100,
   dialogOpacity: 90,
   voiceMix: {},
@@ -79,7 +77,6 @@ export function loadSettings(): Settings {
         timedDialogue: saved.timedDialogue!==false,
         textSize: percent(saved.textSize, 90, 150, DEFAULT_SETTINGS.textSize),
         fontFamily: saved.fontFamily === "serif" ? "serif" : DEFAULT_SETTINGS.fontFamily,
-        windowStyle: saved.windowStyle === "classic" ? "classic" : DEFAULT_SETTINGS.windowStyle,
         lineSpacing: percent(saved.lineSpacing, 90, 150, DEFAULT_SETTINGS.lineSpacing),
         dialogOpacity: percent(saved.dialogOpacity, 40, 100, DEFAULT_SETTINGS.dialogOpacity),
       };
@@ -94,8 +91,9 @@ export function saveSettings(s: Settings) {
   try {
     localStorage.setItem(SET_KEY, JSON.stringify({...s,...volumeSettings(s)}));
     notifyStorageChange("settings", SET_KEY);
+    return true;
   } catch {
-    /* ignore */
+    return false;
   }
 }
 

@@ -8,6 +8,7 @@ type Reader = Pick<GameSession, "loading" | "movie" | "panel" | "hidden" | "choi
 export function bindGameKeys(reader: Reader, dispatch: (action: GameAction) => void) {
   function onKey(e: KeyboardEvent) {
     if (
+      document.querySelector("dialog[open]") ||
       reader.loading ||
       reader.movie ||
       e.repeat ||
@@ -55,8 +56,8 @@ export function bindGameKeys(reader: Reader, dispatch: (action: GameAction) => v
       e.preventDefault();
     } else if (choices.length && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
       e.preventDefault();
-      const d = e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 1;
-      dispatch({ type: "highlight", index: (selected + d + choices.length) % choices.length, focus: true });
+      const index = selected + (e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0);
+      if (index !== selected && choices[index]) dispatch({ type: "highlight", index, focus: true });
     } else if ([" ", "Enter", "ArrowRight", "PageDown"].includes(e.key)) {
       if (e.target instanceof HTMLButtonElement) return;
       e.preventDefault();

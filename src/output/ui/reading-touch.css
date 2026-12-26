@@ -4,17 +4,6 @@
   touch-action: pinch-zoom;
 }
 
-/* Keep the full 44px replay target clear of the first line. Larger
-   desktop layouts set their own gutters on the dialogue window. */
-@media (orientation: landscape) and (height > 500px) {
-  .dialogue:has(.dialogue-replay) { padding-inline-end: 58px; }
-}
-@media (orientation: portrait) and (max-height: 380px) {
-  .dialogue:has(.dialogue-replay) { padding-inline-end: 52px; }
-}
-@media (orientation: portrait) and (height > 380px) {
-  .reading-layer:not(.novel-page) .dialogue-replay { top: clamp(2px, 3.8dvh - 12px, 28px); }
-}
 
 /* Once magnified, give one-finger panning back to the visual viewport.
    Long text and choice lists keep their own native scrolling throughout. */
@@ -26,7 +15,7 @@
    Keep the touch target larger than the artwork, including on small phones. */
 .stage .topbar {
   background: linear-gradient(#02273fea, #00495eea);
-  opacity: .72;
+  opacity: 1;
   transition: opacity .22s ease;
   border: 0;
   border-radius: 0;
@@ -77,23 +66,17 @@
 }
 .stage .topbar[data-layout=desktop] {
   top: auto;
-  bottom: var(--frame-bottom);
+  bottom: max(2px,var(--frame-bottom));
   right: max(var(--safe-right), 50vw - var(--frame-width) * .44375);
-  opacity: .53;
-  background: none;
-  box-shadow: none;
-  isolation: isolate;
-}
-.topbar[data-layout=desktop]::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  pointer-events: none;
-  width: var(--frame-width);
-  height: var(--strip-height);
-  right: calc(var(--frame-width) * -.05625);
-  bottom: 0;
-  background: #00546a;
+  opacity: 1;
+  background:linear-gradient(#284e70d9,#09223cd9);
+  box-shadow:inset 0 1px #d7f5ff66,0 2px 16px #04152944;
+  border-radius:24px;
+  padding:0 14px;
+  height:var(--strip-height);
+  align-items:center;
+  backdrop-filter:blur(10px) saturate(1.12);
+  isolation:isolate;
 }
 .stage .topbar[data-layout=desktop] button {
   width: var(--tool-size);
@@ -105,7 +88,7 @@
   margin: 0;
 }
 .topbar[data-layout=desktop] [data-tool=menu] { margin-left: calc(var(--frame-width) / 32); }
-.stage:has(> .topbar[data-layout=desktop]) .reading-layer:is(.novel-page,:has(.story-choices)) {
+.stage[data-layout=desktop] .reading-layer:is(.novel-page,:has(.story-choices)) {
   padding-bottom: calc(var(--frame-bottom) + var(--strip-height) + 4px);
 }
 
@@ -120,12 +103,12 @@
   box-shadow: inset 0 0 0 1px #87d6ff50;
 }
 .stage .topbar[data-layout=rail] button { width: 44px; height: 44px; }
-.stage:has(> .topbar[data-layout=rail]) .reading-layer {
+.stage[data-layout=rail] .reading-layer {
   padding-inline: max(var(--safe-left), (100vw - var(--frame-width)) / 2)
                   max(var(--safe-right), (100vw - var(--frame-width)) / 2);
 }
 .stage .topbar[data-layout=fold] {
-  top: max(8px, var(--safe-top), var(--fold-top, 8px));
+  top: max(14px, var(--safe-top), var(--fold-top, 8px));
   right: max(14px, var(--safe-right));
   max-width: calc(100% - max(14px, var(--safe-right)) - max(8px, var(--safe-left)));
   overflow-x: auto;
@@ -134,6 +117,9 @@
   box-shadow: inset 0 0 0 1px #87d6ff66;
 }
 .stage .topbar[data-layout=fold] button { flex: none; border-radius: 50%; }
+.stage[data-layout=fold] .reading-layer:has(.story-choices) {
+  padding-top: calc(max(14px, var(--safe-top)) + 44px + 4px);
+}
 .stage .topbar[data-layout=fold] button:focus-visible { outline-offset: -3px; }
 .stage .topbar .toolbar-toggle { order: 1; color: #cefbff; }
 .toolbar-dismiss {
@@ -142,7 +128,7 @@
   z-index: 5;
   touch-action: manipulation;
 }
-.stage .topbar:has([aria-expanded=true]) { opacity: .92; }
+.stage .topbar:has([aria-expanded=true]) { opacity: 1; background: var(--night); }
 .stage .topbar:is(:active, :has(:focus-visible), [data-near]) { opacity: 1; }
 @media (hover: hover) {
   .stage .topbar:hover { opacity: 1; }
@@ -173,7 +159,7 @@
 }
 .stage .reading-layer .story-choices button[data-highlighted="true"] {
   background-position: center 50%, center;
-  box-shadow: inset 0 1px #adffff, inset 0 -1px #adffff;
+  box-shadow: inset 0 1px #c5f7ff99, inset 0 -1px #a6f3ff99,0 0 24px #9beaff30;
   border-color: transparent;
   color: #fff8b1;
 }
@@ -233,4 +219,8 @@
 .story-choices:is([data-above], [data-below]) {
   mask-image: linear-gradient(transparent, black var(--fade-top, 0px),
     black calc(100% - var(--fade-bottom, 0px)), transparent);
+}
+.topbar[data-layout=desktop] button:is(:hover,:focus-visible)::after {
+  content:attr(aria-label); position:absolute; bottom:100%; background:var(--night);
+  padding:5px 10px; border-radius:4px; color:var(--ink);
 }

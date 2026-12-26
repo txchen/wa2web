@@ -17,7 +17,7 @@ try {
  const save = ()=>page.evaluate(()=>JSON.parse(localStorage.getItem("wa2.save.auto")));
  await page.addInitScript(()=>localStorage.setItem("wa2.settings",JSON.stringify({lang:"jp"})));
  await page.goto(base);
- await btn("新游戏").click();
+ await btn("开始游戏").click();
  await page.locator("video").waitFor();
  await page.mouse.click(620,350);
  await page.waitForFunction(()=>window.__wa2?.line?.includes("啊"));
@@ -72,7 +72,7 @@ try {
  if(await btn("继续").isVisible()) await btn("继续").click();
  await btn("菜单").click();
  await btn("存档").click();
- await btn("存").first().click();
+ await page.locator(".primary").first().click();
  await page.keyboard.press("Escape");
  await page.keyboard.press("Escape");
  await page.keyboard.press("ArrowDown");
@@ -80,7 +80,7 @@ try {
  await page.waitForFunction(()=>window.__wa2?.scene==="2501");
  await btn("菜单").click();
  await btn("读档").click();
- await btn("读").first().click();
+ await page.locator(".primary").first().click();await btn("确认载入").click();
  await page.waitForFunction(()=>window.__wa2?.scene==="2019"&&window.__wa2.choices===3);
  await page.keyboard.press("Enter");
  await page.waitForFunction(()=>window.__wa2?.scene==="2401");

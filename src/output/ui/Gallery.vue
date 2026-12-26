@@ -12,7 +12,7 @@ import "./gallery.css";
 
 const categories = [
   ["cg", "CG"],
-  ["scenes", "场景"],
+  ["scenes", "背景鉴赏"],
   ["music", "音乐"],
   ["movies", "影片"],
   ["extras", "追加"],
@@ -231,7 +231,7 @@ function loaded(src: string) {
             {{ s === "ic" ? "IC" : "CC / Coda" }}
           </button>
         </div>
-        <button v-focus @click="onClose">关闭</button>
+        <button data-back v-focus @click="onClose">关闭</button>
       </header>
       <div class="album-bar">
         <div class="album-group" role="group" aria-label="分类" data-pad-tabs>
@@ -303,7 +303,7 @@ function loaded(src: string) {
             ><small>{{ now === t.url ? "播放中" : t.tail ? "前奏 · 循环" : "单曲" }}</small>
           </button>
         </div>
-        <div v-else class="album-grid" ref="grid" @keydown="edge">
+        <div v-else data-grid class="album-grid" ref="grid" @keydown="edge">
           <button v-for="(p, i) in pictures" type="button" :key="p.image" @click="zoom = i">
             <img
               alt=""
@@ -322,6 +322,7 @@ function loaded(src: string) {
         <template v-else-if="category === 'music'">
           <span>{{ now ? "正在播放" : "选择曲目试听" }}</span>
           <button
+            data-stop
             :disabled="!now"
             @click="
               audio.stopBgmNow();
@@ -341,6 +342,7 @@ function loaded(src: string) {
       aria-label="影片"
       :src="film"
       @finish="closeFilm"
+      @pad-back="closeFilm"
       @keydown="trapTab"
     />
     <div
@@ -358,7 +360,7 @@ function loaded(src: string) {
         <button data-pad-prev aria-label="上一张" :disabled="pictures.length < 2" @click="move(-1)">‹</button>
         <span aria-live="polite">{{ active.name }}　{{ (zoom ?? 0) + 1 }}/{{ pictures.length }}</span>
         <button data-pad-next aria-label="下一张" :disabled="pictures.length < 2" @click="move(1)">›</button>
-        <button ref="back" v-focus @click="closePhoto">返回</button>
+        <button data-back ref="back" v-focus @click="closePhoto">返回</button>
       </nav>
     </div>
   </div>

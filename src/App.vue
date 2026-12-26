@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, watch, watchEffect, shallowRef, ref, onErrorCaptured, nextTick } from "vue";
+import { getInputPrefs, saveInputPrefs } from "./input/input";
 import Controls from "./output/ui/Controls.vue";
 import BootScreen from "./output/ui/BootScreen.vue";
 import { loadManifest, movieUrl, type Manifest } from "./output/io/manifest";
@@ -65,9 +66,16 @@ onErrorCaptured((err) => {
 function reload() {
   window.location.reload();
 }
+const game = shallowRef<InstanceType<typeof GameView>>();
+const dirty = ref(false),
+  inputDirty = ref(false);
+function retry() {
+  if (dirty.value) changeSettings(settings.value);
+  if (inputDirty.value) inputDirty.value = !saveInputPrefs(getInputPrefs());
+}
 function changeSettings(next: Settings) {
   settings.value = next;
-  saveSettings(next);
+  dirty.value = !saveSettings(next);
 }
 const bootErr = ref<string | null>(null);
 const bootTick = ref(0);
@@ -141,7 +149,10 @@ onMounted(() => {
   };
   const onStorageChange = (event: Event) => {
     const detail = (event as CustomEvent<{ kind?: string }>).detail;
-    if (detail?.kind === "import") settings.value = loadSettings();
+    if (detail?.kind === "import") {
+      settings.value = loadSettings();
+      dirty.value = inputDirty.value = false;
+    }
   };
   window.addEventListener("pagehide", hide);
   window.addEventListener("pageshow", show);
@@ -245,6 +256,7 @@ watch(manifest, (manifest, _, cleanup) => {
         </div>
       </div>
       <GameView
+        ref="game"
         v-else-if="start"
         :key="start.session"
         :prepared="start.prepared"
@@ -269,12 +281,20 @@ watch(manifest, (manifest, _, cleanup) => {
         "
       />
       <SettingsPanel
+        :snapshot="game?.preview()"
+        :dirty="dirty"
+        :input-dirty="inputDirty"
+        @input-result="inputDirty = !$event"
+        @retry="retry"
         v-if="overlay === 'settings'"
         :manifest="manifest"
         :settings="settings"
         @change="changeSettings"
         @close="closeOverlay"
       />
+      <div class="write-error" role="alert" v-if="(dirty || inputDirty) && !overlay">
+        设置未保存 <button @click="retry">重试</button>
+      </div>
       <ManualView v-if="overlay === 'manual'" @close="closeOverlay" />
     </div>
   </Controls>

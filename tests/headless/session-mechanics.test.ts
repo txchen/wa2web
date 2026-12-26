@@ -1,5 +1,4 @@
 import { expect, test } from "vite-plus/test";
-import { defaultInputs } from "../../src/core/inputPrefs";
 import type { GameSession, SessionPorts } from "../../src/core/session";
 import { gamepadAction, type Command } from "../../src/input/gamepad";
 import { advance, session } from "../helpers/headlessHarness";
@@ -12,7 +11,7 @@ async function reader(id: string, ports: Partial<SessionPorts> = {}) {
   return game;
 }
 function press(game: GameSession, command: Command) {
-  const action = gamepadAction(game, command, defaultInputs);
+  const action = gamepadAction(game, command);
   if (!action) throw new Error(`No reader action for ${command}`);
   game.dispatch(action);
 }
@@ -60,7 +59,7 @@ test("gamepad hide, reveal, voice replay and previous page preserve the transcri
   const opening = game.getSnapshot();
   press(game, "hide");
   expect(game.hidden).toBe(true);
-  expect(gamepadAction(game, "auto", defaultInputs)).toBeUndefined();
+  expect(gamepadAction(game, "auto")).toBeUndefined();
   press(game, "confirm");
   expect(game.hidden).toBe(false);
   expect(game.line).toEqual(opening.line);

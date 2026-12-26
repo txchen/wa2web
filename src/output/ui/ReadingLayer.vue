@@ -7,6 +7,7 @@ import type { GameAction } from "../../core/actions";
 
 import { extraChapter } from "../../core/extras";
 import { moveChoice, bindReadingGestures } from "../../input/gestures";
+import { pageStep } from "./pagination";
 import "./novel.css";
 import WindowPlate from "./WindowPlate.vue";
 import "./reading-touch.css";
@@ -196,9 +197,9 @@ watch(
   [() => props.line, textHost],
   ([line], _, cleanup) => {
     progress = -1;
-    if (!line || !body.value || !panel.value || !textHost.value) return;
+    if (!line) return panel.value?.classList.remove("revealed");
+    if (!body.value || !panel.value || !textHost.value) return;
     renderText = prepareText(textHost.value, line);
-    panel.value.classList.remove("expanded");
     body.value.scrollTop = 0;
     const resume = line.novel ? line.readOffset : undefined;
     reveal(resume === undefined ? line.start : line.textLen);
@@ -213,9 +214,7 @@ watch(
     // Font and line-spacing changes can reflow the entire novel without
     // changing the dimensions of its viewport.
     const resized = () =>
-      el.clientWidth !== width ||
-      el.clientHeight !== height ||
-      (line.novel && el.scrollHeight !== contentHeight);
+      el.clientWidth !== width || el.clientHeight !== height || el.scrollHeight !== contentHeight;
     let offset = resume,
       published = resume;
     let glyph: ReturnType<typeof visibleGlyph> =
@@ -258,7 +257,7 @@ watch(
         if (!width) glyph.inset = (parseFloat(getComputedStyle(el).lineHeight) - rect.height) / 2;
         const inset = Math.max(0, Math.min(glyph.inset, viewport.height - rect.height));
         el.scrollTop += rect.top - viewport.top - inset;
-      } else if (anchor && line.start > 0 && (line.novel ? changed : el.clientWidth !== width)) {
+      } else if (anchor && line.novel && line.start > 0 && changed) {
         const first = anchor.getClientRects()[0];
         if (first)
           el.scrollTop = Math.max(0, el.scrollTop + first.top - viewport.top - viewport.height * 0.15);
@@ -308,15 +307,24 @@ defineExpose({
   page() {
     const el = body.value;
     if (!el || !hasMore()) return false;
-    const height = el.clientHeight;
-    panel.value?.classList.add("expanded");
-    if (el.clientHeight <= height + 1) {
-      const row = parseFloat(getComputedStyle(el).lineHeight);
-      el.scrollTop += Math.max(1, Math.floor(el.clientHeight / row)) * row;
+    const before = el.scrollTop;
+    const row = parseFloat(getComputedStyle(el).lineHeight);
+    const view = el.getBoundingClientRect();
+    const fragments: { top: number; bottom: number }[] = [];
+    if (!props.line?.novel) {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (node.parentElement?.closest("rt")) continue;
+        range.selectNodeContents(node);
+        for (const r of range.getClientRects())
+          if (r.width) fragments.push({ top: r.top - view.top, bottom: r.bottom - view.top });
+      }
     }
+    el.scrollTop += pageStep(el.clientHeight, row, fragments);
     if (props.line?.novel) bookmark(true);
     updateCue();
-    return true;
+    return el.scrollTop > before;
   },
   fading: () => !!group.value?.getAnimations().length,
   tickWindow: (ms: number) => plate.value?.tick(ms),
@@ -346,7 +354,6 @@ defineExpose({
     :class="{
       'hidden-dialogue': hidden,
       'novel-page': line?.novel ?? held?.novel,
-      'classic-window': typography.windowStyle === 'classic',
     }"
     :style="readingStyle(typography)"
   >
@@ -356,7 +363,6 @@ defineExpose({
       class="dialogue"
       :class="{ 'window-only': !line }"
       ref="panel"
-      :style="!line && held && !held.novel ? { height: held.height + 'px' } : undefined"
       :aria-hidden="!line || hidden || blocked || undefined"
     >
       <WindowPlate
@@ -371,7 +377,9 @@ defineExpose({
           <span>{{ chapter.series }}</span
           ><small v-if="line.paragraphs > 1">{{ line.paragraph + 1 }} / {{ line.paragraphs }}</small>
         </header>
-        <div v-if="line.speaker" class="dialogue-speaker" aria-hidden="true">{{ line.speaker }}</div>
+        <div class="dialogue-speaker" :title="line.speaker || undefined" aria-hidden="true">
+          {{ line.speaker }}
+        </div>
         <button
           v-if="canReplay && line.speaker"
           type="button"
@@ -413,14 +421,15 @@ defineExpose({
         type="button"
         :tabindex="blocked ? -1 : 0"
         :disabled="index < 0"
-        :aria-label="choice.text"
+        :aria-label="prefix + choice.text + (index < 0 ? ' 未解锁' : seen ? ' 已选过' : '')"
         :data-seen="seen || undefined"
         :data-highlighted="selected === index"
         @pointermove="moveChoice($event, index, dispatch)"
         @focus="dispatch({ type: 'highlight', index })"
         @click.stop="dispatch({ type: 'choose', value: choice.value })"
       >
-        <span :data-prefix="prefix">{{ choice.text }}</span>
+        <span :data-prefix="prefix">{{ choice.text }}</span
+        ><small v-if="index < 0 || seen">{{ index < 0 ? "🔒 未解锁" : "已选过" }}</small>
       </button>
     </div>
   </div>

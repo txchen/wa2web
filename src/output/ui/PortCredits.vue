@@ -26,7 +26,7 @@ defineExpose({ focusManual: () => manualLink.value?.focus() });
     >
       <header>
         <h2 id="port-heading">移植说明</h2>
-        <button v-focus @click="close">关闭</button>
+        <button data-back v-focus @click="close">关闭</button>
       </header>
       <div class="port-body" tabindex="0">
         <dl>

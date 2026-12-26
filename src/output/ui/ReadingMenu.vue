@@ -54,22 +54,7 @@ const library = computed(() => ({
   load: props.load,
 }));
 watchPostEffect((cleanup) => {
-  if (page.value) {
-    const escape = (e: KeyboardEvent) => {
-      if (
-        e.key !== "Escape" ||
-        e.defaultPrevented ||
-        e.isComposing ||
-        document.querySelector(".controls-guide[open]")
-      )
-        return;
-      e.preventDefault();
-      back();
-    };
-    window.addEventListener("keydown", escape);
-    cleanup(() => window.removeEventListener("keydown", escape));
-    return;
-  }
+  if (page.value) return;
   // The reader's global bindings are suspended while dialogs are open.
   // Activate the corresponding menu control, including its disabled state.
   const shortcut = (e: KeyboardEvent) => {
@@ -111,7 +96,7 @@ watchPostEffect((cleanup) => {
   >
     <div ref="panel" class="panel reading-menu" :hidden="!!page" @click.stop>
       <div class="reading-emblem" aria-hidden="true" />
-      <button class="resume" v-focus @click="close">继续</button>
+      <button data-back class="resume" v-focus @click="close">继续</button>
       <div class="reading-pair save-quick">
         <button
           data-tool="qsave"

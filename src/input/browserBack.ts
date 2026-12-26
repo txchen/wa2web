@@ -1,8 +1,7 @@
 // Keep one disposable, same-URL entry while a dialog is open. Re-arm it
 // only if Back left another layer, so UI closes never accumulate history.
 const marker = "__wa2Back";
-const layers =
-  ".overlay[role=dialog], .overlay [role=dialog], dialog.controls-guide[open], dialog.journey-chart[open]";
+const layers = ".overlay, .album-photo, .album-overlay .videohole, dialog[open]";
 let retiring: { base: string; url: string; state: unknown } | undefined;
 
 function snapshot(base: string) {
@@ -36,7 +35,12 @@ export function setReaderScene(scene: string | null) {
   }
 }
 
-function topLayer() {
+const dialogs: HTMLDialogElement[] = [];
+export function topLayer() {
+  const active = [...dialogs].reverse().find((el) => el.isConnected && el.open);
+  if (active) return active;
+  const modal = document.querySelectorAll<HTMLDialogElement>("dialog[open]");
+  if (modal.length) return modal[modal.length - 1];
   const open = document.querySelectorAll<HTMLElement>(layers);
   return Array.from(open)
     .reverse()
@@ -44,19 +48,12 @@ function topLayer() {
 }
 
 export function dismiss(top: HTMLElement) {
-  // The input subpage has its own Back control. Escape there would close
-  // the entire settings dialog. Other layers already implement Escape.
-  const back = top.querySelector<HTMLButtonElement>(".input-scroll ~ .input-footer > button:first-child");
-  if (back) back.click();
-  else
-    document.body.dispatchEvent(
-      new KeyboardEvent("keydown", {
-        key: "Escape",
-        code: "Escape",
-        bubbles: true,
-        cancelable: true,
-      }),
-    );
+  if (top instanceof HTMLDialogElement) {
+    if (top.dispatchEvent(new Event("cancel", { cancelable: true }))) top.close();
+    return;
+  }
+  if (top.matches(".videohole")) top.dispatchEvent(new Event("pad-back"));
+  else top.querySelector<HTMLElement>("[data-back]")?.click();
 }
 
 export function installBrowserBack() {
@@ -173,6 +170,14 @@ export function installBrowserBack() {
   window.addEventListener("popstate", traverse);
   window.addEventListener("hashchange", hash, true);
   const observer = new MutationObserver((changes) => {
+    for (const change of changes) {
+      const el = change.target;
+      if (change.attributeName !== "open" || !(el instanceof HTMLDialogElement)) continue;
+      const i = dialogs.indexOf(el);
+      if (i >= 0) dialogs.splice(i, 1);
+      if (el.open && el.isConnected) dialogs.push(el);
+    }
+    for (let i = dialogs.length - 1; i >= 0; i--) if (!dialogs[i].isConnected) dialogs.splice(i, 1);
     if (
       changes.some(
         (c) =>

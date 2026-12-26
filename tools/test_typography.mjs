@@ -14,16 +14,16 @@ try {
     hasTouch:true,isMobile:true,serviceWorkers:"block"});
   p.on("pageerror", e=>errors.push(e.message));
   p.setDefaultTimeout(6500);
-  const modal = p.getByRole("dialog",{name:"设定"});
+  const modal = p.getByRole("dialog",{name:"系统设置"});
   const btn = name => p.getByRole("button",{name,exact:true});
   const slider = name => modal.getByRole("slider",{name});
-  const preview = modal.locator(".reading-preview > div");
-  const text = p.locator(".dialogue-body");
+  const preview = modal.locator(".replica .dialogue-body");
+  const text = p.locator(".app > .stage .dialogue-body");
   const styles = locator => locator.evaluate(el=>{
     const s = getComputedStyle(el);
     return {
       font:s.fontFamily, size:parseFloat(s.fontSize), height:parseFloat(s.lineHeight),
-      background:getComputedStyle((el.closest(".dialogue") || el).querySelector(".window-plate")).backgroundImage,
+      background:getComputedStyle((el.closest(".dialogue") || el).querySelector(".snow-field")).opacity,
     };
   });
   const open = async()=>{
@@ -41,8 +41,8 @@ try {
   await p.waitForSelector(".dialogue.revealed");
   const start = await styles(text);
   const idx = await p.evaluate(()=>window.__wa2.idx);
-  assert(Math.abs(start.height/start.size-1.65)<.01);
-  assert(start.background.includes("0.94") && start.background.includes("0.87"));
+  assert(Math.abs(start.height/start.size-1.6)<.01);
+  assert.equal(start.background,"0.9");
   await open();
   assert.deepEqual(await styles(preview), start);
   await btn("宋体").tap();
@@ -52,8 +52,8 @@ try {
   const adjusted=await styles(preview);
   assert(adjusted.font.includes("SimSun"));
   assert(Math.abs(adjusted.size/start.size-1.05)<.001);
-  assert(Math.abs(adjusted.height/adjusted.size-1.65*1.5)<.01);
-  assert(adjusted.background.includes("0.44") && adjusted.background.includes("0.37"));
+  assert(Math.abs(adjusted.height/adjusted.size-1.6*1.5)<.01);
+  assert.equal(adjusted.background,"0.4");
   assert.deepEqual(await styles(text), adjusted);
   await shot("settings-adjusted");
   await close();
@@ -62,9 +62,10 @@ try {
   await p.waitForSelector(".dialogue.revealed");
   assert.deepEqual(await styles(text),adjusted);
   await p.setViewportSize({width:320,height:568});
+  await p.waitForSelector(".stage[data-layout=portrait]");
   const portrait=await styles(text);
-  assert.equal(portrait.background,"none");
-  assert(Math.abs(portrait.height/portrait.size-1.87*1.5)<.01);
+  assert.equal(portrait.background,"0.4");
+  assert(Math.abs(portrait.height/portrait.size-1.7*1.5)<.01);
   await open();
   await slider("阅读字号").press("End");
   for(const [width,height] of [[320,568],[390,844],[568,320],[844,390],[768,1024]]) {
@@ -74,21 +75,22 @@ try {
     assert(await modal.evaluate(el=>{
       const scroll=el.querySelector(".settings-scroll");
       const r=el.getBoundingClientRect();
-      const sample=el.querySelector(".reading-preview").getBoundingClientRect();
+      const sample=el.querySelector(".preview-box").getBoundingClientRect();
       return scroll.scrollWidth<=scroll.clientWidth+1 && r.left>=0 && r.right<=innerWidth
         && r.top>=0 && r.bottom<=innerHeight && sample.width>100 && sample.height>45;
     }), "settings did not fit "+width+"x"+height);
     await shot("settings-"+width);
-    await slider("音效").scrollIntoViewIfNeeded();
+    await modal.getByRole("tab",{name:"声音"}).tap();await slider("音效").scrollIntoViewIfNeeded();
     assert(await slider("音效").evaluate(el=>{
       const r = el.getBoundingClientRect();
       return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el;
     }), "audio slider unreachable at "+width);
-    assert(await modal.locator("footer button").last().isVisible());
+    await modal.getByRole("tab",{name:"阅读与显示"}).tap();assert(await modal.locator("footer button").last().isVisible());
   }
-  await btn("恢复默认").tap();
+  await btn("恢复本页默认").tap();await btn("确认恢复").tap();
   await close();
   await p.setViewportSize({width:1280,height:768});
+  await p.waitForSelector(".stage[data-layout=desktop]");
   assert.deepEqual(await styles(text),start);
   await p.evaluate(()=>localStorage.setItem("wa2.settings", JSON.stringify({
     textSize:564,lineSpacing:-20,dialogOpacity:"bad",fontFamily:"injected"
@@ -99,7 +101,7 @@ try {
   assert.equal(safe.font,start.font);
   assert.equal(safe.background,start.background);
   assert(Math.abs(safe.size/start.size-1.5)<.001);
-  assert(Math.abs(safe.height/safe.size-1.65*.9)<.01);
+  assert(Math.abs(safe.height/safe.size-1.6*.9)<.01);
   assert.deepEqual(errors,[]);
   console.log("Typography preview, live updates, persistence, limits, reset and mobile scrolling passed");
 } finally { await browser.close(); }

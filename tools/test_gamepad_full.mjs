@@ -47,7 +47,7 @@ try {
     assert.match(await active.innerText(), new RegExp(name));
   };
   await page.goto(process.env.BASE ?? server.resolvedUrls.local[0]);
-  const title = button("新游戏");
+  const title = button("开始游戏");
   await title.waitFor();
   await press([0,.86]);
   assert(await focused(title));
@@ -82,12 +82,11 @@ try {
   assert.notEqual(second,first);
   await press(LT);
   await page.waitForFunction(idx=>window.__wa2.idx===idx,first);
-  await press(RB);
-  await mode("skip",true);
-  await press(B);
-  await mode("skip",false);
-  assert.equal(await cursor(),first);
-  await press(RB);
+  await page.evaluate(()=>window.pad.buttons[5].pressed=true)
+  await mode("skip",true)
+  await page.evaluate(()=>window.pad.buttons[5].pressed=false)
+  await mode("skip",false)
+  await press(RB,20);
   await page.waitForFunction(idx=>window.__wa2.idx===idx,second);
   await mode("skip",false);
   // IC's opening narration is unvoiced. Reach a real voiced line in 1002.
@@ -113,7 +112,7 @@ try {
   await press(B);
   await gone(".backlog");
   await press(X);
-  await press(X);
+  await press(B);
   await gone(".backlog");
 
   await press(Start);
@@ -126,44 +125,41 @@ try {
   assert.equal((await saved("wa2.settings")).textSize,original+5);
   await press([-.85,0]);
   assert.equal(Number(await range.inputValue()),original);
-  await choose(button("手势与按键"),up);
-  const select = find(".input-scroll select").first();
+  await press(RB);await press(RB);await press(RB);
+  const select = find(".input-scroll section").last().locator("select").first();
   await go(select);
-  const before = await select.inputValue();
+  assert.equal(await find(".pad-hint").innerText(),"A 查看历史 · B 返回");
+  await press(A);const before = await select.inputValue();
   await press(right);
   assert.notEqual(await select.inputValue(),before);
-  await press(left);
-  await press(B);
-  await gone(".input-scroll");
+  await press(B);assert.equal(await select.inputValue(),before);
   await press(B);
   await gone(".settings-panel");
   await choose(menu.locator("[data-tool=qsave]"),up);
   assert.equal((await saved("wa2.save.quick")).idx,line);
-  await choose(menu.locator("[data-tool=qload]"));
+  await choose(menu.locator("[data-tool=qload]"),right);
   await gone(".reading-menu");
   await find(".dialogue.revealed").waitFor();
   assert.equal(await cursor(),line);
   await press(Start);
   await choose(button("存档",menu));
-  await tab(RB,"自动与备份");
+  await tab(RB,"快速");await tab(RB,"自动与备份");await tab(LB,"快速");
   await tab(LB,"手动存档");
   const row = find('[data-slot="0"]');
   await choose(row.locator('[data-action="overwrite"]'));
   assert.equal((await saved("wa2.save.0")).idx,line);
-  await choose(row.locator('[data-action="note"]'));
+  await press(X);await choose(button("备注"),right);
   await find(".save-edit input").waitFor();
   await press(B);
   await gone(".save-edit");
-  await choose(row.locator('[data-action="remove"]'));
-  await choose(button("确认删除"));
+  await press(X);await choose(button("删除"),right);await choose(button("确认删除"),right);
   assert.equal(await saved("wa2.save.0"),null);
-  await tab(LB,"最近删除");
-  await choose(button("恢复"));
+  await tab(RB,"快速");await tab(RB,"自动与备份");await tab(RB,"最近删除");await choose(find(".primary").first());
   assert.equal((await saved("wa2.save.0")).idx,line);
   await press(B);
   await gone(".save-library");
-  await choose(button("读档",menu));
-  await choose(row.locator('[data-action="load"]'));
+  await choose(button("读档",menu),right);
+  await choose(row.locator('[data-action="load"]'));await choose(button("确认载入"),right);
   await gone(".reading-menu");
   await find(".dialogue.revealed").waitFor();
   assert.equal(await cursor(),line);
@@ -172,13 +168,13 @@ try {
   await guide.waitFor();
   await press(down);
   const bindings = await guide.innerText();
-  for (const text of ["LB 自动", "RB 快进", "LT 上一句", "RT 重播语音", "切换标签页", "调节滑块"]) assert(bindings.includes(text));
+  for (const text of ["LB / RB", "按住跳过", "LT / RT", "重播语音", "切换标签页", "调节滑块"]) assert(bindings.includes(text));
   await press(B);
   await gone(".controls-guide[open]");
   await press(Start);
-  await choose(button("回到标题",menu),up);
+  await go(button("退出全屏",menu).or(button("全屏",menu)));await choose(button("回到标题",menu),right);
   await choose(button("回想"));
-  await tab(RB,"场景");
+  await tab(RB,"背景鉴赏");
   await choose(find(".album-grid button").first());
   const photo = find(".album-photo img");
   const src = await photo.getAttribute("src");
@@ -197,12 +193,11 @@ try {
   await press(B);
   assert(await focused(button("游戏开场")));
   await tab(RB,"追加");
-  await tab(RB,"CG");
-  await tab(LB,"追加");
+  await tab(RB,"追加");
   await press(B);
   await gone(".album-overlay");
   assert(await focused(button("回想")));
-  await choose(button("手册"));
+  await press(left);await choose(button("手册"),left);
   const sections = find('select[aria-label="手册目录"]');
   await sections.waitFor();
   await press(RB);

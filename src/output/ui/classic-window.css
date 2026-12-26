@@ -1,263 +1,141 @@
-/* Both previews and live dialogue keep the artwork behind the text. The
-   plate's own opacity remains available for scripted scene transitions. */
-.settings-panel .reading-preview > .preview-card {
-  position: relative;
-  isolation: isolate;
-  border-color: transparent;
-  background: none;
+.stage {
+  --u: calc(var(--frame-width) / 1280);
+  --adv-height: min(clamp(132px, 38dvh, 176px), 100dvh - 70px - var(--safe-bottom) - var(--safe-top));
+  --adv-pad: 10px;
+  --adv-columns: clamp(76px, 14%, 120px) minmax(0,1fr) 52px;
+  --adv-size: 18px;
+  --leading: 1.5;
 }
-.reading-preview .window-plate {
-  position: absolute;
-  pointer-events: none;
-  z-index: -1;
-  inset: -1px;
-  border: 1px solid #b5d5ff59;
-  border-radius: 6px;
-  background: var(--dialogue-bg);
+.stage[data-layout=desktop] {
+  --adv-height: clamp(176px, calc(208 * var(--u)), 320px);
+  --adv-pad: calc(.12 * var(--adv-height));
+  --adv-columns: 15% minmax(0,1fr) 12%;
+  --adv-size: clamp(20px, calc(26 * var(--u)), 36px);
+  --leading: 1.6;
 }
-.classic-window :is(.preview-card,.dialogue) .window-plate {
+.stage .reading-layer {
+  --text-size: calc(var(--adv-size) * var(--type-ratio));
+  --dialogue-lines: calc(var(--leading) * var(--line-ratio));
+  padding: max(8px,var(--safe-top)) calc(8px + var(--safe-right)) calc(8px + var(--safe-bottom)) calc(8px + var(--safe-left));
+}
+.stage[data-layout=desktop] .reading-layer {
+  padding-bottom: calc(var(--frame-bottom) + var(--strip-height) + 4px);
+}
+.stage[data-layout=fold] .reading-layer { padding-top: calc(56px + var(--safe-top)); }
+.reading-layer:not(.novel-page) .dialogue {
+  display: grid;
+  grid-template-columns: var(--adv-columns);
+  grid-template-rows: minmax(0,1fr);
+  width: 100%;
+  height: var(--adv-height);
+  padding: var(--adv-pad) 0;
+  min-height: 0;
   border: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
 }
-.classic-window .dialogue { border: 0; }
-.classic-window .dialogue .window-plate { inset: 0; }
-.classic-window:not(.novel-page) .window-plate::before,
-.classic-window:not(.novel-page) .window-plate::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-position: center;
-  background-repeat: no-repeat;
+.stage[data-layout=desktop] .reading-layer:not(.novel-page) .dialogue {
+  width: min(1248 * var(--u),100%,1960px);
 }
-.classic-window:not(.novel-page) .window-plate::before {
-  background-image: var(--classic-base);
-  background-size: var(--classic-fill-size, 145% 164%);
-  opacity: var(--classic-alpha);
+.dialogue-body { grid-area: 1/2; }
+.dialogue-speaker {
+  grid-area: 1/1;
+  text-align: center;
+  align-self: center;
+  font-size: min(.82em,26px);
+  line-height: 1.3;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  padding-inline: 6px;
+  color: #dcfaff;
 }
-.classic-window:not(.novel-page) .window-plate::after {
-  background-image: var(--classic-trim);
-  background-size: var(--classic-trim-size, 105% 124%);
-}
-.classic-window :is(.preview-card,.dialogue) {
-  text-shadow: 0 1px 2px #001025, 0 0 4px #00162d;
-}
-.classic-window:not(.novel-page) .dialogue {
-  text-shadow: 0 1px 2px #001025, 0 0 2px #00162d, 0 0 5px #00162d;
-}
-.classic-window:not(.novel-page) .dialogue-cue {
-  filter: drop-shadow(0 1px 1px #001025) drop-shadow(0 0 2px #001025);
-}
-.classic-window .dialogue-speaker,
-.classic-window .dialogue-replay { color: #e1f8ff; }
-.classic-window .dialogue-replay {
-  background: #04193366;
+.reading-layer .dialogue-replay {
+  grid-area: 1/3;
+  position: static;
+  place-self: center;
   border-radius: 50%;
+  color: white;
+  background: #04193399;
 }
-
-/* Adaptive mode uses the same two layers as the fixed 1280 x 720 layout.
-   Keep a tint under the transparent plate for contrast over pale backgrounds. */
-.stage .reading-layer:not(.classic-window,.novel-page) .dialogue .window-plate {
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
+.dialogue {
+  color: white;
+  text-shadow: 1px 0 var(--night), -1px 0 var(--night), 0 1px var(--night), 0 -1px var(--night), 0 1px 4px var(--night);
 }
-@media (orientation: landscape) and (width < 960px), (orientation: landscape) and (height < 600px) {
-  .reading-layer:not(.classic-window,.novel-page) .dialogue .window-plate {
-    mask-image:
-      linear-gradient(to right, transparent, #000 16px, #000 calc(100% - 16px), transparent),
-      linear-gradient(transparent, #000 12px, #000 calc(100% - 12px), transparent);
-    mask-composite: intersect;
-  }
-}
-.reading-layer:not(.classic-window,.novel-page) .window-plate::before,
-.reading-layer:not(.classic-window,.novel-page) .window-plate::after,
-.reading-preview:not(.classic-window) .window-plate::before,
-.reading-preview:not(.classic-window) .window-plate::after {
-  content: "";
+.dialogue .dialogue-cue { right: 6%; bottom: 15%; }
+.snow-field {
   position: absolute;
   inset: 0;
-  background: var(--classic-base) center / 100% 100% no-repeat;
-  opacity: calc(.68 * var(--classic-alpha));
+  opacity: var(--alpha);
+  border-radius: 11% / 50%;
+  background: var(--classic-trim) center / 100% 110% no-repeat,
+    var(--classic-base) center / 100% 120% no-repeat,
+    linear-gradient(#165373,#08223e 54%,#0c405b);
+  box-shadow: inset 0 1px #bafaffaa, inset 0 -1px #75ddeeaa;
 }
-.reading-layer:not(.classic-window,.novel-page) .window-plate::after,
-.reading-preview:not(.classic-window) .window-plate::after {
-  background-image: var(--classic-trim);
-  background-size: 106% 136%;
-  opacity: .5;
+.stage:is([data-layout=fold],[data-layout=rail]) .snow-field {border-radius: 42px / 50%;}
+.stage[data-layout=portrait] {
+  --adv-size: clamp(18px,5vw,24px);
+  --leading: 1.7;
+  --hud: 56px;
 }
-.reading-layer:not(.classic-window,.novel-page) .dialogue,
-.reading-preview:not(.classic-window) .preview-card {
-  text-shadow: 0 1px 2px #001329, 0 0 4px #00132e;
+@media(max-width:235px){.stage[data-layout=portrait]{--hud:96px}}
+.stage[data-layout=portrait] .reading-layer {
+  padding: calc(var(--art-top) + var(--art-height) + var(--room,0px) * .23) 0 calc(var(--hud) + var(--safe-bottom));
 }
-@media (orientation: portrait) {
-  .reading-layer:not(.classic-window,.novel-page) .window-plate::before {
-    background: linear-gradient(#033651bd, #06182bf2 65%),
-      var(--classic-base) center top / 100% auto no-repeat, #021c2b;
-    opacity: 1;
-  }
-  .reading-layer:not(.classic-window,.novel-page) .window-plate::after {
-    background-position: center top;
-    background-size: 100% auto;
-    opacity: .35;
-  }
+.stage[data-layout=portrait] .reading-layer:not(.novel-page) .dialogue {
+  height: 100%;
+  padding: 8px calc(16px + var(--safe-right)) 0 calc(16px + var(--safe-left));
+  grid-template-columns: 1fr 44px;
+  grid-template-rows: max(44px,1.6em) minmax(0,1fr) 24px;
 }
+.stage[data-layout=portrait] .dialogue-speaker {
+  grid-area: 1/1/2/3;
+  padding-inline: 44px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.stage[data-layout=portrait] .dialogue-body { grid-area: 2/1/3/3; }
+.stage[data-layout=portrait] .dialogue-replay { grid-area: 1/2; }
+.stage[data-layout=portrait] .dialogue-cue { bottom: 10px; }
+.stage[data-layout=portrait] .snow-field {
+  border-radius: 0;
+  background: var(--classic-trim) center top / 100% auto no-repeat,
+    var(--classic-base) center top / 100% auto no-repeat,linear-gradient(#124662,#06182b 65%);
+}
+.stage .novel-page .window-plate { position: fixed; inset: 0; }
+.stage .novel-page .snow-field { background: #041426; border-radius: 0; box-shadow: none; }
+.novel-heading { border-top: 1px solid var(--line); padding-top: 4px; }
+.novel-heading::before { content:"❄"; color:var(--ice); }
+.mode-badge {
+  position:absolute;
+  left:max(12px,var(--safe-left));
+  bottom:calc(var(--frame-bottom) + 6px);
+  padding:6px 14px;
+  background:var(--night);
+  color:var(--focus);
+  border:1px solid;
+  border-radius:20px;
+  pointer-events:none;
+  z-index:6;
+}
+.stage:not([data-layout=desktop]) .mode-badge {bottom:auto; top:max(8px,var(--safe-top)); left:50%; transform:translateX(-50%);}
+.stage .story-choices button {min-height:48px;}
+.stage .story-choices button[data-highlighted=true]::after {content:"▸";position:absolute;left:5%;color:var(--focus)}
+.story-choices small {font: 14px sans-serif; margin-left:8px; white-space:nowrap;}
 
-/* Leave room for three full rows without laying a speaker header over
-   the stage. The two margins shrink at larger user-selected text sizes. */
-@media (orientation: landscape) and (min-width: 960px) and (min-height: 600px) {
-  .reading-layer:not(.classic-window,.novel-page):has(.dialogue),
-  .reading-preview:not(.classic-window) {
-    --base-size: max(clamp(18px, 2.95vmin, 26px), min(2.24vw, 3.8dvh, 44px));
-    --text-size: calc(var(--base-size) * var(--type-ratio));
-    --reader-width: min(97.5vw, 173.333dvh, 1960px);
-    --gutter: calc(var(--reader-width) * clamp(.1, .27 - .12 * var(--type-ratio), .15));
-  }
-  .reading-layer:not(.classic-window,.novel-page):has(.dialogue) {
-    /* The 44px hit area can be taller than the scaled artwork on tablets. */
-    padding-bottom: max(2.22dvh, 50dvh - 26.875vw,
-      var(--frame-bottom) + var(--strip-height) + 2px - 1.3 * var(--base-size));
-  }
-  .reading-layer:not(.classic-window,.novel-page) .dialogue {
-    border: 0;
-    padding: calc(1.3 * var(--base-size)) var(--gutter);
-  }
-  .reading-layer:not(.classic-window,.novel-page) .dialogue .window-plate {
-    inset: 0;
-    /* Widen the contrast layer under the outer lines as the type grows. */
-    --radius: max(50%, 76% * var(--type-ratio) - 26%);
-    mask: var(--classic-base) center / 100% 100% no-repeat,
-      radial-gradient(ellipse var(--radius) 50%, #000 76%, transparent),
-      linear-gradient(to right, transparent, #000 11% 89%, transparent);
-    mask-composite: add, intersect;
-  }
-  .reading-layer:not(.classic-window,.novel-page) .dialogue .window-plate::before {
-    opacity: calc(.82 * var(--classic-alpha));
-    background-size: 102% 126%;
-  }
-  .reading-layer:not(.classic-window,.novel-page) .dialogue .window-plate::after {
-    background-size: 100% 111%;
-    opacity: .85;
-    mask-image: linear-gradient(to right, #000 11%, #0004 16% 84%, #000 89%);
-  }
-  .reading-layer:not(.classic-window,.novel-page) .dialogue-speaker {
-    position: absolute;
-    left: 1%;
-    top: 50%;
-    transform: translateY(-50%);
-    width: calc(var(--gutter) - 2%);
-    margin: 0;
-    padding: .25em;
-    text-align: center;
-    text-wrap: balance;
-    justify-content: center;
-    font-size: min(.82em, 1.92vw);
-    line-height: 1.32;
-    color: white;
-    background: radial-gradient(ellipse, #002c4fbf 12%, transparent 72%);
-  }
-  .reading-layer:not(.classic-window,.novel-page) .dialogue-speaker::after { display: none; }
-  .reading-layer:not(.classic-window,.novel-page) .dialogue-replay {
-    right: calc(var(--gutter) / 2 - 22px);
-    top: calc(50% - 22px);
-    border-radius: 50%;
-    background: #002643aa;
-    color: white;
-  }
-  .reading-layer:not(.classic-window,.novel-page) .dialogue-cue {
-    right: calc(var(--gutter) * .85);
-    bottom: 23%;
-  }
+/* Leave fractional rows in the gutter, including on the final page. */
+.reading-layer:not(.novel-page) .dialogue-body {
+  align-self:start;
+  height:min(100%,max(1lh,round(down,100%,1lh)));
 }
-.reading-preview.classic-window .preview-card { text-align: center; }
-.reading-layer.classic-window.novel-page .dialogue .window-plate {
-  position: fixed;
-  inset: 0;
-  background: rgb(0 0 0 / 52.54902%);
+.stage:not([data-layout=portrait]) .reading-layer:not(.novel-page) .snow-field {
+  background:linear-gradient(#174b68,#092640 55%,#113d57);
 }
-
-/* On desktop, project the 1280 × 720 window into the same letterbox as the
-   scene. At normal settings the body starts at (274,536), including the
-   plate's (16,496) origin. Enlarge the oval for oversized fonts. */
-@media (orientation: landscape) and (min-width: 900px) and (min-height: 550px) {
-  .reading-layer.classic-window:not(.novel-page):has(.dialogue) {
-    --unit: min(.078125vw, .138888889dvh);
-    --classic-fill-size: 100% 100%;
-    --classic-trim-size: 100% 100%;
-    padding-inline: var(--safe-left) var(--safe-right);
-    padding-bottom: max(var(--safe-bottom), 50dvh - 344 * var(--unit));
-  }
-  .stage:has(> .topbar[data-layout=desktop]) .reading-layer.classic-window:not(.novel-page):has(.dialogue) {
-    padding-bottom: max(50dvh - 344 * var(--unit), var(--frame-bottom) + var(--strip-height) - 40 * var(--unit));
-  }
-  .reading-layer.classic-window:not(.novel-page) .dialogue {
-    width: calc(1248 * var(--unit));
-    height: max(calc(208 * var(--unit)), 5lh);
-    padding: calc(40 * var(--unit)) calc(258 * var(--unit));
-    font-size: calc(clamp(18px, 20 * var(--unit), 36px) * var(--type-ratio));
-    line-height: calc(1.5 * var(--line-ratio));
-  }
-  .classic-window:not(.novel-page) .dialogue-body {
-    flex: 1;
-    line-height: inherit;
-    letter-spacing: normal;
-  }
-  .classic-window:not(.novel-page) .dialogue-speaker {
-    position: absolute;
-    left: 8%;
-    top: 50%;
-    transform: translateY(-50%);
-    width: 11%;
-    justify-content: flex-end;
-    padding: 0;
-    margin: 0;
-    text-align: right;
-    line-height: 1.25;
-    letter-spacing: .05em;
-  }
-  .classic-window:not(.novel-page) .dialogue-speaker::after { display: none; }
-  .classic-window:not(.novel-page) .dialogue-replay {
-    right: 7.5%;
-    top: calc(50% - 22px);
-  }
-  .classic-window:not(.novel-page) .dialogue-cue {
-    right: 19%;
-    bottom: calc(50% - .19em);
-  }
+.stage:not([data-layout=portrait]) .reading-layer:not(.novel-page) .snow-field::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  border-radius:inherit;
+  background:var(--classic-trim) center / 100% 125% no-repeat,var(--classic-base) center / 100% 130% no-repeat;
+  mask-image:linear-gradient(to right,#000 8%,#0002 16% 81%,#000 93%);
 }
-
-/* Compact landscape uses the full text width. Soften the cropped oval
-   edges and keep the bright trim in the speaker row, clear of the body. */
-@media (orientation: landscape) and (width < 900px), (orientation: landscape) and (height < 550px) {
-  .reading-layer.classic-window:not(.novel-page) .window-plate::before {
-    mask-image:
-      linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent),
-      linear-gradient(transparent, #000 12px, #000 calc(100% - 12px), transparent),
-      radial-gradient(ellipse 70% 78%, #000 66%, transparent 90%);
-    mask-composite: intersect;
-  }
-  .reading-layer.classic-window:not(.novel-page) .window-plate::after {
-    background-size: 100% 124%;
-    mask-image:
-      linear-gradient(#000 8%, #0002 30% 76%, #000 90%),
-      radial-gradient(ellipse 30% 40% at 90% 16%, #000 12%, transparent 74%);
-  }
-}
-
-/* Keep the transparent snowflake frame proportional on tall screens. */
-@media (orientation: portrait) {
-  .reading-layer.classic-window:not(.novel-page) {
-    --classic-trim-size: 100% auto;
-  }
-  .reading-layer.classic-window:not(.novel-page) .window-plate::before {
-    /* Extend the blue field below the artwork instead of stretching the
-       original lettering over a portrait page several times its height. */
-    background-image: var(--classic-base), linear-gradient(#083a59, #0b213b 55%, #123d53);
-    background-position: center top, center;
-    background-size: 100% auto, 100% 100%;
-  }
-  .reading-layer.classic-window:not(.novel-page) .window-plate::after {
-    background-position: center top;
-  }
-}
+.stage[data-layout=portrait] .story-choices {align-self:center;margin:0}

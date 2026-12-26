@@ -33,6 +33,7 @@ const display = computed(() => props.show(props.value[props.setting]));
       :max="bounds[1]"
       :step="bounds[2]"
       :value="value[setting]"
+      :style="{ '--fill': (100 * (value[setting] - bounds[0])) / (bounds[1] - bounds[0]) + '%' }"
       :aria-valuetext="display"
       @input="set({ [setting]: ($event.target as HTMLInputElement).valueAsNumber })"
     />

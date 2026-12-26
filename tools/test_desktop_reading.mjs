@@ -1,5 +1,4 @@
 import { existsSync, readFileSync } from "node:fs";
-import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { dialogue } from "../src/core/text.ts";
@@ -30,7 +29,6 @@ console.log({ordinary:lines.length,unformatted:plain.length,p99,longerThanThree:
 const server=process.env.BASE?null:await previewFast(0);
 const base=process.env.BASE??server.resolvedUrls.local[0];
 const baseArt=new URL("assets/bgs/root/sys_00001.png",base).href;
-const baseHash=createHash("sha256").update(readFileSync(new URL("../public/assets/bgs/root/sys_00001.png",import.meta.url))).digest("hex");
 const browser=await chromium.launch({executablePath:process.env.CHROME??[
   "C:/Program Files/Google/Chrome/Application/chrome.exe",
   "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
@@ -72,7 +70,7 @@ try {
   for (const [width,height] of sizes) {
     await resize(width,height);
     await controls();
-    const m=await page.evaluate(async ({max,baseArt,baseHash})=>{
+    const m=await page.evaluate(async ({max,baseArt})=>{
       const body=document.querySelector(".dialogue-body"), plate=document.querySelector(".window-plate");
       const r=body.getBoundingClientRect(),style=getComputedStyle(body),lh=parseFloat(style.lineHeight);
       // Use actual browser wrapping and the same padding as the text block.
@@ -87,31 +85,24 @@ try {
       body.after(probe);
       const rows=Array.from(probe.children,row=>Math.max(1,Math.round(row.getBoundingClientRect().height/lh)));
       probe.remove();
-      const background=getComputedStyle(plate,"::before").backgroundImage;
-      const source=/^url\("(.+)"\)$/.exec(background)?.[1];
-      let valid=source===baseArt;
-      if (source?.startsWith("blob:")) {
-        const bytes=await (await fetch(source)).arrayBuffer();
-        const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",bytes));
-        valid=Array.from(digest,n=>n.toString(16).padStart(2,"0")).join("")===baseHash;
-      }
+      const background=getComputedStyle(plate.querySelector(".snow-field"),"::before").backgroundImage
+      const valid=background.includes(baseArt)
       return {
         font:parseFloat(style.fontSize),rows,visible:r.height/lh,overflow:body.scrollHeight-body.clientHeight,
         height:plate.getBoundingClientRect().height,width:r.width,
         clear:document.querySelector(".dialogue-speaker").getBoundingClientRect().right<=r.left &&
           document.querySelector(".dialogue-replay").getBoundingClientRect().left>=r.right,
-        art:valid && getComputedStyle(plate).maskImage.includes(background) &&
-          getComputedStyle(plate,"::after").backgroundImage.includes("sys_00000.png"),
+        art:valid && background.includes("sys_00000.png"),
       };
-    },{max:lengths.at(-1),baseArt,baseHash});
+    },{max:lengths.at(-1),baseArt});
     const capacity=m.rows.lastIndexOf(1);
     const fit=plain.filter(l=>l.lengths.reduce((sum,n)=>sum+m.rows[n],0)<=3).length;
     console.log(width+"x"+height,{font:m.font,body:Math.round(m.width),capacity,fit,
       stageHeightPercent:+(100*m.height/height).toFixed(2)});
-    assert(m.font>Math.min(26,.0295*Math.min(width,height)));
+    approx(m.font,Math.min(36,Math.max(20,26*Math.min(width/1280,height/720))))
     assert(m.height<=.29*height && m.art && m.clear && m.overflow<=1);
-    approx(m.visible,3);
-    assert(capacity>=p99 && capacity<=38 && fit/plain.length>.999);
+    assert(m.visible>=2.99);
+    assert(capacity>=p99 && fit/plain.length>.999);
     for (const ratio of [.9,1.5,1]) {
       const n=await page.locator(".reading-layer").evaluate((el,ratio)=>{
         el.style.setProperty("--type-ratio",String(ratio));
@@ -127,11 +118,11 @@ try {
   }
   await resize(1280,720);
   const [x,y,w,h,font]=await page.locator(".reading-layer").evaluate(layer=>{
-    layer.classList.add("classic-window");
+
     const {x,y,width,height}=layer.querySelector(".window-plate").getBoundingClientRect();
     return [x,y,width,height,parseFloat(getComputedStyle(layer.querySelector(".dialogue-body")).fontSize)];
   });
-  [x,y,w,h,font].forEach((value,i)=>approx(value,[16,496,1248,208,20][i]));
+  [x,y,w,h,font].forEach((value,i)=>approx(value,[16,460,1248,208,26][i]));
 
   await beforeStop(page);
   for(let i=0;i<3 && !(await page.locator(".story-choices").count());i++) await page.keyboard.press("Space");

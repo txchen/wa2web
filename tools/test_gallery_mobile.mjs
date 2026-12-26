@@ -48,7 +48,7 @@ async function check(engine) {
     await p.goto(process.env.BASE ?? server.resolvedUrls.local[0]);
     await button("回想").tap();
     await button("CC / Coda").tap();
-    await button("场景").tap();
+    await button("背景鉴赏").tap();
     assert.equal(await tiles.count(),paths.length);
     await visible(1);
     await tiles.first().locator('img[alt="预览加载失败"]').waitFor();

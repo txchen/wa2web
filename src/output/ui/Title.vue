@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { ref, shallowRef, watchPostEffect, onMounted, onUnmounted, nextTick } from "vue";
-import { readAuto, type SaveBlob } from "../io/store";
+import { gameFlags, readAuto, type SaveBlob } from "../io/store";
 import { extraSeries } from "../../core/extras";
-import SaveLibrary from "./SaveLibrary.vue";
+import SaveDialog from "./SaveDialog.vue";
 import { trapTab } from "../../input/focus";
 import Startup from "./Startup.vue";
 import ControlsButton from "./ControlsButton.vue";
@@ -31,8 +31,21 @@ const props = defineProps<Props>();
 const backgroundReady = ref(false);
 const title = shallowRef<HTMLDivElement>();
 const credits = shallowRef<InstanceType<typeof PortCredits>>();
-const auto = readAuto();
-const bank = auto && auto.scene < "2001" ? "ic" : "root";
+const auto = shallowRef(readAuto()),
+  flags = ref(gameFlags());
+function refresh() {
+  auto.value = readAuto();
+  flags.value = gameFlags();
+}
+onMounted(() => {
+  window.addEventListener("storage", refresh);
+  window.addEventListener("wa2:storage-change", refresh);
+});
+onUnmounted(() => {
+  window.removeEventListener("storage", refresh);
+  window.removeEventListener("wa2:storage-change", refresh);
+});
+const bank = auto.value && auto.value.scene < "2001" ? "ic" : "root";
 const stem = "assets/bgs/" + bank + "/T0000";
 type Panel = "load" | "extra" | "notice" | "manual" | "chapter";
 const panel = ref<Panel | null>(null);
@@ -56,23 +69,25 @@ function back() {
 }
 const items = [
   { name: "新游戏", label: "开始游戏", action: () => props.onNew() },
-  { name: "读档", label: "继续游戏", action: (e: MouseEvent) => open(e, "load") },
+  { name: "读档", label: "读档", action: (e: MouseEvent) => open(e, "load") },
   { name: "设定", label: "系统设置", action: () => props.onSettings() },
   { name: "回想", label: "回想", action: () => props.onGallery() },
   { name: "追加", label: "电子小说", action: (e: MouseEvent) => open(e, "extra") },
   { name: "移植说明", label: "移植说明", action: (e: MouseEvent) => open(e, "notice") },
 ];
 watchPostEffect((cleanup) => {
-  if (auto || !backgroundReady.value) return;
+  if (auto.value || !backgroundReady.value) return;
   const timer = setTimeout(() => {
     if (!document.querySelector(".overlay,dialog[open]")) props.onPrepare("1001");
   }, 400);
   cleanup(() => clearTimeout(timer));
 });
 function onKey(e: KeyboardEvent) {
+  if (e.defaultPrevented || e.isComposing || e.repeat || document.querySelector("dialog[open]")) return;
   if (e.key === "Escape" && !e.repeat && panel.value && panel.value !== "manual") close();
   if (document.querySelector(".overlay, .controls-guide[open]")) return;
-  if (e.key === "Enter" && document.activeElement?.tagName !== "BUTTON") props.onNew();
+  if (e.key === "Enter" && document.activeElement?.tagName !== "BUTTON")
+    title.value?.querySelector<HTMLButtonElement>(".title-item")?.click();
 }
 onMounted(() => {
   document.title = "WHITE ALBUM 2 ～closing chapter～";
@@ -92,10 +107,25 @@ onMounted(() => {
     <Startup :src="startup" :first-visit="firstVisit" />
     <div class="menu">
       <button
+        v-if="auto"
+        class="title-item resume"
+        @click="onAuto"
+        @pointerenter="onPrepare(auto.scene)"
+        @focus="onPrepare(auto.scene)"
+      >
+        <span class="title-type"
+          >继续 ·
+          {{
+            auto.scene < "2001" ? "IC" : auto.scene < "3001" ? "CC" : auto.scene < "5000" ? "Coda" : "追加"
+          }}
+          {{ auto.scene }} <small>自动档</small></span
+        >
+      </button>
+      <button
         v-for="(item, i) in items"
         :key="item.name"
         class="title-item"
-        :aria-label="item.name"
+        :aria-label="item.label"
         @click="item.action($event)"
         @pointerenter="i === 0 && onPrepare('1001')"
         @focus="i === 0 && onPrepare('1001')"
@@ -103,15 +133,6 @@ onMounted(() => {
         <span class="title-type" aria-hidden="true">{{ item.label }}</span>
       </button>
       <div class="title-tools">
-        <button
-          v-if="auto"
-          @click="onAuto"
-          aria-label="自动档"
-          @pointerenter="onPrepare(auto.scene)"
-          @focus="onPrepare(auto.scene)"
-        >
-          <svg viewBox="0 0 24 24"><path d="M4 10a8.5 8.5 0 1 1 1 6M4 4v6h6M12 7v5l3 2" /></svg>
-        </button>
         <button aria-label="章节选择" @click="open($event, 'chapter')">
           <svg viewBox="0 0 24 24"><path d="M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5" /></svg>
         </button>
@@ -129,18 +150,14 @@ onMounted(() => {
       :open-manual="() => (panel = 'manual')"
     />
     <ManualView v-else-if="panel === 'manual'" initial-page="thanks" @close="back" />
+    <SaveDialog
+      v-else-if="panel === 'load'"
+      mode="load"
+      title="读档"
+      :library="{ scenes, load: onContinue }"
+      :back="close"
+    />
     <div v-else-if="panel" class="overlay" @click="close" @keydown="trapTab">
-      <div
-        v-if="panel === 'load'"
-        class="panel save-panel"
-        role="dialog"
-        aria-modal="true"
-        aria-label="读档"
-        @click.stop
-      >
-        <h2>读档<button v-focus class="close" @click="close">关闭</button></h2>
-        <SaveLibrary :scenes="scenes" :load="onContinue" />
-      </div>
       <div
         v-if="panel === 'extra'"
         class="panel extras-panel"
@@ -149,7 +166,7 @@ onMounted(() => {
         aria-label="追加短篇"
         @click.stop
       >
-        <h2>追加短篇<button class="close" @click="close">关闭</button></h2>
+        <h2>追加短篇<button data-back class="close" @click="close">关闭</button></h2>
         <div class="exlist">
           <section v-for="book in extraSeries" :key="book.edition" :aria-labelledby="'extra-' + book.edition">
             <div class="extra-edition">{{ book.edition }} 特典</div>
@@ -175,10 +192,11 @@ onMounted(() => {
         aria-label="章节选择"
         @click.stop
       >
-        <h2>章节选择<button class="close" @click="close">关闭</button></h2>
+        <h2>章节选择<button data-back class="close" @click="close">关闭</button></h2>
+        <p v-if="auto">当前进度 · {{ auto.scene }}</p>
         <div class="chapter-options">
           <button v-focus aria-label="IC 篇" @click="onChapter('1001')" @pointerenter="onPrepare('1001')">
-            -introductory chapter-
+            -introductory chapter- {{ flags.includes(0) ? "已通关" : "" }}
           </button>
           <button
             aria-label="CC 篇"
@@ -194,7 +212,7 @@ onMounted(() => {
             @pointerenter="onPrepare('3001')"
             @focus="onPrepare('3001')"
           >
-            -coda-
+            -coda- {{ flags.includes(21) ? "已解锁" : "预览 · 通关标记仅在本路线有效" }}
           </button>
         </div>
       </div>

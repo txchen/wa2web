@@ -56,18 +56,7 @@
 @media (max-width: 580px) {
   .settings-panel .input-scroll { grid-template-columns: minmax(0,1fr); gap: 10px; }
 }
-@media (max-width: 390px) {
-  .settings-panel .row.input-footer {
-    display: grid;
-    grid-template-columns: 5fr 4fr 3fr;
-    gap: 4px;
-  }
-  .settings-panel .row.input-footer button {
-    padding-inline: 1px;
-    font-size: 14px;
-  }
-}
 @media (max-width: 270px) {
   .input-scroll select { width: 62%; }
-  .input-scroll label, .settings-panel .row.input-footer button { font-size: 13px; }
+  .input-scroll label { font-size: 13px; }
 }

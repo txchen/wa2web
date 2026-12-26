@@ -35,5 +35,5 @@ onUnmounted(() => animation?.effect.cancel());
 </script>
 
 <template>
-  <div class="window-plate" ref="plate" aria-hidden="true" />
+  <div class="window-plate" ref="plate" aria-hidden="true"><div class="snow-field" /></div>
 </template>

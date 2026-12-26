@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
-import { defaultInputs } from "../src/core/inputPrefs.ts";
-import { gamepadAction, padSampler, supportsPad } from "../src/input/gamepad.ts";
+import { inputPrefs,defaultInputs } from "../src/core/inputPrefs.ts";
+import {gridMove,spatialMove} from "../src/input/spatial.ts";
+import {pageStep} from "../src/output/ui/pagination.ts";
+import { skipHold,gamepadAction, padSampler, supportsPad } from "../src/input/gamepad.ts";
 
 const pad = (pressed = [], axes = [0, 0], mapping = "standard", count = 17) => ({
   mapping, connected: true, axes,
@@ -62,12 +64,40 @@ assert.deepEqual(action("log"), {type:"openPanel", panel:"history"});
 for (const state of [{hidden:true}, {skip:true}, {auto:true}]) assert.equal(action("cancel", state).type, "advance");
 for (const command of ["confirm", "cancel"]) assert.equal(action(command, {movie:["opening"]}).type, "movieEnded");
 assert.equal(action("skip", {movie:["opening"]}), undefined);
-assert.equal(action("up", {}, {...defaultInputs, enabled:false}).type, "previousPage");
-assert.equal(action("down", {}, {...defaultInputs, swipe:{...defaultInputs.swipe, down:"advance"}}).type, "advance");
+assert.deepEqual(action("up"),{type:"openPanel",panel:"history"});
+assert.equal(action("down"),undefined);
 const choices = [{value:4}, {value:7}, {value:9}];
 assert.deepEqual(action("confirm", {choices, selected:1}), {type:"choose", value:7});
-for (const dir of ["left", "up", "right", "down"]) {
-  const index = ["left", "up"].includes(dir) ? 2 : 1;
-  assert.deepEqual(action(dir, {choices}), {type:"highlight", index, focus:true});
+for(const dir of ["left","right","up"])assert.equal(action(dir,{choices}),undefined)
+assert.deepEqual(action("down",{choices}),{type:"highlight",index:1,focus:true})
+assert.equal(action("down",{choices,selected:2}),undefined)
+const {enabled,keys,swipe}=defaultInputs
+assert.deepEqual(inputPrefs({enabled,keys,swipe}),defaultInputs)
+assert.equal(inputPrefs({...defaultInputs,rightClick:"other"}),null)
+assert.equal(inputPrefs({...defaultInputs,prompts:"other"}),null)
+const {quickLoad,quickSave,...old}=keys
+const legacy=inputPrefs({enabled,swipe,keys:{...old,log:quickLoad,hide:quickSave}})
+assert.equal(legacy.rightClick,"hide");assert.equal(legacy.keys.log,"l");assert.notEqual(legacy.keys.quickSave,"q")
+const hold=skipHold(), state={...reader,skip:false}, toggle=()=>state.skip=!state.skip
+hold.start(0,state,toggle);assert(state.skip)
+hold.release(state,toggle,1);assert(state.skip)
+hold.release(state,toggle,0);assert(!state.skip)
+state.skip=true;hold.start("ctrl",state,toggle);hold.release(state,toggle);assert(state.skip)
+state.skip=false;hold.start("ctrl",state,()=>{});assert.equal(hold.owner,undefined)
+hold.start("ctrl",state,toggle);state.skip=false;hold.release(state,toggle);assert(!state.skip)
+for(const columns of [4,3,2,1]){
+ const cells=Array.from({length:columns*2+1},(_,i)=>({left:i%columns*100,top:Math.floor(i/columns)*80,width:90,height:60}))
+ const items=[...cells].reverse()
+ const last=cells[columns-1]
+ assert.equal(gridMove(items,last,"right"),undefined)
+ assert.equal(gridMove(items,last,"down"),cells[columns*2-1])
+ assert.equal(gridMove(items,items[0],"up",last.left+45),cells[columns*2-1])
 }
+const row=[0,1,2].map(i=>({left:i*60,top:0,width:40,height:40,disabled:i===1}))
+assert.equal(gridMove(row,row[0],"right"),row[2])
+assert.equal(spatialMove(row,row[2],"down"),undefined)
+const below={...row[0],top:90}
+assert.equal(spatialMove([{...below,top:42,left:41},below],row[0],"down"),below)
+assert.equal(pageStep(128,60,[]),120)
+assert.equal(pageStep(128,60,[{top:10,bottom:50},{top:72,bottom:132}]),72)
 console.log("Gamepad mapping, rest/chord guards, hysteresis, repeat timing and semantic actions passed");

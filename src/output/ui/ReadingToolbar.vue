@@ -41,10 +41,11 @@ watchPostEffect((cleanup) => {
           : gutter >= right + 44 + 4 && room >= 5 * 44
             ? "rail"
             : "fold";
+    if (layout.value !== next) open.value = false;
+    stage.dataset.layout = next;
     layout.value = next;
     const usable = w - Math.max(14, safe("right")) - Math.max(8, safe("left"));
     wide.value = next !== "rail" && w >= 540 && usable >= 10 * 44;
-    open.value = false;
   };
   update();
   const resize = new ResizeObserver(update);
@@ -63,7 +64,6 @@ watchPostEffect((cleanup) => {
   if (!folded.value) return;
   const bar = toolbar.value!;
   const panel = props.dialogue ? bar.parentElement!.querySelector<HTMLElement>(".dialogue") : null;
-  // The speaker, font size and number of lines can all move the top edge.
   const position = () => bar.style.setProperty("--fold-top", panel ? panel.offsetTop - 48 + "px" : "8px");
   position();
   const resize = new ResizeObserver(position);
@@ -82,28 +82,6 @@ watchPostEffect((cleanup) => {
   };
   window.addEventListener("keydown", close, true);
   cleanup(() => window.removeEventListener("keydown", close, true));
-});
-
-watchPostEffect((cleanup) => {
-  if (layout.value !== "desktop" || props.hidden) return;
-  const bar = toolbar.value!,
-    stage = bar.parentElement!;
-  // The original brightens the strip in the bottom 56 of 720 pixels.
-  // Leave all clicks outside the actual buttons available for reading.
-  const move = (e: PointerEvent) => {
-    if (e.pointerType !== "mouse") return;
-    const r = bar.getBoundingClientRect();
-    const band = Math.min(stage.clientWidth / 1280, stage.clientHeight / 720) * 56;
-    bar.toggleAttribute("data-near", e.clientY >= r.bottom - band && e.clientY <= r.bottom);
-  };
-  const leave = () => bar.removeAttribute("data-near");
-  stage.addEventListener("pointermove", move);
-  stage.addEventListener("pointerleave", leave);
-  cleanup(() => {
-    leave();
-    stage.removeEventListener("pointermove", move);
-    stage.removeEventListener("pointerleave", leave);
-  });
 });
 </script>
 

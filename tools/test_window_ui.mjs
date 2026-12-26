@@ -65,7 +65,7 @@ try {
       return [paragraph+1===paragraphs,truncated,layer.classList.contains("novel-page"),
         layer.classList.contains("classic-window")];
     });
-    assert.deepEqual(status,[true,false,novel,style==="classic"]);
+    assert.deepEqual(status,[true,false,novel,false]);
   };
 
   // Observe the DOM and pixels independently from the Runner. No fake clock:

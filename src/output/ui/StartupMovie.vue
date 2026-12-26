@@ -136,7 +136,7 @@ function toggleMute() {
       failed ? "影片载入失败，仍可返回标题。" : "无法保存播放偏好。"
     }}</span>
     <nav aria-label="影片控制">
-      <button v-focus @click="close">返回标题</button>
+      <button data-back v-focus @click="close">返回标题</button>
       <template v-if="!failed && !ended">
         <button @click="playback">{{ paused ? "继续播放" : "暂停" }}</button>
         <button @click="toggleMute">{{ muted ? "开启声音" : "静音" }}</button>

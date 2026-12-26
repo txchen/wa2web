@@ -133,13 +133,14 @@
   flex:none;
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
-  border: none;
-  border-radius: 50%;
+  min-width: 60px;
+  height: 56px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
   padding: 0;
   color: #f1faff;
-  background: none;
+  background: var(--glass);
+  backdrop-filter: blur(8px);
 }
 .title-tools button:is(:hover,:focus-visible) { background: #09598388; color: #ffec99; }
 .title-tools svg {
@@ -312,3 +313,6 @@
   .port-credits header { padding-block: 3px; }
   .port-body { padding-block: 10px; }
 }
+.title-tools button::after {content:attr(aria-label);font-size:12px;white-space:nowrap;text-shadow:0 1px 3px #000;}
+.title-wrap .resume small {font-size:.56em;color:#ffeca8;}
+.title-wrap:has(.resume) {--logo:min(86vw,94dvh)}

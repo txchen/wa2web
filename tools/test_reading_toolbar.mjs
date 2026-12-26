@@ -69,7 +69,7 @@ async function check(engine) {
       const {width,height}=page.viewportSize(),msg=JSON.stringify({width,height,actual});
       assert(!actual.face && actual.hits && !actual.overlap,msg);
       assert.equal(actual.layout,layout,msg);
-      assert(actual.alpha>0 && actual.alpha<1,msg);
+      assert(actual.alpha===1,msg);
       if(layout==="rail") assert(actual.left>=(width+height*16/9)/2-.1 && actual.count===5,msg);
       if(layout==="desktop") assert(actual.top>=height*.72 && actual.count===9,msg);
       if(layout==="fold") assert.equal(actual.count,expanded?(width>=540?10:6):1,msg);

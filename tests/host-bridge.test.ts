@@ -126,7 +126,7 @@ describe("hostBridge storage events & window.__WA2_PROFILE__", () => {
 
     const save = await makeRealSave("1001");
     writeSave(2, save);
-    saveSettings({ ...DEFAULT_SETTINGS, textSize: 115, windowStyle: "classic" });
+    saveSettings({ ...DEFAULT_SETTINGS, textSize: 115 });
     unlock([0, 21]);
     localStorage.setItem("wa2.read.1001", "AQ==");
     localStorage.setItem("wa2.preload.slowUntil", "999999");

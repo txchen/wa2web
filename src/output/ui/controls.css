@@ -55,8 +55,10 @@
 @container (max-width: 460px) {
   .controls-guide dl > div { grid-template-columns: 1fr; gap: 2px; }
 }
-.using-pad :where(button, input, select, summary, a, [tabindex]):focus {
-  outline: 2px solid #b2dcff;
-  outline-offset: 2px;
-  box-shadow: inset 0 0 0 1px #b2dcff;
+.pad-hint {display:none}
+.using-pad .pad-hint:not(:empty) {
+ display:block; position:fixed; top:max(6px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+ z-index:20; background:var(--night); color:var(--ink);font:14px/22px sans-serif;
+ border-radius:16px; padding:2px 12px; pointer-events:none;white-space:nowrap
 }
+select[data-editing] {background:var(--selected)}

@@ -73,7 +73,7 @@ function loaded(e: Event) {
         <select data-pad-tabs aria-label="手册目录" ref="index" v-model="page">
           <option v-for="[id, title] in pages" :key="id" :value="id">{{ title }}</option>
         </select>
-        <button ref="close" v-focus @click="onClose">关闭</button>
+        <button data-back ref="close" v-focus @click="onClose">关闭</button>
       </header>
       <iframe :key="page" title="手册正文" :src="'manual/' + page + '.htm'" @load="loaded" />
     </div>

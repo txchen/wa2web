@@ -1,8 +1,4 @@
 .load-indicator {
-  position: fixed;
-  z-index: 8;
-  top: max(10px, var(--safe-top));
-  left: max(10px, var(--safe-left));
   pointer-events: none;
   display: grid;
   justify-items: start;
@@ -45,3 +41,9 @@
   .load-spin { animation: load-spin 1.1s linear infinite; }
 }
 @keyframes load-spin { to { transform: rotate(270deg); } }
+.notices,.write-error {
+ position:fixed;z-index:8;top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));
+ display:grid;gap:8px;max-width:min(360px,100vw - 16px);max-height:40dvh;overflow:auto;pointer-events:none
+}
+.notices button,.write-error button{pointer-events:auto;min-height:44px;}
+.notices [role=alert],.write-error {background:var(--night);color:var(--danger);padding:4px 12px}

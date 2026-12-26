@@ -79,6 +79,9 @@ async function check(browser) {
     await open(true);
     assert.equal(await rows.last().getAttribute("data-seen"),"true");
     await page.keyboard.press("ArrowUp");
+    assert.equal(await rows.first().getAttribute("data-highlighted"),"true","navigation stops at the first choice");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
     for(const size of screens) await inspect(size);
     // Allow deliberate touch scrolling back to an earlier choice.
     await inspect([320,200]);
@@ -90,7 +93,9 @@ async function check(browser) {
     // too. In contrast, rotating the screen cannot change that selection.
     await page.setViewportSize({width:844,height:390});
     await open(true);
-    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    assert.equal(await rows.last().getAttribute("data-highlighted"),"true");
     const box=await rows.nth(1).boundingBox();
     await page.mouse.move(0,0);
     await page.mouse.move(box.x+box.width/2,box.y+box.height/2);

@@ -62,19 +62,19 @@ try {
   console.log("reload",initial.idx,before.idx,after.idx);
   await btn(p,"菜单").click();
   await btn(p,"存档").click();
-  await btn(p,"存").click();
-  assert.equal(await p.locator(".toast").innerText(),"已存档");
+  await p.locator(".primary").first().click();
+  assert.match(await p.locator(".save-notice").innerText(),/已存档/);await p.locator(".save-more").first().click();
   const downloaded=p.waitForEvent("download");
   await btn(p,"导出").click();
   const file=await downloaded;
-  const data=JSON.parse(readFileSync(await file.path(),"utf8"));
+  await p.keyboard.press("Escape");const data=JSON.parse(readFileSync(await file.path(),"utf8"));
   assert.equal(data.save.idx,before.idx);
   await p.keyboard.press("Escape");
   await p.keyboard.press("Escape");
   await p.keyboard.press("Space");
   await p.keyboard.press("b");
   const count=await p.locator(".history-line").count();
-  await p.locator(".rewind").nth(1).click();
+  await p.locator(".rewind").nth(1).click();await btn(p,"确认回退").click();
   await p.waitForFunction(idx=>window.__wa2.idx===idx,before.idx);
   await p.keyboard.press("b");
   assert.equal(await p.locator(".history-line").count(),count-1);
@@ -88,14 +88,26 @@ try {
       set.call(this,k,v);
     };
   });
-  await p.getByRole("button",{name:"存",exact:true}).nth(1).click();
-  await p.locator(".toast",{hasText:"存档失败"}).waitFor();
+  await p.locator(".primary").nth(1).click();
+  await p.locator(".save-library [role=alert]",{hasText:"存档失败"}).waitFor();
   assert.equal(await p.evaluate(()=>localStorage.getItem("wa2.save.1")),null);
   console.log("rollback, slot export and quota failure passed");
   const phone=await page(true);
   await phone.goto(base);
+  await btn(phone,"读档").waitFor();
+  assert.equal(await phone.locator(".resume").count(),0);
+  await phone.evaluate(blob=>{
+    localStorage.setItem("wa2.save.auto",JSON.stringify(blob));
+    window.dispatchEvent(new Event("wa2:storage-change"));
+  },before);
+  await phone.locator(".resume").waitFor();
+  await phone.evaluate(()=>{
+    localStorage.removeItem("wa2.save.auto");
+    window.dispatchEvent(new Event("wa2:storage-change"));
+  });
+  await phone.locator(".resume").waitFor({state:"detached"});
   await btn(phone,"读档").tap();
-  const input=phone.locator('input[type="file"]');
+  await btn(phone,"导入与备份").tap();const input=phone.locator('input[type="file"]');
   await input.setInputFiles({name:"invalid.json",mimeType:"application/json",buffer:Buffer.from("{}")});
   await phone.getByRole("alert").waitFor();
   assert.equal(await save(phone),null);
@@ -129,7 +141,7 @@ try {
   }
   await phone.setViewportSize({width:390,height:844});
   await btn(phone,"自动与备份").tap();
-  await phone.locator(".save-row").nth(1).getByRole("button",{name:"读",exact:true}).tap();
+  await phone.locator(".save-row").nth(1).locator(".primary").tap();await btn(phone,"确认载入").tap();
   await phone.waitForFunction(()=>window.__wa2?.choices===3 && window.__wa2.scene==="2019");
   assert.deepEqual((await save(phone)).route,route);
   assert.deepEqual((await save(phone)).camera,{x:0,y:100,zoom:1.5});

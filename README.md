@@ -5,7 +5,7 @@
 
 Forked from [CharAznable98/white-album-2-web](https://github.com/CharAznable98/white-album-2-web).
 
-支持桌面端、移动端与全程游戏手柄游玩，完整收录 IC、CC、Coda、追加故事与两部特典电子小说。本地版本提供简体中文文本并保留原版全程语音，可在「系统设置」中自定义字号、字体、窗口样式与分角色音量。
+支持桌面端、移动端与全程游戏手柄游玩，完整收录 IC、CC、Coda、追加故事与两部特典电子小说。本地版本提供简体中文文本并保留原版全程语音，可在「系统设置」中自定义字号、字体、对白不透明度与分角色音量。
 
 ## 与原版的主要区别
 
@@ -38,9 +38,9 @@ Forked from [CharAznable98/white-album-2-web](https://github.com/CharAznable98/w
 
 | 操作 | 电脑 | 手机 |
 | --- | --- | --- |
-| 继续阅读 | 单击或按空格 | 轻触画面 |
-| 查看历史 | 右键或滚轮上滚 | 上滑 |
-| 隐藏对白 | H | 下滑 |
+| 继续阅读 | 单击、下滚或按空格 | 轻触画面 |
+| 查看历史 | B 或滚轮上滚 | 上滑 |
+| 隐藏对白 | 右键或 H | 下滑 |
 | 打开菜单 | Esc | 点「菜单」 |
 | 全屏 | F | 「菜单」→「全屏」 |
 
@@ -50,7 +50,7 @@ Forked from [CharAznable98/white-album-2-web](https://github.com/CharAznable98/w
 
 存档保存在当前浏览器中。请用同一浏览器打开原来的网址继续游玩。
 
-换设备或清除浏览器数据前，可在标题页选择「继续游戏」→「跨设备备份与恢复」→「导出全部进度」。在新设备上从同一位置选择「导入整包」。**导入会覆盖当前浏览器中的游戏进度。**
+换设备或清除浏览器数据前，可在标题页选择「读档」→「导入与备份」→「跨设备备份与恢复」→「导出全部进度」。在新设备上从同一位置选择「导入整包」。**导入会覆盖当前浏览器中的游戏进度。**
 
 ## 架构与测试
 
@@ -74,6 +74,10 @@ Forked from [CharAznable98/white-album-2-web](https://github.com/CharAznable98/w
 - 直接编辑 `public/data/scripts/root/*.txt`（文本）或 `public/data/scenario/*.json`（场景指令），[更新清单](docs/FLOW.md#修改剧本)后运行 `node tools/check_scenes.mjs` 和 `npm run test:story`。
 - `npm run check` 检查格式、代码规范与 Vue 类型；`npm run fmt` 格式化代码。
 - `npm run build` 生成常规 `dist/`；`npm run dist:pack` 生成分块压缩部署包（可加 `--dry-run` 或 `--sample`）。
+
+## Reader controls
+
+Right-click hides or restores the dialogue and HUD. The Controls tab can map it to Menu. Wheel up opens history and wheel down advances. Hold Ctrl or the right bumper to skip with unread protection. The left bumper toggles Auto. The HUD and menu retain toggle actions. South always confirms and East backs out. Xbox, PlayStation, Switch and positional prompts change labels only. D-pad Down enters the HUD. In the library, West opens details, bumpers change categories and triggers change pages. Continue resumes Auto. Load opens the latest manual page.
 
 ## Asset Overlay Workflow
 

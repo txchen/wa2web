@@ -26,7 +26,7 @@ async function page(browser,scene="2003") {
   await p.goto(previous);
   await p.goto(scene?base+"#scene="+scene:base);
   if(scene) await waitLine(p,scene);
-  else await p.getByRole("button",{name:"新游戏",exact:true}).waitFor();
+  else await p.getByRole("button",{name:"开始游戏",exact:true}).waitFor();
   return p;
 }
 
@@ -36,8 +36,8 @@ async function nested(browser) {
     history.replaceState({...history.state,foreign:12,__wa2Choice:"test"},"");
     return {length:history.length,idx:window.__wa2.idx};
   });
-  for(const name of ["菜单","设定","手势与按键"]) await tap(p,name);
-  await p.locator(".input-scroll").waitFor();
+  for(const name of ["菜单","设定","分角色音量"]) {if(name==="分角色音量")await p.getByRole("tab",{name:"声音"}).tap();await tap(p,name)}
+  await p.locator("#voice-role-0, [id^=voice-role-]").first().waitFor();
   await p.setViewportSize({width:844,height:390});
   await p.goBack();
   await p.locator(".settings-scroll").waitFor();
@@ -112,11 +112,10 @@ async function saved(browser) {
   const row=p.locator('.save-row[data-slot="0"]');
   const more=row.locator(".save-more");
   await more.tap();
-  assert.equal(await more.getAttribute("aria-expanded"),"true");
-  await row.locator('[data-action="note"]').tap();
-  await row.locator("input").waitFor();
+  await tap(p,"备注");
+  await p.locator(".save-edit input").waitFor();
   await p.goBack();
-  await row.locator("input").waitFor({state:"hidden"});
+  await p.locator(".save-edit input").waitFor({state:"hidden"});
   await row.locator('[data-action="load"]').tap();
   await waitLine(p,"1008");
   await waitClear(p);
@@ -171,6 +170,7 @@ async function pendingLoad(browser) {
   await tap(p,"菜单");
   await tap(p,"读档");
   await p.locator('.save-row[data-slot="0"] [data-action="load"]').tap();
+  await tap(p,"确认载入");
   await p.waitForFunction(()=>!!window.deliverBack);
   resume();
   await waitLine(p,"1008");

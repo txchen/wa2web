@@ -6,7 +6,7 @@ import { previewFast } from "./preview_fast.mjs";
 const server=process.env.BASE?null:await previewFast(0);
 const base=process.env.BASE??server.resolvedUrls.local[0];
 const errors=[];
-const desktop=[[1280,720],[1280,800],[1920,1080],[2560,1080],[900,550]];
+const desktop=[[1280,720],[1280,800],[1920,1080],[2560,1080],[960,600]];
 const sizes=[[196,422],[240,320],[320,160],[320,568],[390,844],[568,320],[844,390],[768,1024],[1280,720]];
 const approx=(actual,expected,tolerance=.08)=>assert(Math.abs(actual-expected)<=tolerance,actual+" vs "+expected);
 const button=(p,name)=>p.getByRole("button",{name,exact:true}).last();
@@ -24,13 +24,11 @@ const page=async browser=>{
 
 async function plateStyle(el,level) {
   const style=await el.evaluate(el=>{
-    const fill=getComputedStyle(el,"::before"), trim=getComputedStyle(el,"::after");
-    return [fill.backgroundImage,Number(fill.opacity),trim.backgroundImage,Number(trim.opacity)];
-  });
-  assert(style[0].includes(new URL("assets/bgs/root/sys_00001.png",base).href));
-  assert(style[2].includes(new URL("assets/bgs/root/sys_00000.png",base).href));
-  approx(style[1],Math.min(1,207/255*level/90),.00001);
-  assert.equal(style[3],1);
+    const field=el.querySelector(".snow-field")
+    return [getComputedStyle(field).backgroundImage+getComputedStyle(field,"::before").backgroundImage,Number(getComputedStyle(field).opacity)]
+  })
+  for(const id of ["00001","00000"])assert(style[0].includes(new URL("assets/bgs/root/sys_"+id+".png",base).href))
+  approx(style[1],level/100,.00001)
 }
 
 async function geometry(p) {
@@ -41,11 +39,11 @@ async function geometry(p) {
     const rect=await p.locator(".dialogue .window-plate").boundingBox();
     const text=await p.locator(".dialogue-body").boundingBox();
     approx(rect.x,(w-1280*k)/2+16*k);
-    approx(rect.y,(h-720*k)/2+496*k);
+    const height=Math.max(176,208*k);approx(rect.y,h-(h-720*k)/2-Math.max(44,48*k)-4-height);
     approx(rect.width,1248*k);
-    approx(rect.height,208*k);
-    approx(text.x,rect.x+258*k);
-    approx(text.y,rect.y+40*k);
+    approx(rect.height,height);
+    approx(text.x,rect.x+.15*rect.width);
+    approx(text.y,rect.y+.12*height);
   }
 }
 
@@ -68,11 +66,10 @@ async function preferences(browser) {
     // Wait for the browser to finish that traversal before forcing reload.
     await p.waitForFunction(()=>!history.state?.__wa2Back && !document.querySelector(".overlay"));
   };
-  const plate=p.locator(".dialogue .window-plate");
-  const preview=p.locator(".reading-preview .window-plate");
+  const plate=p.locator(".app > .stage .dialogue .window-plate");
+  const preview=p.locator(".replica .window-plate");
   await open();
-  assert.equal(await button(p,"现代").getAttribute("aria-pressed"),"true");
-  await button(p,"原版").tap();
+  assert.equal(await button(p,"现代").count(),0);
   const alpha=p.getByRole("slider",{name:"不透明度"});
   for (const [key,level] of [[null,90],["Home",40],["End",100],["ArrowLeft",95],["ArrowLeft",90]]) {
     if (key) await alpha.press(key);
@@ -83,10 +80,10 @@ async function preferences(browser) {
   assert.equal(await p.evaluate(()=>window.__wa2.idx),original);
   assert.equal(loaded.size,2);
   await p.reload();
-  await p.waitForSelector(".classic-window .dialogue.revealed");
+  await p.waitForSelector(".dialogue.revealed");
   await geometry(p);
   await open();
-  await button(p,"恢复默认").tap();
+  await button(p,"恢复本页默认").tap(); await button(p,"确认恢复").tap();
   assert.equal(await p.locator(".classic-window").count(),0);
   await close();
   await p.evaluate(()=>localStorage.setItem("wa2.settings",JSON.stringify({windowStyle:"invalid"})));
@@ -104,12 +101,12 @@ async function enlarged(browser) {
   })));
   for(const scene of ["2003","5000"]) {
     await p.goto(base+"?classic="+scene+"#scene="+scene);
-    await p.waitForSelector(".classic-window .dialogue.revealed");
+    await p.waitForSelector(".dialogue.revealed");
     for(const size of sizes) {
       await resize(p,size);
       const actual=await p.locator(".dialogue").evaluate(article=>{
         const rect=article.querySelector(".window-plate").getBoundingClientRect();
-        const color=getComputedStyle(article.querySelector(".window-plate")).backgroundColor;
+        const color=getComputedStyle(article.querySelector(".snow-field")).opacity;
         const text=article.querySelector(".dialogue-body");
         const issues=[];
         for(const el of article.querySelectorAll(".dialogue-body,.dialogue-replay")) {
@@ -124,7 +121,7 @@ async function enlarged(browser) {
       assert.deepEqual(actual.issues,[],scene+" "+size.join("x"));
       if (scene==="5000") {
         assert.deepEqual(actual.box,[0,0,...size]);
-        assert.match(actual.color,/^rgba\(0, 0, 0, 0\.52/);
+        approx(Number(actual.color),.9);
       } else await plateStyle(p.locator(".dialogue .window-plate"),90);
     }
   }

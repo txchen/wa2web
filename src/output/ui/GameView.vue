@@ -97,6 +97,7 @@ const frameImages = new FrameImages();
 let firstRestore: { runner: Runner; local?: ReturnType<typeof quickScenery> | null } | undefined;
 let redraw = true;
 const motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+const errors = ref<string[]>([]);
 const toast = ref<string | null>(null);
 const isFs = ref(false);
 const prefs = useInputPrefs();
@@ -134,8 +135,10 @@ function createSession(): GameSession {
         redraw = true;
         triggerRef(state);
       },
-      toast: (message) => {
-        toast.value = message;
+      toast: (message, error) => {
+        if (error) {
+          if (!errors.value.includes(message)) errors.value.push(message);
+        } else toast.value = message;
       },
       exit: () => props.onExit(),
       closeMenu: () => {
@@ -318,14 +321,7 @@ const {
   sample,
   field,
   active: portrait,
-} = usePortrait(
-  canvasRef,
-  () =>
-    !state.value.hidden &&
-    props.settings.windowStyle === "modern" &&
-    dateScene.value < "5000" &&
-    !state.value.movie,
-);
+} = usePortrait(canvasRef, () => !state.value.hidden && dateScene.value < "5000" && !state.value.movie);
 const onMovieBuffered = (ready: boolean, remainingMs?: number) =>
   preload.buffered(session, ready, remainingMs);
 function draw() {
@@ -491,12 +487,12 @@ function startLoop() {
       session.loading ||
       document.hidden ||
       !!session.panel ||
-      !!document.querySelector(".overlay, .controls-guide[open]");
+      !!document.querySelector(".overlay,dialog[open],.topbar:focus-within");
     if (!document.hidden) {
       const before = session.stageTime;
       session.tick(dt, {
         paused,
-        readingBlocked: !!document.querySelector(".overlay,dialog[open]"),
+        readingBlocked: !!document.querySelector(".overlay,dialog[open],.topbar:focus-within"),
         ensemblePending: audio.waitingForEnsemble,
         concertPending: audio.waitingForConcert,
         animateLayers: !!stage?.hasLayers && !redraw,
@@ -602,7 +598,7 @@ watch(toast, (message, _, cleanup) => {
   if (!message) return;
   const timer = setTimeout(() => {
     toast.value = null;
-  }, 1400);
+  }, 3000);
   cleanup(() => clearTimeout(timer));
 });
 const openMenu = (panel: Panel = "menu") => dispatch({ type: "openPanel", panel });
@@ -625,6 +621,18 @@ function tool(e: MouseEvent, type: "quickSave" | "quickLoad" | "toggleAuto" | "t
   (e.currentTarget as HTMLButtonElement).blur();
   dispatch({ type });
 }
+defineExpose({
+  preview() {
+    const stage = canvasRef.value?.parentElement;
+    const frame = stage?.querySelector<HTMLElement>(".dialogue.revealed:not(.window-only)");
+    return {
+      canvas: canvasRef.value,
+      novel: !!stage?.querySelector(".novel-page"),
+      frame,
+      scroll: frame?.querySelector(".dialogue-body")?.scrollTop ?? 0,
+    };
+  },
+});
 </script>
 
 <template>
@@ -637,7 +645,13 @@ function tool(e: MouseEvent, type: "quickSave" | "quickLoad" | "toggleAuto" | "t
     "
   >
     <SceneStatus v-if="request" :request="request" :exit="onExit" />
-    <LoadIndicator :hidden="!!request || !!menuEntry || !!backlog || !!state.endCard || skip" />
+    <aside class="notices">
+      <LoadIndicator :hidden="!!request || !!menuEntry || !!backlog || !!state.endCard || skip" />
+      <div v-for="message in errors" :key="message" role="alert" class="load-row">
+        {{ message }}<button @click="errors.splice(errors.indexOf(message), 1)">关闭</button>
+      </div>
+      <div v-if="toast && !backlog" role="status" class="toast load-row">{{ toast }}</div>
+    </aside>
     <canvas
       ref="canvasRef"
       :width="W * DPR"
@@ -674,6 +688,9 @@ function tool(e: MouseEvent, type: "quickSave" | "quickLoad" | "toggleAuto" | "t
       @buffered="onMovieBuffered"
       @finish="dispatch({ type: 'movieEnded' })"
     />
+    <div class="mode-badge" v-if="(state.auto || skip) && !state.hidden && !menuEntry && !backlog">
+      {{ skip ? "跳过中 · " + (settings.skipUnread ? "全部" : "既读") : "自动中" }}
+    </div>
     <ReadingToolbar
       :hidden="state.hidden || !!menuEntry || !!backlog || !!state.endCard || !!interlude || !!videoUrl"
       :dialogue="!!(state.line || state.held) && !state.choices.length"
@@ -756,7 +773,7 @@ function tool(e: MouseEvent, type: "quickSave" | "quickLoad" | "toggleAuto" | "t
       :close="closeMenu"
       :scenes="manifest.scripts.root"
       :current="state.currentStop"
-      :save="(slot) => dispatch({ type: 'save', slot })"
+      :save="(slot) => dispatch({ type: 'save', slot }) === true"
       :load="(blob) => dispatch({ type: 'restoreSave', blob })"
       :quick="quick"
       :settings="onSettings"
@@ -784,6 +801,5 @@ function tool(e: MouseEvent, type: "quickSave" | "quickLoad" | "toggleAuto" | "t
     <div v-if="state.endCard" class="endcard" role="status" @pointerdown="onExit()" title="点击返回标题">
       <b>～ {{ state.endCard }} ～</b>
     </div>
-    <div v-if="toast && !backlog" role="status" class="toast">{{ toast }}</div>
   </div>
 </template>

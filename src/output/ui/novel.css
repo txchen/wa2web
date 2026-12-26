@@ -6,11 +6,6 @@
   padding-bottom: clamp(25px, 4vh, 44px);
   border: 1px solid transparent;
 }
-.novel-page:not(.classic-window) .window-plate {
-  background: linear-gradient(125deg,rgba(8,20,41,var(--dialog-start)),rgba(8,22,43,var(--dialog-end)));
-  border: 1px solid #9fbbdc50;
-  box-shadow: inset 0 1px #dcecfe12, 0 8px 42px #02071455;
-}
 .novel-heading {
   display: flex;
   flex-shrink: 0;
@@ -48,11 +43,6 @@
 .novel-page .dialogue-body > div > span:has(~ .current-fragment) { color: #d6e6f7; }
 .novel-page .dialogue-cue { right: 24px; bottom: 16px; }
 @media (orientation: portrait) {
-  .novel-page:not(.classic-window) .window-plate {
-    background: none;
-    border: none;
-    box-shadow: none;
-  }
   .novel-page .dialogue {
     border: none;
     border-radius: 0;

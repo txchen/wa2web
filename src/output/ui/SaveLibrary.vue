@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch, watchPostEffect, onUnmounted, nextTick } from "vue";
+import { computed, ref, shallowRef, watch, onMounted, onUnmounted, nextTick } from "vue";
 import type { LibraryProps } from "./saveLibraryProps";
+import { vModal } from "./modal";
 import SaveSummary from "./SaveSummary.vue";
 import SaveScenery from "./SaveScenery.vue";
 import {
@@ -33,8 +34,8 @@ import "./saves.css";
 import JourneyMap from "./JourneyMap.vue";
 import ProfileTransfer from "./ProfileTransfer.vue";
 
-type Tab = "manual" | "auto" | "journey" | "deleted";
-type Edit = { slot: number; target: SaveBlob; action: "note" | "remove" | "overwrite" };
+type Tab = "manual" | "quick" | "auto" | "journey" | "deleted";
+type Edit = { slot: number; target: SaveBlob; action: "note" | "remove" | "overwrite" | "more" | "load" };
 
 function download(blob: SaveBlob) {
   const link = document.createElement("a");
@@ -105,10 +106,11 @@ function followSlot(list: HTMLElement) {
   };
 }
 
-const props = defineProps<LibraryProps>();
+const props = defineProps<LibraryProps & { title: string; back: () => void }>();
 const input = shallowRef<HTMLInputElement>();
 const pager = shallowRef<HTMLSelectElement>();
 const list = shallowRef<HTMLElement>();
+const scroll = shallowRef<HTMLElement>();
 const manifest = shallowRef<Manifest>();
 const preview = shallowRef<SaveBlob | null>(null);
 const error = ref(""),
@@ -116,48 +118,65 @@ const error = ref(""),
   checking = ref(false);
 const tab = ref<Tab>(props.mode === "journey" ? "journey" : "manual");
 const page = ref(0);
-const expanded = ref<number | null>(null);
+const transfer = ref(false);
 const edit = shallowRef<Edit | null>(null);
 const note = ref("");
 const index = shallowRef(pages());
 const removed = shallowRef(deletedSaves());
-const quickSlot = shallowRef(props.mode ? null : readQuick());
+const quickSlot = shallowRef(readQuick());
 const recent = computed(() => index.value.recent);
 function refresh() {
   index.value = pages();
   removed.value = deletedSaves();
-  quickSlot.value = props.mode ? null : readQuick();
+  quickSlot.value = readQuick();
 }
 const canWrite = computed(() => tab.value === "manual" && !!props.save && props.mode !== "load");
-const browse = computed(() => tab.value === "manual" && !canWrite.value);
+const tabs = {
+  manual: "手动存档",
+  quick: "快速",
+  auto: "自动与备份",
+  deleted: "最近删除",
+  journey: "路线图",
+};
+if (!canWrite.value && recent.value) page.value = Math.floor(recent.value.slot / PAGE_SIZE);
+onMounted(() =>
+  nextTick(() => {
+    const cards = list.value?.querySelectorAll<HTMLButtonElement>(".primary:enabled");
+    const first = list.value?.querySelector<HTMLButtonElement>(
+      canWrite.value ? ".primary.vacant" : ".primary.latest",
+    );
+    (first ?? cards?.[0] ?? list.value?.querySelector<HTMLButtonElement>("[aria-pressed=true]"))?.focus();
+  }),
+);
 const slots = computed(() => {
   const first = page.value * PAGE_SIZE;
   // refresh() rebuilds the index after local writes and cross-tab changes.
   void index.value;
   if (tab.value === "manual") return Array.from({ length: PAGE_SIZE }, (_, i) => readSave(first + i));
+  if (tab.value === "quick") return [quickSlot.value];
   if (tab.value === "auto") return [readAuto(), ...checkpoints()];
   return removed.value.map((row) => row.save);
 });
 const rows = computed(() =>
   slots.value.map((blob, i) => {
     const slot = page.value * PAGE_SIZE + i;
-    const editing = tab.value === "manual" && edit.value?.slot === slot ? edit.value : null;
-    const compact = browse.value && expanded.value !== slot;
     const title =
-      tab.value === "manual"
-        ? "存档 " + (slot + 1)
-        : tab.value === "deleted"
-          ? "原存档 " + (removed.value[i].slot + 1)
-          : i === 0
-            ? "自动档"
-            : "备份 " + i;
-    return { slot, blob, title, editing, compact };
+      tab.value === "quick"
+        ? "快速存档"
+        : tab.value === "manual"
+          ? "存档 " + String(slot + 1).padStart(2, "0")
+          : tab.value === "deleted"
+            ? "原存档 " + (removed.value[i].slot + 1)
+            : i === 0
+              ? "自动档"
+              : "备份 " + i;
+    return { slot, blob, title };
   }),
 );
 watch(
-  [list, tab, page, index, edit],
+  [scroll, tab, page, index, edit],
   (_, __, cleanup) => {
-    if (list.value && tab.value !== "journey") cleanup(followSlot(list.value));
+    if (scroll.value && tab.value !== "journey") cleanup(followSlot(scroll.value));
   },
   { flush: "post" },
 );
@@ -168,14 +187,13 @@ function reset() {
 }
 function selectTab(next: Tab) {
   reset();
-  expanded.value = null;
   tab.value = next;
 }
 function go(n: number) {
   reset();
-  expanded.value = null;
   page.value = Math.min(PAGE_COUNT - 1, Math.max(0, n));
-  if (n <= 0 || n >= PAGE_COUNT - 1) pager.value?.focus();
+  const old = document.activeElement?.closest<HTMLElement>("[data-slot]")?.dataset.slot;
+  if (old) focusSlot(page.value * PAGE_SIZE + (Number(old) % PAGE_SIZE));
 }
 watch(
   [error, index],
@@ -191,7 +209,6 @@ void loadManifest()
   .catch(() => {});
 function changed() {
   edit.value = null;
-  expanded.value = null;
   notice.value = "其他标签页已更新存档。";
   refresh();
 }
@@ -224,13 +241,17 @@ async function selectFile(file: File) {
 // The editor may still own focus when an action schedules the row update.
 let focusFrame = 0;
 onUnmounted(() => cancelAnimationFrame(focusFrame));
-function focusSlot(slot: number, action: Edit["action"] | "load" = "load") {
+function focusSlot(slot: number) {
   cancelAnimationFrame(focusFrame);
   focusFrame = requestAnimationFrame(() => {
     const row = list.value?.querySelector<HTMLElement>('[data-slot="' + slot + '"]');
     // A long note can be taller than the viewport. Return to its actual
     // control so the next direction key stays at this slot.
-    (row?.querySelector<HTMLButtonElement>('[data-action="' + action + '"]:enabled') ?? row)?.focus();
+    (
+      row?.querySelector<HTMLButtonElement>(".primary:enabled") ??
+      list.value?.querySelector<HTMLButtonElement>(".primary:enabled") ??
+      pager.value
+    )?.focus();
   });
 }
 function run(action: () => void) {
@@ -247,8 +268,9 @@ function run(action: () => void) {
 function saveHere(slot: number, target: SaveBlob | null) {
   run(() => {
     if (!matchesSlot(slot, target)) throw new Error("存档已变更，请重新选择。");
-    props.save?.(slot);
-    if (target) focusSlot(slot, "overwrite");
+    if (!props.save?.(slot)) throw new Error("存档失败，请检查存储空间或权限。");
+    notice.value = "已存档 " + (slot + 1);
+    if (target) focusSlot(slot);
   });
 }
 function begin(slot: number, target: SaveBlob, action: Edit["action"]) {
@@ -257,23 +279,9 @@ function begin(slot: number, target: SaveBlob, action: Edit["action"]) {
   edit.value = { slot, target, action };
 }
 function cancel(slot: number) {
-  focusSlot(slot, edit.value?.action);
+  focusSlot(slot);
   reset();
 }
-watchPostEffect((cleanup) => {
-  const current = edit.value;
-  if (!current) return;
-  // Touch input may move focus to the document when the keyboard closes.
-  // Escape should still cancel just this edit, leaving the save menu open.
-  const escape = (e: KeyboardEvent) => {
-    if (e.key !== "Escape" || e.isComposing) return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    cancel(current.slot);
-  };
-  window.addEventListener("keydown", escape, true);
-  cleanup(() => window.removeEventListener("keydown", escape, true));
-});
 function undo(item: DeletedSave) {
   run(() => {
     const slot = restoreDeleted(item);
@@ -285,7 +293,7 @@ function undo(item: DeletedSave) {
 }
 
 function keyboard(e: KeyboardEvent) {
-  if (e.isComposing) return;
+  if (e.isComposing || transfer.value) return;
   if (
     !edit.value &&
     tab.value === "manual" &&
@@ -295,14 +303,13 @@ function keyboard(e: KeyboardEvent) {
   ) {
     e.preventDefault();
     go(page.value + (e.key === "PageUp" ? -1 : 1));
-    pager.value?.focus();
   }
 }
 function rename({ slot, target }: Edit) {
   run(() => {
     renameSave(slot, target, note.value);
     notice.value = note.value.trim() ? "备注已保存。" : "备注已清除。";
-    focusSlot(slot, "note");
+    focusSlot(slot);
   });
 }
 function remove({ slot, target }: Edit, title: string) {
@@ -312,166 +319,178 @@ function remove({ slot, target }: Edit, title: string) {
     nextTick(() => list.value?.querySelector<HTMLButtonElement>(".save-notice button")?.focus());
   });
 }
-function more(e: MouseEvent, slot: number | null) {
-  const row = (e.currentTarget as HTMLElement).closest(".save-row");
-  expanded.value = slot;
-  nextTick(() => row?.scrollIntoView({ block: "nearest" }));
+
+function loadSlot(slot: number, target: SaveBlob, confirm = false) {
+  if (tab.value === "manual" && !matchesSlot(slot, target)) return changed();
+  if (props.save && !confirm) return begin(slot, target, "load");
+  props.load(target);
+}
+function closeTransfer() {
+  transfer.value = false;
+  preview.value = null;
+  reset();
 }
 </script>
-
 <template>
-  <section
-    class="save-library"
-    :data-browse="browse || undefined"
-    aria-label="存档管理"
-    ref="list"
-    @keydown="keyboard"
-  >
-    <button
-      v-if="browse && recent"
-      class="save-recent"
-      :key="recent.slot + ':' + recent.blob.at"
-      @click="matchesSlot(recent.slot, recent.blob) ? load(recent.blob) : changed()"
-    >
-      <b>存档 {{ recent.slot + 1 }}</b>
-      <span>{{ recent.blob.note || recent.blob.label || recent.blob.scene }}</span>
-      <small>{{
-        Number.isFinite(Date.parse(recent.blob.at))
-          ? new Date(recent.blob.at).toLocaleString()
-          : recent.blob.at
-      }}</small
-      ><strong>读</strong>
-    </button>
-    <section v-if="quickSlot" class="save-quick" aria-label="快速存档">
-      <div class="save-quick-actions">
-        <button @click="load(quickSlot)">快速读档</button
-        ><button @click="download(quickSlot)">导出快速存档</button>
-      </div>
-      <div class="save-quick-info"><SaveSummary :blob="quickSlot" /></div>
-    </section>
-    <div class="save-tabs" data-pad-tabs>
-      <button :aria-pressed="tab === 'manual'" @click="selectTab('manual')">手动存档</button>
-      <button :aria-pressed="tab === 'auto'" @click="selectTab('auto')">自动与备份</button>
-      <button class="journey-tab" :aria-pressed="tab === 'journey'" @click="selectTab('journey')">
-        路线图
-      </button>
-      <button :disabled="checking" @click="input?.click()">{{ checking ? "校验中…" : "导入存档" }}</button>
-      <input ref="input" type="file" hidden accept=".json,application/json" @change="selected" />
+  <section class="save-library" ref="list" aria-label="存档管理" @keydown="keyboard">
+    <header>
+      <h2>{{ title }}</h2>
       <button
-        v-if="removed.length || tab === 'deleted'"
-        :aria-pressed="tab === 'deleted'"
-        @click="selectTab('deleted')"
+        @click="
+          transfer = true;
+          reset();
+        "
       >
-        最近删除 ({{ removed.length }})
+        导入与备份</button
+      ><button class="close" @click="back">关闭</button>
+    </header>
+    <div class="save-tabs" data-pad-tabs>
+      <button v-for="(label, key) in tabs" :key="key" :aria-pressed="tab === key" @click="selectTab(key)">
+        {{ label }}
       </button>
-    </div>
-    <ProfileTransfer v-if="!save" :scenes="scenes" />
-    <div v-if="preview" class="save-row save-preview">
-      <div>
-        <b>导入预览</b><SaveSummary :blob="preview" /><small>载入后将更新自动档，保留手动存档。</small>
-      </div>
-      <div class="save-actions">
-        <button @click="preview = null">取消</button><button @click="load(preview)">确认载入</button>
-      </div>
     </div>
     <nav v-if="tab === 'manual'" class="save-pages" aria-label="手动存档翻页">
-      <button aria-label="上一页" :disabled="page === 0" @click="go(page - 1)">‹</button>
+      <button data-pad-prev aria-label="上一页" :disabled="page === 0" @click="go(page - 1)">‹</button>
       <select ref="pager" :value="page" aria-label="存档页" @change="go(Number(pager?.value))">
         <option v-for="(n, p) in index.counts" :key="p" :value="p">
-          第 {{ p + 1 }} 页 · {{ p * PAGE_SIZE + 1 }}–{{ (p + 1) * PAGE_SIZE }} · 已用 {{ n }}/{{ PAGE_SIZE }}
+          {{ p + 1 }} / {{ PAGE_COUNT }} · 已用 {{ n }}/{{ PAGE_SIZE }}
         </option>
       </select>
-      <button aria-label="下一页" :disabled="page === PAGE_COUNT - 1" @click="go(page + 1)">›</button>
-    </nav>
-    <div v-if="notice" role="status" class="save-notice">
-      {{ notice }}
-      <button
-        v-if="tab === 'manual' && removed.length && notice.startsWith('已删除')"
-        @click="undo(removed[0])"
-      >
-        撤销删除
+      <button data-pad-next aria-label="下一页" :disabled="page === PAGE_COUNT - 1" @click="go(page + 1)">
+        ›
       </button>
-    </div>
-    <p v-if="error" role="alert">{{ error }}</p>
-    <JourneyMap v-if="tab === 'journey'" :load="load" :current="current" />
-    <template v-else>
-      <div
-        v-for="({ slot, blob, title, compact, editing }, i) in rows"
-        :key="tab + slot"
-        class="save-row"
-        role="group"
-        :aria-label="title"
-        :data-compact="compact || undefined"
-        :data-slot="tab === 'manual' ? slot : undefined"
-        tabindex="-1"
-      >
-        <div class="save-info">
-          <SaveScenery v-if="blob" :manifest="manifest" :blob="blob" /><span
-            v-else
-            class="save-vacant"
-            aria-hidden="true"
-          />
-          <div>
-            <b>{{ title }}</b><SaveSummary v-if="blob" :blob="blob" /><span v-else class="dim">空</span>
-          </div>
-        </div>
-        <form v-if="editing?.action === 'note'" class="save-edit" @submit.prevent="rename(editing)">
-          <input
-            v-focus
-            aria-label="存档备注"
-            placeholder="添加备注，留空可清除"
-            v-model="note"
-            :maxlength="NOTE_LENGTH"
-          />
-          <button type="button" @click="cancel(slot)">取消</button><button type="submit">保存备注</button>
-        </form>
-        <div v-else-if="editing" class="save-confirm">
-          <span>{{
-            editing.action === "remove"
-              ? "删除" + title + "？最近删除只保留 " + DELETED_LIMIT + " 个。"
-              : "覆盖" + title + "？保留备注，旧进度移至备份。"
-          }}</span>
-          <button v-focus @click="cancel(slot)">取消</button>
-          <button v-if="editing.action === 'remove'" class="save-danger" @click="remove(editing, title)">
-            确认删除
-          </button>
-          <button v-else @click="saveHere(slot, editing.target)">确认覆盖</button>
-        </div>
-        <div v-else class="save-actions">
+    </nav>
+    <div class="save-scroll" ref="scroll">
+      <JourneyMap v-if="tab === 'journey'" :load="load" :current="current" />
+      <div v-else class="save-grid" data-grid>
+        <article
+          v-for="({ slot, blob, title: label }, i) in rows"
+          :key="tab + slot"
+          class="save-row"
+          :data-slot="slot"
+        >
           <button
-            v-if="canWrite"
-            data-action="overwrite"
-            @click="blob ? begin(slot, blob, 'overwrite') : saveHere(slot, null)"
+            class="primary"
+            :class="{ vacant: !blob, latest: tab === 'manual' && recent?.slot === slot }"
+            :disabled="!canWrite && !blob"
+            :data-action="canWrite ? 'overwrite' : 'load'"
+            @click="
+              canWrite
+                ? blob
+                  ? begin(slot, blob, 'overwrite')
+                  : saveHere(slot, null)
+                : tab === 'deleted'
+                  ? undo(removed[i])
+                  : blob && loadSlot(slot, blob)
+            "
           >
-            存
+            <b>{{ label }} <em v-if="tab === 'manual' && recent?.slot === slot">最近</em></b>
+            <span class="save-picture"><SaveScenery v-if="blob" :manifest="manifest" :blob="blob" /></span>
+            <SaveSummary v-if="blob" :blob="blob" /><span v-else class="empty">空位</span>
+            <span class="intent">{{
+              tab === "deleted" ? "恢复" : canWrite ? (blob ? "覆盖" : "存档") : blob ? "读档" : ""
+            }}</span>
           </button>
-          <button v-if="tab === 'deleted'" @click="undo(removed[i])">恢复</button>
-          <button v-else data-action="load" :disabled="!blob" @click="blob && load(blob)">读</button>
           <button
-            v-if="blob && browse"
+            v-if="blob && tab !== 'deleted'"
             class="save-more"
-            aria-label="备注、导出、删除"
-            :aria-expanded="!compact"
-            @click="more($event, compact ? slot : null)"
+            :aria-label="label + ' 更多'"
+            @click="begin(slot, blob, 'more')"
           >
             ⋯
           </button>
-          <template v-if="blob && !compact">
-            <button v-if="tab === 'manual'" data-action="note" @click="begin(slot, blob, 'note')">
-              备注
-            </button>
-            <button @click="download(blob)">导出</button>
-            <button
-              v-if="tab === 'manual'"
-              class="save-danger"
-              data-action="remove"
-              @click="begin(slot, blob, 'remove')"
-            >
-              删除
-            </button>
-          </template>
-        </div>
+        </article>
+        <p v-if="!rows.length">暂无记录</p>
       </div>
-    </template>
+    </div>
+    <footer>
+      <span v-if="notice" role="status" class="save-notice"
+        >{{ notice }}
+        <button v-if="removed.length && notice.startsWith('已删除')" @click="undo(removed[0])">
+          撤销删除
+        </button></span
+      >
+      <span v-else-if="error && !edit && !transfer" role="alert">{{ error }}</span>
+      <span v-else>{{
+        tab === "deleted"
+          ? "恢复至原存档位"
+          : canWrite
+            ? "选择存档位"
+            : tab === "manual"
+              ? "选择进度载入"
+              : "只读"
+      }}</span>
+    </footer>
+    <dialog
+      v-if="transfer"
+      v-modal
+      class="panel sheet"
+      aria-label="导入与备份"
+      @cancel.prevent="closeTransfer"
+    >
+      <h2>导入与备份<button class="close" @click="closeTransfer">关闭</button></h2>
+      <button :disabled="checking" @click="input?.click()">{{ checking ? "校验中…" : "导入存档" }}</button>
+      <input ref="input" type="file" hidden accept=".json,application/json" @change="selected" />
+      <div v-if="preview" class="save-preview">
+        <b>导入预览</b><SaveSummary :blob="preview" />
+        <p>载入后将更新自动档，保留手动存档。</p>
+        <button @click="preview = null">取消</button><button @click="load(preview)">确认载入</button>
+      </div>
+      <ProfileTransfer v-if="!save" :scenes="scenes" />
+      <p v-if="error" role="alert">{{ error }}</p>
+    </dialog>
+    <dialog
+      v-if="edit"
+      :key="edit.action"
+      v-modal
+      class="panel sheet"
+      aria-label="存档详情"
+      @cancel.prevent="cancel(edit.slot)"
+    >
+      <h2>{{ tab === "manual" ? "存档 " + (edit.slot + 1) : tabs[tab] }}</h2>
+      <div v-if="edit.action === 'overwrite'" class="save-caption">原存档</div>
+      <SaveSummary :blob="edit.target" />
+      <form v-if="edit.action === 'note'" class="save-edit" @submit.prevent="rename(edit)">
+        <input
+          autofocus
+          type="text"
+          aria-label="存档备注"
+          placeholder="添加备注，留空可清除"
+          v-model="note"
+          :maxlength="NOTE_LENGTH"
+        />
+        {{ note.length }} / {{ NOTE_LENGTH }}<br />
+        <button type="button" @click="cancel(edit.slot)">取消</button><button type="submit">保存备注</button>
+      </form>
+      <div v-else-if="edit.action === 'more'">
+        <button autofocus @click="cancel(edit.slot)">返回</button>
+        <button v-if="canWrite" @click="loadSlot(edit.slot, edit.target)">读档</button>
+        <button v-if="tab === 'manual'" @click="begin(edit.slot, edit.target, 'note')">备注</button>
+        <button @click="download(edit.target)">导出</button>
+        <button v-if="tab === 'manual'" class="save-danger" @click="begin(edit.slot, edit.target, 'remove')">
+          删除
+        </button>
+      </div>
+      <div v-else class="save-confirm">
+        <p v-if="edit.action === 'remove'">删除此存档？最近删除只保留 {{ DELETED_LIMIT }} 个。</p>
+        <p v-else-if="edit.action === 'load'">载入并替换当前阅读进度？</p>
+        <template v-else>
+          <template v-if="current">
+            <div class="save-caption">当前进度</div>
+            <SaveSummary :blob="current" />
+          </template>
+          <p>覆盖存档？保留备注，旧进度移至备份。</p>
+        </template>
+        <button autofocus @click="cancel(edit.slot)">取消</button>
+        <button v-if="edit.action === 'remove'" @click="remove(edit, '存档 ' + (edit.slot + 1))">
+          确认删除
+        </button>
+        <button v-else-if="edit.action === 'load'" @click="loadSlot(edit.slot, edit.target, true)">
+          确认载入
+        </button>
+        <button v-else @click="saveHere(edit.slot, edit.target)">确认覆盖</button>
+      </div>
+      <p v-if="error" role="alert">{{ error }}</p>
+    </dialog>
   </section>
 </template>

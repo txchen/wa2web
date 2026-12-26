@@ -39,6 +39,10 @@ const classic=JSON.parse(complete);
 classic.entries["wa2.settings"].windowStyle="classic";
 assert((await previewProfile(JSON.stringify(classic),scenes)).counts.settings);
 delete classic.entries["wa2.settings"].windowStyle;
+classic.entries["wa2.settings"].style="modern";
+(await previewProfile(JSON.stringify(classic),scenes)).restore()
+assert.deepEqual(JSON.parse(data.get("wa2.settings")),DEFAULT_SETTINGS)
+delete classic.entries["wa2.settings"].style;
 assert((await previewProfile(JSON.stringify(classic),scenes)).counts.settings);
 assert.deepEqual(incoming.counts,{saves:2,read:1,flags:3,gallery:1,checkpoints:1,decisions:1,settings:true});
 (await previewProfile(empty,scenes)).restore();

@@ -49,8 +49,8 @@ try {
   await page.keyboard.press("Escape");
   await help.waitFor({state:"detached"});
   await page.setViewportSize({width:1280,height:768});
-  await page.keyboard.press("ArrowDown");
-  assert.equal(await focus(),"新游戏");
+  await page.goto(base+"?fresh");await page.locator(".title-item").first().waitFor();await page.keyboard.press("ArrowDown");
+  assert.equal(await focus(),"开始游戏");
   await input([13]);
   await page.waitForTimeout(250);
   assert.equal(await focus(),"读档");
@@ -59,16 +59,16 @@ try {
   assert.equal(await page.locator(".overlay").count(),0);
   await input();
   await input([], [0,.82]);
-  assert.equal(await focus(),"设定");
+  assert.equal(await focus(),"系统设置");
   await input([], [0,.45]);
   await input([], [0,.8]);
-  assert.equal(await focus(),"设定");
+  assert.equal(await focus(),"系统设置");
   await input();
   await pad(13);
   assert.equal(await focus(),"回想");
   await input();
   await pad(13);
-  assert.equal(await focus(),"追加");
+  assert.equal(await focus(),"电子小说");
   await pad(13);
   assert.equal(await focus(),"移植说明");
   await pad(13);
@@ -98,9 +98,17 @@ try {
   await pad(1);
   assert.equal(await focus(), "章节选择");
   assert.deepEqual(await page.evaluate(() => window.titleReturns), ["章节选择", "章节选择"]);
+  await page.evaluate(()=>localStorage.setItem("wa2.settings",JSON.stringify({skipUnread:true})));
   await page.goto(base+"#scene=2003");
   await page.waitForSelector(".dialogue.revealed");
   const first=await state();
+  await page.keyboard.down("ControlLeft");
+  await page.keyboard.down("ControlRight");
+  await page.keyboard.up("ControlRight");
+  await page.keyboard.up("ControlLeft");
+  await page.waitForTimeout(250);
+  assert.equal(await page.locator("[data-tool=skip]").getAttribute("aria-pressed"),"false");
+  assert.deepEqual(await state(),first);
   await page.keyboard.press("F1");
   await help.waitFor();
   await page.keyboard.press("b");
@@ -115,16 +123,16 @@ try {
   await help.waitFor({state:"detached"});
   assert.deepEqual(await state(),first);
   await page.mouse.click(610,300,{button:"right"});
-  await history.waitFor();
+  await page.locator(".hidden-dialogue").waitFor()
   await page.mouse.click(610,300,{button:"right"});
-  await history.waitFor({state:"detached"});
+  await page.locator(".hidden-dialogue").waitFor({state:"detached"})
   await page.mouse.wheel(0,-100);
   await history.waitFor();
   await pad(1);
   await history.waitFor({state:"detached"});
   await pad(2);
   await history.waitFor();
-  await pad(2);
+  await pad(1);
   await history.waitFor({state:"detached"});
   await pad(3);
   await page.locator(".hidden-dialogue").waitFor();
@@ -140,15 +148,18 @@ try {
   await page.keyboard.up("ArrowDown");
   await page.getByRole("button",{name:"设定"}).focus();
   await pad(0);
-  const settings=page.getByRole("dialog",{name:"设定"});
+  const settings=page.getByRole("dialog",{name:"系统设置"});
   await settings.waitFor();
-  await pad(13);
-  assert.equal(await focus(),"现代");
-  await pad(13);
-  assert.equal(await focus(),"原版");
-  await pad(0);
-  assert.equal(await settings.getByRole("button",{name:"原版",exact:true}).getAttribute("aria-pressed"),"true");
-  await pad(13);
+  assert.equal(await settings.getByRole("tab").count(),4);
+  await settings.getByRole("button",{name:"原尺寸查看"}).click();
+  await page.waitForFunction(()=>{
+    const box=document.querySelector(".full-preview .preview-box");
+    return box?.offsetHeight===innerHeight;
+  });
+  assert(await page.locator(".full-preview").evaluate(el=>
+    el.scrollHeight===el.clientHeight && el.querySelector(".preview-box").getBoundingClientRect().top===0));
+  await page.keyboard.press("Escape");
+  await settings.locator("#reading-size").focus()
   const slider=settings.locator('input[type="range"]').first();
   assert(await slider.evaluate(el=>el===document.activeElement));
   const original = Number(await slider.inputValue());
@@ -176,7 +187,7 @@ try {
   await page.locator(".story-choices").waitFor();
   await input([13]);
   const selected = await focus();
-  assert.equal(selected,"去编辑部露面");
+  assert.match(selected,/去编辑部露面/);
   await page.waitForTimeout(200);
   assert.equal(await focus(),selected);
   await input();

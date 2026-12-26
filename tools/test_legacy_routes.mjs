@@ -219,8 +219,8 @@ if(process.argv.includes("--browser")) {
       const result=await p.evaluate(()=>JSON.parse(localStorage.getItem("wa2.save.auto")));
       assert.equal(result.speaker,expected);
       assert.equal(result.scope,"root");
-      const names=await p.locator(".dialogue-speaker").allTextContents();
-      assert.deepEqual(names,expected?[cleanText(script(scene)[expected])]:[]);
+      // Narration keeps the empty speaker slot so the text origin stays fixed.
+      assert.equal(await p.locator(".dialogue-speaker").textContent(),expected?cleanText(script(scene)[expected]):"");
       await p.close();
     }
     console.log("Phone auto-load: 8 corrected speaker labels and updated local autosaves passed");

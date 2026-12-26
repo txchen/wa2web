@@ -5,8 +5,14 @@ export function controlsIn(root: HTMLElement) {
     ),
   ).filter(
     (el) =>
+      el.isConnected &&
       el.getClientRects().length &&
-      !el.closest('[aria-hidden="true"], [inert], details:not([open]) > :not(summary)'),
+      el.offsetWidth &&
+      el.offsetHeight &&
+      getComputedStyle(el).visibility === "visible" &&
+      !el.closest(
+        '[aria-hidden="true"], [aria-disabled="true"],[hidden], [inert], details:not([open]) > :not(summary)',
+      ),
   );
 }
 
@@ -14,7 +20,7 @@ export function controlsIn(root: HTMLElement) {
 export function trapTab(e: KeyboardEvent) {
   if (e.key !== "Tab") return;
   const root = e.currentTarget as HTMLElement;
-  const els = controlsIn(root);
+  const els = controlsIn(root).filter((el) => el.tabIndex >= 0);
   if (els.length === 0) return;
   const first = els[0];
   const last = els[els.length - 1];

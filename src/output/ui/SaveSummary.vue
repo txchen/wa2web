@@ -9,9 +9,8 @@ const date = computed(() => new Date(blob.at));
 </script>
 
 <template>
-  <strong v-if="blob.note" class="save-note">{{ blob.note }}</strong>
-  <span class="save-excerpt"
-    >{{ chapter }} · {{ blob.scene }} · {{ blob.route ? blob.label : "旧存档 · 从场景开头载入" }}</span
-  >
+  <span class="chapter">{{ chapter }} · {{ blob.scene }}</span
+  ><strong v-if="blob.note" class="save-note">{{ blob.note }}</strong>
+  <span class="save-excerpt">{{ blob.route ? blob.label : "旧存档 · 从场景开头载入" }}</span>
   <small>{{ isNaN(date.valueOf()) ? blob.at : date.toLocaleString() }}</small>
 </template>

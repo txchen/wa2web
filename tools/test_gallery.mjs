@@ -51,7 +51,7 @@ try {
   await page.getByText("尚未解锁 CG").waitFor();
   await button("CC / Coda").click();
   await page.getByText("尚未解锁 CG").waitFor();
-  await button("场景").click();
+  await button("背景鉴赏").click();
   await button("学校走廊").click();
   const image=page.locator(".album-photo img");
   await image.evaluate(i=>i.decode());
@@ -78,7 +78,7 @@ try {
   await film.waitFor({state:"detached"});
   for (const [width,height] of [[320,568],[390,844],[844,390],[768,1024],[1366,768]]) {
     await page.setViewportSize({width,height});
-    for (const category of ["CG","场景","音乐"]) {
+    for (const category of ["CG","背景鉴赏","音乐"]) {
       await button(category).click();
       const valid=await page.locator(".album").evaluate(el=>[el,...el.querySelectorAll("header,.album-bar,.album-scroll,footer")].every(
         n=>n.scrollWidth<=n.clientWidth+1 && n.clientHeight>0));

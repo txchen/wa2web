@@ -92,7 +92,7 @@
   flex: 1 0 min(100%, 12em);
   margin: 0;
   opacity: 1;
-  font-size: calc(17px * var(--type-ratio));
+  font-size: calc(18px * var(--type-ratio));
   line-height: calc(1.65 * var(--line-ratio));
   padding: 6px;
   white-space: pre-wrap;
@@ -160,4 +160,9 @@
   .history-panel .history-options { display: block; }
   .history-panel .history-options + button { margin-left: 0; }
   .history-panel .history-tools[data-open="false"] { display: none; }
+}
+.history-panel .history-line b {color:var(--ice);font-weight:500}
+.history-line .rewind {background:none;border:0;color:var(--dim)}
+@media(hover:hover) and (pointer:fine){
+ .history-line:not(:focus-within,:hover) .rewind {opacity:0}
 }

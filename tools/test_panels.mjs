@@ -24,7 +24,7 @@ try {
     const failures = await container.evaluate(root=>{
       const wrong=[];
       for (const el of root.querySelectorAll("button:enabled,input:enabled:not([type=hidden]),select,summary,iframe,.replay")) {
-        if (!el.getClientRects().length || el.closest("details:not([open]) > :not(summary)")) continue;
+        if (el.closest("[inert]") || !el.getClientRects().length || el.closest("details:not([open]) > :not(summary)")) continue;
         el.scrollIntoView({block:"center",inline:"nearest"});
         const r=el.getBoundingClientRect();
         const target=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
@@ -43,24 +43,24 @@ try {
     await p.setViewportSize({width,height});
     await verify(p.locator(".title-wrap"),"title");
     assert.equal(await button("回想").innerText(),"回想");
-    for (const name of ["追加","章节选择","读档","操作说明","设定","回想"]) {
+    for (const name of ["电子小说","章节选择","读档","操作说明","系统设置","回想"]) {
       const trigger=button(name);
       await trigger.tap();
       const layer=name==="操作说明"?p.locator("dialog[open]"):modal;
       await layer.waitFor();
       if(name==="读档") {
-        await layer.locator(".profile-transfer summary").tap();
+        await button("导入与备份").tap();await layer.locator(".profile-transfer summary").tap();
         await p.keyboard.press("Tab");
-        assert.equal(await p.evaluate(()=>document.activeElement.innerText),"导出全部进度");
+        assert.equal(await p.evaluate(()=>document.activeElement.innerText),"导出全部进度");await escape();
       }
-      if(name==="设定") {
-        await p.keyboard.press("Shift+Tab");
+      if(name==="系统设置") {
+        await layer.getByRole("tab").first().focus();await p.keyboard.press("Shift+Tab");
         assert.equal(await p.evaluate(()=>document.activeElement.innerText),"关闭");
       }
       if(name==="回想") {
         await button("音乐").tap();
         await verify(layer,"tracks");
-        await button("场景").tap();
+        await button("背景鉴赏").tap();
         await p.locator(".album-grid button").first().tap();
         await verify(p.locator(".album-photo"),"photo");
         await button("返回").tap();
@@ -112,9 +112,9 @@ try {
   await p.setViewportSize({width:320,height:568});
   await button("菜单").tap();
   await button("存档").tap();
-  await modal.getByRole("button",{name:"存",exact:true}).last().tap();
+  await modal.locator(".primary").last().tap();
   await verify(modal,"save");
-  await button("读").tap();
+  await modal.locator(".save-more").first().tap();await button("读档").tap();await button("确认载入").tap();
   await modal.waitFor({state:"detached"});
   assert.deepEqual(await state(),start);
   // Check desktop mouse/keyboard separately at the CSS viewport sizes of
@@ -126,11 +126,11 @@ try {
   await desktop.goto(base);
   for(const scale of [1,2,4]) {
     await desktop.setViewportSize({width:1280/scale,height:768/scale});
-    const trigger=desktop.getByRole("button",{name:"设定",exact:true});
+    const trigger=desktop.getByRole("button",{name:"系统设置",exact:true});
     await trigger.click();
-    const settings=desktop.getByRole("dialog",{name:"设定"});
+    const settings=desktop.getByRole("dialog",{name:"系统设置"});
     await verify(settings,"desktop settings");
-    await desktop.keyboard.press("Shift+Tab");
+    await settings.getByRole("tab").first().focus();await desktop.keyboard.press("Shift+Tab");
     await desktop.keyboard.press("Enter");
     await settings.waitFor({state:"detached"});
     await desktop.waitForFunction(el=>document.activeElement===el,await trigger.elementHandle());

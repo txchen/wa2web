@@ -153,7 +153,7 @@ function changeVoice(id: (typeof performers)[number][0], e: Event) {
                   :show="percent"
                 />
 
-                <button @click="set({ dialogOpacity: 100 })">100% 不透明</button>
+                <button @click="set({ dialogOpacity: 100 })">最大对比度</button>
                 <p v-if="s.dialogOpacity < 75">明亮画面可能降低文字对比度。</p>
               </div>
             </div>

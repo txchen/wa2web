@@ -17,8 +17,8 @@ const pages = [
   ["thanks", "汉化人员"],
 ];
 
-const props = defineProps<{ onClose: () => void; initialPage?: "first" | "thanks" }>();
-const page = ref<string>(props.initialPage ?? "first");
+const props = defineProps<{ onClose: () => void }>();
+const page = ref("first");
 const index = shallowRef<HTMLSelectElement>();
 const close = shallowRef<HTMLButtonElement>();
 function onKey(e: KeyboardEvent) {

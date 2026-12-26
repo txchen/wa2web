@@ -56,27 +56,21 @@
   .stage .topbar { transition: none; }
 }
 
-/* Project the strip onto the bottom of the game image, not the monitor.
-   The decorative backing does not intercept clicks outside the icons. */
+/* Project the strip onto the bottom of the game image. */
 .stage {
   --frame-width: min(100vw, 100dvh * 16 / 9);
   --frame-bottom: max(var(--safe-bottom), 50dvh - 28.125vw);
   --tool-size: max(44px, var(--frame-width) / 32);
-  --strip-height: max(44px, var(--frame-width) * .0375);
+  --strip-height: max(44px, var(--frame-width) * .034375);
 }
 .stage .topbar[data-layout=desktop] {
   top: auto;
-  bottom: max(2px,var(--frame-bottom));
+  bottom: var(--frame-bottom);
   right: max(var(--safe-right), 50vw - var(--frame-width) * .44375);
   opacity: 1;
-  background:linear-gradient(#284e70d9,#09223cd9);
-  box-shadow:inset 0 1px #d7f5ff66,0 2px 16px #04152944;
-  border-radius:24px;
-  padding:0 14px;
+  background: none;
+  box-shadow: none;
   height:var(--strip-height);
-  align-items:center;
-  backdrop-filter:blur(10px) saturate(1.12);
-  isolation:isolate;
 }
 .stage .topbar[data-layout=desktop] button {
   width: var(--tool-size);
@@ -86,8 +80,23 @@
   width: calc(var(--frame-width) / 32);
   height: calc(var(--frame-width) / 32);
   margin: 0;
+  filter: drop-shadow(0 1px 2px #042748bb);
+  opacity: .68;
 }
-.topbar[data-layout=desktop] [data-tool=menu] { margin-left: calc(var(--frame-width) / 32); }
+.stage .topbar[data-layout=desktop] button[data-tool]:enabled:is(:hover,:focus-visible,.on)::before {
+  opacity: 1;
+  filter: drop-shadow(0 0 5px #97f5ff);
+}
+.stage .topbar[data-layout=desktop] button:enabled:is(:hover,:focus-visible,.on) {
+  background: radial-gradient(closest-side,#b1f8ff77,transparent);
+  box-shadow: none;
+}
+.stage .topbar[data-layout=desktop] button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 4px #12324c;
+}
+.topbar[data-layout=desktop] [data-tool=menu] { margin-left: max(16px, var(--frame-width) * .3125 - 9 * var(--tool-size)); }
 .stage[data-layout=desktop] .reading-layer:is(.novel-page,:has(.story-choices)) {
   padding-bottom: calc(var(--frame-bottom) + var(--strip-height) + 4px);
 }
@@ -223,4 +232,5 @@
 .topbar[data-layout=desktop] button:is(:hover,:focus-visible)::after {
   content:attr(aria-label); position:absolute; bottom:100%; background:var(--night);
   padding:5px 10px; border-radius:4px; color:var(--ink);
+  white-space: nowrap; pointer-events: none;
 }

@@ -78,7 +78,7 @@ function listenForPad(perform: (command: Command, repeat: boolean, index: number
       if (Math.abs(axis) > 0.32 && !input) {
         const pane =
           currentLayer()?.querySelector(
-            ".settings-scroll,.save-scroll,.album-scroll,.backlog,.port-body,.panel:not(:has(.settings-scroll,.save-scroll,.backlog))",
+            ".settings-scroll,.save-scroll,.album-scroll,.backlog,.panel:not(:has(.settings-scroll,.save-scroll,.backlog))",
           ) ?? (!currentLayer() ? document.querySelector(".dialogue-body") : null);
         if (pane) pane.scrollTop += (axis * pane.clientHeight * dt) / 1000;
       }
@@ -245,7 +245,7 @@ function pageLayer(layer: HTMLElement, delta: number) {
   }
   const pane =
     layer.querySelector("iframe")?.contentDocument?.scrollingElement ??
-    layer.querySelector(".port-body, .settings-scroll, .input-scroll, .save-scroll, .album-scroll") ??
+    layer.querySelector(".settings-scroll, .input-scroll, .save-scroll, .album-scroll") ??
     layer.querySelector(".panel");
   if (pane) pane.scrollTop += delta * pane.clientHeight * 0.8;
 }

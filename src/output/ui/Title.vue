@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, shallowRef, watchPostEffect, onMounted, onUnmounted, nextTick } from "vue";
+import { ref, shallowRef, watchPostEffect, onMounted, onUnmounted } from "vue";
 import { gameFlags, readAuto, type SaveBlob } from "../io/store";
 import { extraSeries } from "../../core/extras";
 import SaveDialog from "./SaveDialog.vue";
@@ -8,8 +8,6 @@ import Startup from "./Startup.vue";
 import ControlsButton from "./ControlsButton.vue";
 import "./title.css";
 import TitleSnow from "./TitleSnow.vue";
-import ManualView from "./ManualView.vue";
-import PortCredits from "./PortCredits.vue";
 import "./extras.css";
 
 interface Props {
@@ -30,7 +28,6 @@ interface Props {
 const props = defineProps<Props>();
 const backgroundReady = ref(false);
 const title = shallowRef<HTMLDivElement>();
-const credits = shallowRef<InstanceType<typeof PortCredits>>();
 const auto = shallowRef(readAuto()),
   flags = ref(gameFlags());
 function refresh() {
@@ -47,7 +44,7 @@ onUnmounted(() => {
 });
 const bank = auto.value && auto.value.scene < "2001" ? "ic" : "root";
 const stem = "assets/bgs/" + bank + "/T0000";
-type Panel = "load" | "extra" | "notice" | "manual" | "chapter";
+type Panel = "load" | "extra" | "chapter";
 const panel = ref<Panel | null>(null);
 let trigger: HTMLButtonElement | null = null;
 function open(e: MouseEvent, page: Panel) {
@@ -63,17 +60,12 @@ watchPostEffect(() => {
   trigger?.focus();
   trigger = null;
 });
-function back() {
-  panel.value = "notice";
-  nextTick(() => credits.value?.focusManual());
-}
 const items = [
   { name: "新游戏", label: "开始游戏", action: () => props.onNew() },
   { name: "读档", label: "读档", action: (e: MouseEvent) => open(e, "load") },
   { name: "设定", label: "系统设置", action: () => props.onSettings() },
   { name: "回想", label: "回想", action: () => props.onGallery() },
   { name: "追加", label: "电子小说", action: (e: MouseEvent) => open(e, "extra") },
-  { name: "移植说明", label: "移植说明", action: (e: MouseEvent) => open(e, "notice") },
 ];
 watchPostEffect((cleanup) => {
   if (auto.value || !backgroundReady.value) return;
@@ -84,7 +76,7 @@ watchPostEffect((cleanup) => {
 });
 function onKey(e: KeyboardEvent) {
   if (e.defaultPrevented || e.isComposing || e.repeat || document.querySelector("dialog[open]")) return;
-  if (e.key === "Escape" && !e.repeat && panel.value && panel.value !== "manual") close();
+  if (e.key === "Escape" && panel.value) close();
   if (document.querySelector(".overlay, .controls-guide[open]")) return;
   if (e.key === "Enter" && document.activeElement?.tagName !== "BUTTON")
     title.value?.querySelector<HTMLButtonElement>(".title-item")?.click();
@@ -143,15 +135,8 @@ onMounted(() => {
       </div>
     </div>
     <img class="title-credit" alt="©2009,2011 Leaf / AQUAPLUS" src="assets/bgs/root/T0020.png" />
-    <PortCredits
-      v-if="panel === 'notice'"
-      ref="credits"
-      :close="close"
-      :open-manual="() => (panel = 'manual')"
-    />
-    <ManualView v-else-if="panel === 'manual'" initial-page="thanks" @close="back" />
     <SaveDialog
-      v-else-if="panel === 'load'"
+      v-if="panel === 'load'"
       mode="load"
       title="读档"
       :library="{ scenes, load: onContinue }"

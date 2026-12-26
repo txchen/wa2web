@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, watchPostEffect } from "vue";
+import { usePortrait } from "./portrait";
 import { readingStyle, type Typography } from "./readingStyle";
 const props = defineProps<{
   settings: Typography;
@@ -10,8 +11,9 @@ const props = defineProps<{
 const box = ref<HTMLElement>(),
   stage = ref<HTMLElement>(),
   layer = ref<HTMLElement>(),
-  canvas = ref<HTMLCanvasElement>();
-const resize = new ResizeObserver(() => {
+  canvas = ref<HTMLCanvasElement | null>(null);
+const { field, active: portrait, sample } = usePortrait(canvas, () => !props.novel);
+function fit() {
   const el = stage.value!,
     w = innerWidth,
     h = innerHeight;
@@ -24,12 +26,17 @@ const resize = new ResizeObserver(() => {
   el.dataset.layout =
     document.querySelector<HTMLElement>(".app > .stage")?.dataset.layout ??
     (w <= h ? "portrait" : w >= 960 && h >= 600 ? "desktop" : "fold");
-});
+}
+const resize = new ResizeObserver(fit);
 onMounted(() => {
+  fit();
   resize.observe(box.value!);
   resize.observe(stage.value!);
   const src = props.snapshot?.canvas;
-  if (src) canvas.value!.getContext("2d")?.drawImage(src, 0, 0, 1280, 720);
+  if (src) {
+    canvas.value!.getContext("2d")?.drawImage(src, 0, 0, 1280, 720);
+    sample();
+  }
 });
 onUnmounted(() => resize.disconnect());
 watchPostEffect(() => {
@@ -44,24 +51,22 @@ watchPostEffect(() => {
 </script>
 <template>
   <div class="preview-box" ref="box" inert aria-hidden="true">
-    <div
-      ref="stage"
-      class="stage replica"
-      :style="{ '--reading-scale': Math.max(1, (settings.textSize * settings.lineSpacing) / 10000) }"
-    >
+    <div ref="stage" class="stage replica">
       <canvas
         ref="canvas"
         width="1280"
         height="720"
         :style="snapshot ? {} : { background: 'url(assets/bgs/root/T0000.png) center / cover' }"
       />
-      <canvas v-if="!novel" class="portrait-field" />
+      <canvas v-if="portrait" ref="field" width="10" height="6" class="portrait-field" />
       <div ref="layer" :style="readingStyle(settings)" class="reading-layer" :class="{ 'novel-page': novel }">
         <article v-if="!snapshot?.frame" class="dialogue revealed">
           <div class="window-plate"><div class="snow-field" /></div>
           <header v-if="novel" class="novel-heading">电子小说</header>
           <div v-else class="dialogue-speaker">雪菜</div>
-          <div class="dialogue-body">「啊…」<br />终于，还是下起来了。</div>
+          <div class="dialogue-body">
+            <div>「啊…」<br />终于，还是下起来了。</div>
+          </div>
           <span class="dialogue-cue" />
         </article>
       </div>

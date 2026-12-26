@@ -636,14 +636,7 @@ defineExpose({
 </script>
 
 <template>
-  <div
-    class="stage"
-    :style="
-      portrait
-        ? { '--reading-scale': Math.max(1, (settings.textSize * settings.lineSpacing) / 10000) }
-        : undefined
-    "
-  >
+  <div class="stage">
     <SceneStatus v-if="request" :request="request" :exit="onExit" />
     <aside class="notices">
       <LoadIndicator :hidden="!!request || !!menuEntry || !!backlog || !!state.endCard || skip" />

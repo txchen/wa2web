@@ -54,7 +54,8 @@ for (const engine of engines) {
       assert.equal(layout.idx,idx);
       return layout.top;
     }
-    assert(await check()>70);
+    const artTop=await check();
+    assert(artTop>70);
     await page.setViewportSize({width:844,height:390});
     await field.waitFor({state:"detached"});
     await page.setViewportSize({width:390,height:844});
@@ -67,11 +68,11 @@ for (const engine of engines) {
     await page.reload();
     await line();
     await page.addStyleTag({content:".stage {--safe-top: 47px; --safe-bottom: 34px;}"});
-    assert.equal(await check(),47);
+    assert.equal(await check(),artTop);
     await page.evaluate(()=>localStorage.setItem("wa2.settings",JSON.stringify({windowStyle:"classic"})));
     await page.reload();
-    await page.locator(".classic-window .dialogue.revealed").waitFor();
-    assert.equal(await field.count(),0);
+    await page.locator(".dialogue.revealed").waitFor();
+    await field.waitFor();
     await page.evaluate(()=>localStorage.removeItem("wa2.settings"));
     await page.goto(base+"?novel#scene=5000");
     await page.locator(".novel-page .dialogue").waitFor();

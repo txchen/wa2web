@@ -41,6 +41,7 @@ try{
  await advance(3);
  await p.keyboard.press("b");
  await p.locator(".rewind").nth(1).click();
+ await p.getByRole("button",{name:"确认回退",exact:true}).click();
  await wait(2);
  assert.equal((await save()).history.length,2);
  await p.keyboard.press("s");

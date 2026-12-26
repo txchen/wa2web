@@ -49,7 +49,7 @@ async function autoSaveLayout(page) {
     scene:"2019",scope:"root",idx:0,label:"",at:new Date().toISOString(),sprites:{},filter:null,bg:null,
   })));
   await page.reload();
-  await page.locator(".title-tools [aria-label='自动档']").waitFor();
+  await page.locator(".title-item.resume").waitFor();
   for(const size of [...compact,[1280,720]]) await layout(page,...size);
   for(const [width,height,edge,bottom] of [[568,320,24,21],[734,335,44,21],[844,390,47,21],[390,844,0,34]]) {
     const style=await page.addStyleTag({content:".title-wrap {--safe-l:"+edge+"px;--safe-r:"+edge+"px;--safe-b:"+bottom+"px;}"});
@@ -93,7 +93,7 @@ async function sample(page,gold) {
     return {text:n.textContent,style:[s.fontFamily,s.fontSize,s.fontWeight,s.lineHeight,s.letterSpacing,
       s.webkitTextStroke,s.textShadow],color:s.color,image:s.backgroundImage};
   }));
-  assert.deepEqual(rows.map(r=>r.text),["开始游戏","继续游戏","系统设置","回想","电子小说","移植说明"]);
+  assert.deepEqual(rows.map(r=>r.text),["开始游戏","读档","系统设置","回想","电子小说"]);
   assert.match(rows[0].style[0],/system-ui/);
   for(const [i,r] of rows.entries()) {
     assert.deepEqual(r.style,rows[0].style);
@@ -111,7 +111,7 @@ try {
     page.on("request",r=>{if(r.url().includes("/T0100.")) errors.push("obsolete atlas request");});
     page.on("pageerror",e=>errors.push(e.message));
     await page.goto(base);
-    await page.waitForFunction(()=>document.querySelectorAll(".title-type").length===6);
+    await page.locator(".title-type").first().waitFor();
     await page.locator(".title-bg").evaluate(img=>img.decode());
     {
       const sizes=mobile?[[320,568],[390,844],[580,620],[490,310],[568,320],[844,390],[768,1024]]:

@@ -7,7 +7,7 @@ const server = process.env.BASE ? null : await previewFast(0);
 try {
   const BASE=process.env.BASE ?? "http://127.0.0.1:"+server.httpServer.address().port+"/";
   const suites=[
-    "port_credits","story_ui","choice_rows","choice_reflow","storage_ui","profile_ui","progress_tabs_ui","rewind_ui","journey_ui",
+    "story_ui","choice_rows","choice_reflow","storage_ui","profile_ui","progress_tabs_ui","rewind_ui","journey_ui",
     "reading","portrait","typography","controls","inputs","panels","extras",
     "visuals","startup","gallery","interludes_ui","audio_ui","bgm_resume","audio_interrupt",
     "timing_ui","novel_ui","codec_ui","recovery","idle","motion",

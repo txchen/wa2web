@@ -85,12 +85,14 @@ try {
       body.after(probe);
       const rows=Array.from(probe.children,row=>Math.max(1,Math.round(row.getBoundingClientRect().height/lh)));
       probe.remove();
-      const background=getComputedStyle(plate.querySelector(".snow-field"),"::before").backgroundImage
+      const field=plate.querySelector(".snow-field");
+      const background=getComputedStyle(field,"::before").backgroundImage+getComputedStyle(field,"::after").backgroundImage;
+      const name=document.querySelector(".dialogue-speaker").getBoundingClientRect();
       const valid=background.includes(baseArt)
       return {
         font:parseFloat(style.fontSize),rows,visible:r.height/lh,overflow:body.scrollHeight-body.clientHeight,
         height:plate.getBoundingClientRect().height,width:r.width,
-        clear:document.querySelector(".dialogue-speaker").getBoundingClientRect().right<=r.left &&
+        clear:Math.abs(name.left-r.left)<.1 && name.bottom<=r.top &&
           document.querySelector(".dialogue-replay").getBoundingClientRect().left>=r.right,
         art:valid && background.includes("sys_00000.png"),
       };
@@ -122,7 +124,7 @@ try {
     const {x,y,width,height}=layer.querySelector(".window-plate").getBoundingClientRect();
     return [x,y,width,height,parseFloat(getComputedStyle(layer.querySelector(".dialogue-body")).fontSize)];
   });
-  [x,y,w,h,font].forEach((value,i)=>approx(value,[16,460,1248,208,26][i]));
+  [x,y,w,h,font].forEach((value,i)=>approx(value,[16,496,1248,208,26][i]));
 
   await beforeStop(page);
   for(let i=0;i<3 && !(await page.locator(".story-choices").count());i++) await page.keyboard.press("Space");

@@ -70,8 +70,6 @@ try {
   await pad(13);
   assert.equal(await focus(),"电子小说");
   await pad(13);
-  assert.equal(await focus(),"移植说明");
-  await pad(13);
   assert.equal(await focus(),"章节选择");
   await input([0]);
   await page.getByRole("dialog",{name:"章节选择"}).waitFor();

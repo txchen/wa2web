@@ -1,11 +1,10 @@
 /* Keep the complete 16:9 frame, then divide the spare height between
-   the upper letterbox and the reading area. Taller type and safe areas
-   reclaim that space before a single line is pushed off the page. */
+   the upper letterbox and a fixed reading area at every font size. */
 @media (orientation: portrait) and (min-height: 500px) {
   .stage:has(> .portrait-field) {
     isolation: isolate;
     overflow: hidden;
-    --reserve: calc(clamp(294px, 82vw, 436px) * var(--reading-scale, 1));
+    --reserve: clamp(294px, 82vw, 436px);
     --room: max(0px, 100dvh - var(--art-height) - var(--safe-top) - var(--safe-bottom) - 56px - var(--reserve));
     --art-top: calc(var(--safe-top) + min(15dvh, var(--room) * .51));
   }

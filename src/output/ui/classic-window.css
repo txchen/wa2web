@@ -1,15 +1,13 @@
 .stage {
   --u: calc(var(--frame-width) / 1280);
   --adv-height: min(clamp(132px, 38dvh, 176px), 100dvh - 70px - var(--safe-bottom) - var(--safe-top));
-  --adv-pad: 10px;
-  --adv-columns: clamp(76px, 14%, 120px) minmax(0,1fr) 52px;
+  --adv-columns: 17% minmax(0,1fr) max(17%,44px);
   --adv-size: 18px;
   --leading: 1.5;
 }
 .stage[data-layout=desktop] {
-  --adv-height: clamp(176px, calc(208 * var(--u)), 320px);
-  --adv-pad: calc(.12 * var(--adv-height));
-  --adv-columns: 15% minmax(0,1fr) 12%;
+  --adv-height: calc(208 * var(--u));
+  --adv-columns: 21% minmax(0,1fr) 21%;
   --adv-size: clamp(20px, calc(26 * var(--u)), 36px);
   --leading: 1.6;
 }
@@ -19,58 +17,80 @@
   padding: max(8px,var(--safe-top)) calc(8px + var(--safe-right)) calc(8px + var(--safe-bottom)) calc(8px + var(--safe-left));
 }
 .stage[data-layout=desktop] .reading-layer {
-  padding-bottom: calc(var(--frame-bottom) + var(--strip-height) + 4px);
+  padding-bottom: calc(var(--frame-bottom) + max(16 * var(--u), var(--strip-height) - .14 * var(--adv-height)));
 }
 .stage[data-layout=fold] .reading-layer { padding-top: calc(56px + var(--safe-top)); }
 .reading-layer:not(.novel-page) .dialogue {
   display: grid;
   grid-template-columns: var(--adv-columns);
-  grid-template-rows: minmax(0,1fr);
+  grid-template-rows: 24% minmax(0,1fr) 14%;
   width: 100%;
   height: var(--adv-height);
-  padding: var(--adv-pad) 0;
+  padding: 0;
   min-height: 0;
   border: 0;
 }
 .stage[data-layout=desktop] .reading-layer:not(.novel-page) .dialogue {
-  width: min(1248 * var(--u),100%,1960px);
+  width: min(1248 * var(--u),100%);
 }
-.dialogue-body { grid-area: 1/2; }
+.dialogue-body { grid-area: 2/2; }
 .dialogue-speaker {
-  grid-area: 1/1;
-  text-align: center;
-  align-self: center;
-  font-size: min(.82em,26px);
-  line-height: 1.3;
-  text-wrap: balance;
-  overflow-wrap: anywhere;
-  padding-inline: 6px;
-  color: #dcfaff;
+  grid-area: 1/2;
+  align-self: end;
+  font-size: min(1em,calc(var(--adv-height) * .16));
+  line-height: 1.35;
+  padding-bottom: .12em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .reading-layer .dialogue-replay {
   grid-area: 1/3;
   position: static;
-  place-self: center;
+  place-self: start;
+  background: transparent;
   border-radius: 50%;
   color: white;
-  background: #04193399;
+  filter: drop-shadow(0 1px 2px #041933);
 }
 .dialogue {
   color: white;
   text-shadow: 1px 0 var(--night), -1px 0 var(--night), 0 1px var(--night), 0 -1px var(--night), 0 1px 4px var(--night);
 }
-.dialogue .dialogue-cue { right: 6%; bottom: 15%; }
+.reading-layer:not(.novel-page) :is(.dialogue-speaker,.dialogue-body) {
+  paint-order: stroke fill;
+  -webkit-text-stroke: .11em #060f1d;
+  text-shadow: 0 1px 2px #020812, 0 0 2px #020812;
+}
+.reading-layer:not(.novel-page) .dialogue-cue { right: 16%; bottom: 19%; }
+/* The atlas bookmark signals a completed page. Keep the arrow for overflow. */
+.stage[data-layout=desktop]:not(:has(.mode-badge)) .reading-layer:not(.novel-page) .dialogue:not(.has-more) .dialogue-cue {
+  left: calc(56 * var(--u));
+  bottom: calc(-12 * var(--u));
+  width: calc(40 * var(--u));
+  height: calc(40 * var(--u));
+  border: none;
+  transform: none;
+  background: var(--choice-mark) 56.52174% 25.80645% / 1020% 720% no-repeat;
+}
 .snow-field {
   position: absolute;
   inset: 0;
   opacity: var(--alpha);
-  border-radius: 11% / 50%;
-  background: var(--classic-trim) center / 100% 110% no-repeat,
-    var(--classic-base) center / 100% 120% no-repeat,
-    linear-gradient(#165373,#08223e 54%,#0c405b);
-  box-shadow: inset 0 1px #bafaffaa, inset 0 -1px #75ddeeaa;
 }
-.stage:is([data-layout=fold],[data-layout=rail]) .snow-field {border-radius: 42px / 50%;}
+/* The PC base is opaque at its centre. Fade it separately from the light trails. */
+.reading-layer:not(.novel-page) .snow-field::before,
+.reading-layer:not(.novel-page) .snow-field::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--classic-base) center / 100% 100% no-repeat;
+  opacity: calc(var(--alpha) - .35);
+}
+.reading-layer:not(.novel-page) .snow-field::after {
+  background-image: var(--classic-trim);
+  opacity: 1;
+}
 .stage[data-layout=portrait] {
   --adv-size: clamp(18px,5vw,24px);
   --leading: 1.7;
@@ -84,22 +104,25 @@
   height: 100%;
   padding: 8px calc(16px + var(--safe-right)) 0 calc(16px + var(--safe-left));
   grid-template-columns: 1fr 44px;
-  grid-template-rows: max(44px,1.6em) minmax(0,1fr) 24px;
+  grid-template-rows: 44px minmax(0,1fr) 24px;
 }
 .stage[data-layout=portrait] .dialogue-speaker {
   grid-area: 1/1/2/3;
-  padding-inline: 44px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  padding: 0 44px;
+  text-align: center;
+  align-self: center;
+  font-size: min(.9em,26px);
 }
 .stage[data-layout=portrait] .dialogue-body { grid-area: 2/1/3/3; }
 .stage[data-layout=portrait] .dialogue-replay { grid-area: 1/2; }
-.stage[data-layout=portrait] .dialogue-cue { bottom: 10px; }
-.stage[data-layout=portrait] .snow-field {
-  border-radius: 0;
-  background: var(--classic-trim) center top / 100% auto no-repeat,
-    var(--classic-base) center top / 100% auto no-repeat,linear-gradient(#124662,#06182b 65%);
+.stage[data-layout=portrait] .reading-layer:not(.novel-page) .dialogue-cue { right: 6%; bottom: 10px; }
+.stage[data-layout=portrait] .reading-layer:not(.novel-page) .snow-field {
+  background: linear-gradient(transparent,#12466299 14%,#06182bd9 75%);
+}
+.stage[data-layout=portrait] .snow-field::before,
+.stage[data-layout=portrait] .snow-field::after {
+  background-size: 100% auto;
+  background-position: center top;
 }
 .stage .novel-page .window-plate { position: fixed; inset: 0; }
 .stage .novel-page .snow-field { background: #041426; border-radius: 0; box-shadow: none; }
@@ -107,13 +130,13 @@
 .novel-heading::before { content:"❄"; color:var(--ice); }
 .mode-badge {
   position:absolute;
-  left:max(12px,var(--safe-left));
-  bottom:calc(var(--frame-bottom) + 6px);
-  padding:6px 14px;
-  background:var(--night);
-  color:var(--focus);
-  border:1px solid;
-  border-radius:20px;
+  left:max(var(--safe-left), 50vw - var(--frame-width) * .44375);
+  bottom:calc(var(--frame-bottom) + 10px);
+  color:#e1fbff;
+  font-size:14px;
+  text-shadow:0 1px 2px #031125,0 0 4px #031125;
+  padding:4px 12px;
+  background:linear-gradient(90deg,transparent,#05365388 20% 80%,transparent);
   pointer-events:none;
   z-index:6;
 }
@@ -126,16 +149,5 @@
 .reading-layer:not(.novel-page) .dialogue-body {
   align-self:start;
   height:min(100%,max(1lh,round(down,100%,1lh)));
-}
-.stage:not([data-layout=portrait]) .reading-layer:not(.novel-page) .snow-field {
-  background:linear-gradient(#174b68,#092640 55%,#113d57);
-}
-.stage:not([data-layout=portrait]) .reading-layer:not(.novel-page) .snow-field::before {
-  content:"";
-  position:absolute;
-  inset:0;
-  border-radius:inherit;
-  background:var(--classic-trim) center / 100% 125% no-repeat,var(--classic-base) center / 100% 130% no-repeat;
-  mask-image:linear-gradient(to right,#000 8%,#0002 16% 81%,#000 93%);
 }
 .stage[data-layout=portrait] .story-choices {align-self:center;margin:0}

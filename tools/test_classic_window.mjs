@@ -25,7 +25,7 @@ const page=async browser=>{
 async function plateStyle(el,level) {
   const style=await el.evaluate(el=>{
     const field=el.querySelector(".snow-field")
-    return [getComputedStyle(field).backgroundImage+getComputedStyle(field,"::before").backgroundImage,Number(getComputedStyle(field).opacity)]
+    return [getComputedStyle(field,"::after").backgroundImage+getComputedStyle(field,"::before").backgroundImage,Number(getComputedStyle(field).opacity)]
   })
   for(const id of ["00001","00000"])assert(style[0].includes(new URL("assets/bgs/root/sys_"+id+".png",base).href))
   approx(style[1],level/100,.00001)
@@ -39,11 +39,12 @@ async function geometry(p) {
     const rect=await p.locator(".dialogue .window-plate").boundingBox();
     const text=await p.locator(".dialogue-body").boundingBox();
     approx(rect.x,(w-1280*k)/2+16*k);
-    const height=Math.max(176,208*k);approx(rect.y,h-(h-720*k)/2-Math.max(44,48*k)-4-height);
+    const height=208*k;
+    approx(rect.y,h-(h-720*k)/2-Math.max(16*k,44-.14*height)-height);
     approx(rect.width,1248*k);
     approx(rect.height,height);
-    approx(text.x,rect.x+.15*rect.width);
-    approx(text.y,rect.y+.12*height);
+    approx(text.x,rect.x+.21*rect.width);
+    approx(text.y,rect.y+.24*height);
   }
 }
 

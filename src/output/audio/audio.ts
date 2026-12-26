@@ -51,6 +51,7 @@ export function musicPosition(start: MusicPosition, lengths: number[], loop: boo
     seconds-=lengths[0];
   }
   const duration=lengths[part];
+  if (!(duration>0)) return {part,seconds:0};
   return {part,seconds:loop && seconds>=duration ? seconds%duration : Math.min(seconds,duration)};
 }
 function contextType() {
@@ -214,6 +215,15 @@ export class AudioManager {
       level:c.gain.gain.value,role:key.startsWith("voice") ? this.performer(c.url) : undefined,
       mix:key.startsWith("voice") ? this.speakers.get(this.performer(c.url))?.gain.value : undefined}));
     return {ctx:this.ctx?.state ?? null, bgm:this.channels.get("bgm")?.url ?? null, active, cacheBytes:this.bytes};
+  }
+
+  bgmClock() {
+    const clip=this.channels.get("bgm");
+    if (!clip) return;
+    const position=this.bgmPosition(clip.url,clip.tail);
+    if (!position) return;
+    const lengths=clip.clock?.lengths;
+    return {position, duration:lengths?.[position.part] || 0};
   }
 
   bgmPosition(url:string,tail?:string):MusicPosition | undefined {

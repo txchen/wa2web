@@ -28,6 +28,7 @@ const screen = ref<"boot" | "title" | "game">("boot");
 const manifest = shallowRef<Manifest | null>(null);
 const settings = shallowRef(loadSettings());
 const start = shallowRef<{
+  replay?: boolean;
   selection?: PendingChoice;
   prepared?: SceneLibrary;
   session: number;
@@ -54,7 +55,10 @@ function openOverlay(name: NonNullable<typeof overlay.value>) {
 }
 function closeOverlay() {
   overlay.value = null;
-  nextTick(() => trigger?.focus());
+  nextTick(() => {
+    if (trigger?.isConnected) trigger.focus();
+    else document.querySelector<HTMLButtonElement>('.title-item[aria-label="回想"]')?.focus();
+  });
 }
 const failed = ref(false);
 onErrorCaptured((err) => {
@@ -190,12 +194,26 @@ function begin(
   start.value = { scene, idx, blob, prepared, selection, session: (start.value?.session ?? 0) + 1 };
   screen.value = "game";
 }
+const returnScene = ref("");
+function replay(scene: string) {
+  overlay.value = null;
+  audio.ensure();
+  audio.resume();
+  start.value = { scene, idx: 0, replay: true, session: (start.value?.session ?? 0) + 1 };
+  screen.value = "game";
+}
 function resumeAuto() {
   const s = readAuto();
   if (s) begin(s.scene, s.idx, s);
 }
 function exit() {
   failed.value = false;
+  if (start.value?.replay && screen.value === "game") {
+    returnScene.value = start.value.scene;
+    screen.value = "title";
+    overlay.value = "gallery";
+    return;
+  }
   clearPendingChoice();
   rememberTab(null);
   setReaderScene(null);
@@ -241,7 +259,10 @@ watch(manifest, (manifest, _, cleanup) => {
         @new="begin('1001')"
         @continue="(s) => begin(s.scene, s.idx, s)"
         @chapter="begin"
-        @gallery="openOverlay('gallery')"
+        @gallery="
+          returnScene = '';
+          openOverlay('gallery');
+        "
         @extra="begin"
         @auto="resumeAuto"
         @settings="openOverlay('settings')"
@@ -261,6 +282,7 @@ watch(manifest, (manifest, _, cleanup) => {
         :key="start.session"
         :prepared="start.prepared"
         :manifest="manifest"
+        :replay="start.replay"
         :start-scene="start.scene"
         :start-idx="start.idx"
         :start-blob="start.blob"
@@ -271,6 +293,8 @@ watch(manifest, (manifest, _, cleanup) => {
       />
       <Gallery
         v-if="overlay === 'gallery'"
+        :return-scene="returnScene"
+        @replay="replay"
         :manifest="manifest"
         @close="closeOverlay"
         @extra="

@@ -385,7 +385,13 @@ function closeTransfer() {
             "
           >
             <b>{{ label }} <em v-if="tab === 'manual' && recent?.slot === slot">最近</em></b>
-            <span class="save-picture"><SaveScenery v-if="blob" :manifest="manifest" :blob="blob" /></span>
+            <span class="save-picture"
+              ><SaveScenery
+                v-if="blob"
+                :slot="tab === 'manual' ? slot : undefined"
+                :manifest="manifest"
+                :blob="blob"
+            /></span>
             <SaveSummary v-if="blob" :blob="blob" /><span v-else class="empty">空位</span>
             <span class="intent">{{
               tab === "deleted" ? "恢复" : canWrite ? (blob ? "覆盖" : "存档") : blob ? "读档" : ""

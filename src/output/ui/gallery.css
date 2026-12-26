@@ -158,3 +158,24 @@
   .album h2 { display: none; }
   .album header { justify-content: space-between; }
 }
+.album footer:has(.transport) {background:linear-gradient(110deg,#7db8ed1c,#c4edff08);backdrop-filter:blur(16px)}
+.transport,.transport>div {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.transport {width:100%;justify-content:space-between;font-variant-numeric:tabular-nums}
+.transport strong,.replay-group h3 {font:500 19px Georgia,serif;color:var(--ink);letter-spacing:.06em}
+.transport small,.replay-group small {color:var(--accent)}
+.transport [data-grid] {gap:6px}
+.transport button:nth-child(2) {min-width:92px;color:var(--accent);background:#70b9fc20}
+.replay-group h3 {border-bottom:var(--rim);padding-bottom:10px;margin:12px 0}
+.replay-group {margin-bottom:24px}
+.replay-group button {background:linear-gradient(125deg,#97d5ff18,#cdf3ff06);font-variant-numeric:tabular-nums}
+@media(max-width:720px) {
+  .transport,.transport>div {justify-content:center;gap:6px}
+  .transport button:nth-child(2){min-width:76px}
+  .transport strong {font-size:16px}
+  .transport {font-size:12px}
+  .album-bar .album-group button {padding-inline:7px}
+}
+.replay-group button span {flex:none}
+.replay-group button small {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.replay-group button span:last-child {color:var(--accent)}
+.album .album-bar button:enabled[aria-pressed="true"] {border-bottom:2px solid var(--accent);color:var(--accent)}

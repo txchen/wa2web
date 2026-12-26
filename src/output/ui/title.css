@@ -249,3 +249,8 @@
 /* Leave room for browser minimum fonts without shrinking the hit targets. */
 @container (width < 7lh) { .resume small {display:none} }
 @container (width < 3.5lh) { .title-tools button::after {display:none} }
+.panel.chapter-panel {width:min(510px,100%)}
+.chapter-options button {display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;padding:12px 16px}
+.chapter-options span+span {text-align:right;color:var(--accent);font-size:14px}
+.chapter-options span.chapter-preview {color:#ffdfa2}
+.chapter-options small {display:block;color:var(--dim);font:14px Georgia,serif;margin-top:4px}

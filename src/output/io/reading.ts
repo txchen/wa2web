@@ -113,3 +113,7 @@ export function finishReading(runner:Runner, timed=false) {
   markRead(runner);
   finishPassage(runner,timed);
 }
+
+export function visitedScene(scene:string) {
+  return !!page("wa2.read."+scene)?.bits.some(byte=>byte!==0);
+}

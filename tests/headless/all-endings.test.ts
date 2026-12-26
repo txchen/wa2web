@@ -1,4 +1,6 @@
 import { expect, test } from "vite-plus/test";
+import { completion } from "../../src/core/endings";
+import type { SaveBlob } from "../../src/core/save";
 import { newRoute, type Route } from "../../src/core/flow";
 import { Runner } from "../../src/core/runner";
 import type { GameSession } from "../../src/core/session";
@@ -321,7 +323,7 @@ test("exhaustive reachable choice-graph exploration + all 11 endings, 2 handoffs
     const game = createFastSession(flags, unlocked, () => exits++);
     await game.start(entry);
 
-    async function walkTree(node: TreeNode) {
+    async function walkTree(node: TreeNode, last?: { save: SaveBlob; picked: { value: number }[] }) {
       const stop = runToNextStop(game, entry[0]);
       const r = game.runner!;
       if (stop === "endCard") {
@@ -330,6 +332,9 @@ test("exhaustive reachable choice-graph exploration + all 11 endings, 2 handoffs
         const spec = ENDINGS[id];
         expect(r.scene).toBe(id);
         expect(game.endCard).toBe(spec.title);
+        const item = completion([spec.flag], last ? [last] : []).items.find((item) => item.reached);
+        expect(item?.decision, id).toBe(last);
+        if (last) expect(item?.title).toBe(spec.title);
         expect(r.route.flags).toContain(spec.flag);
         expect(unlocked).toContain(spec.flag);
         assertCleanEndCardExit(game, () => exits);
@@ -351,7 +356,7 @@ test("exhaustive reachable choice-graph exploration + all 11 endings, 2 handoffs
       for (const [pick, child] of node.children) {
         expect(game.choices.some((c) => c.value === pick)).toBe(true);
         game.dispatch({ type: "choose", value: pick });
-        await walkTree(child);
+        await walkTree(child, { save, picked: [{ value: pick }] });
         if (++branchIdx < node.children.size) await game.restoreSave(save);
       }
     }

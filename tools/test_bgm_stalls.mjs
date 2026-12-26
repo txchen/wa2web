@@ -60,8 +60,8 @@ function setup(duration=4) {
   assert(nodes[0].stopped);
   assert.equal(audio.state().bgm,null);
 }
-{
-  const {audio,gate,requested,nodes}=setup();
+for (const resume of [false,true]) {
+  const {audio,gate,requested,nodes,ctx}=setup();
   const play=audio.playBgm(url,0,tail);
   await requested;
   const warn=console.warn;
@@ -73,8 +73,28 @@ function setup(duration=4) {
   } finally {console.warn=warn;}
   assert.deepEqual(warnings,["Audio load failed"]);
   assert(!nodes[0].stopped);
-  nodes[0].onended();
+  if (!resume) {
+    nodes[0].onended();
+    assert.equal(audio.state().bgm,null);
+    continue;
+  }
+  // The audio clock can cross the join before the intro's ended callback runs.
+  ctx.currentTime=4;
+  assert.deepEqual(audio.bgmClock(),{position:{part:1,seconds:0},duration:0});
+  ctx.currentTime=4.5;
+  const paused=audio.bgmClock();
+  assert(Number.isFinite(paused.position.seconds));
+  assert.equal(paused.position.seconds,0);
+  audio.stopBgmNow();
+  assert(nodes[0].stopped);
   assert.equal(audio.state().bgm,null);
+  // Resume from the captured cursor once the loop is available again.
+  audio.buffer=async()=>({duration:12});
+  await audio.playBgm(url,0,tail,true,1,paused.position);
+  assert.equal(nodes[1].offset,0);
+  ctx.currentTime+=1;
+  assert.deepEqual(audio.bgmClock(),{position:{part:1,seconds:1},duration:12});
+  audio.stopAll();
 }
 for (const part of [0,1]) {
   const {audio,gate,requested,nodes,requests}=setup();
@@ -88,4 +108,4 @@ for (const part of [0,1]) {
   assert.equal(nodes.at(-1).when,part?0:.25);
   audio.stopAll();
 }
-console.log("Music: late join, cancellation, offline intro, near-end and loop-only restore passed");
+console.log("Music: late join, cancellation, failed-tail clock and resume, near-end and loop-only restore passed");

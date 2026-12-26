@@ -2,12 +2,12 @@
 import { computed, shallowRef, ref, nextTick } from "vue";
 import JourneyChart from "./JourneyChart.vue";
 import { activeJourney, journey, pathTo, type Decision } from "../io/journey";
-import type { SaveBlob } from "../io/store";
+import { completion, chapterOf } from "../../core/endings";
+import { gameFlags, type SaveBlob } from "../io/store";
 import "./journey.css";
 
 function chapter(node: Decision) {
-  const scene = node.save.scene;
-  return scene < "2001" ? "IC" : scene < "3001" ? "CC" : scene < "5000" ? "Coda" : "追加";
+  return chapterOf(node.save.scene);
 }
 
 function caption(node: Decision) {
@@ -18,6 +18,7 @@ function caption(node: Decision) {
 
 const props = defineProps<{ load: (blob: SaveBlob) => void; current?: SaveBlob | null }>();
 const { nodes, temporary } = journey();
+const collection = completion(gameFlags(), nodes);
 const active = computed(() => activeJourney(nodes, props.current));
 const filter = ref("全部");
 const selected = shallowRef(active.value.focus ?? nodes[nodes.length - 1]);
@@ -30,7 +31,7 @@ for (const node of [...nodes].sort((a, b) => a.save.idx - b.save.idx || a.id.loc
   const scene = node.save.scene;
   const number = (counts.get(scene) ?? 0) + 1;
   counts.set(scene, number);
-  names.set(node, chapter(node) + " · " + scene + " / " + number);
+  names.set(node, chapter(node) + (node.save.route?.preview ? " 预览" : "") + " · " + scene + " / " + number);
 }
 
 const label = (node: Decision) => names.get(node)!;
@@ -119,5 +120,22 @@ const next = computed(() => nodes.filter((n) => n.save.route?.trail?.id === sele
         <li aria-current="step">{{ label(selected) }}</li>
       </ol>
     </template>
+  </section>
+  <section class="ending-list" aria-label="结局收集">
+    <h3>结局收集 <span>· {{ collection.count }} / {{ collection.items.length }}</span></h3>
+    <p v-if="current?.route?.preview" class="dim">终章预览 · 本次通关不计入收集</p>
+    <div data-grid>
+      <div v-for="item in collection.items" :key="item.title" :class="{ reached: item.reached }">
+        <small>{{ item.chapter }}</small>
+        <span>{{ item.title }}</span>
+        <button
+          v-if="item.decision"
+          :aria-label="'回到分支 · ' + item.title"
+          @click="load(item.decision.save)"
+        >
+          分支 ↗
+        </button>
+      </div>
+    </div>
   </section>
 </template>

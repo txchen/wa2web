@@ -1,4 +1,5 @@
 import { DELETED_KEY, MANUAL_KEYS, QUICK_KEY, PROFILE_REVISION, exportSave, importSave, isSave, rememberTab, SaveReads, type SaveBlob } from "./store.ts";
+import { discardThumbnail } from "./thumbnails.ts";
 import { validDeleted } from "./manualSaves.ts";
 import { validMix } from "../../core/voiceMix.ts";
 import { validDecision } from "./journey.ts";
@@ -101,6 +102,7 @@ function commit(keys:string[], target:Raw, initial:Raw) {
     clearPendingChoice();
     reloadInputPrefs();
     notifyStorageChange("import");
+    discardThumbnail();
   } catch (error) {
     replace(keys,original);
     replace(markerKeys,prior);

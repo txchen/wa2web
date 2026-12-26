@@ -1,3 +1,4 @@
+import { endCard } from "./endings.ts";
 import type { GameAction, Panel } from "./actions.ts";
 import { cameraSnapshot } from "./camera.ts";
 import { correctedStems, restoreCast, restoredPlate } from "./cast.ts";
@@ -43,6 +44,7 @@ export interface SessionPorts {
   changed?():void;
   toast?(message:string,error?:boolean):void;
   exit?():void;
+  singleScene?:boolean;
   closeMenu?():void;
   flags?():number[];
   unlock?(flags:number[]):void;
@@ -81,12 +83,6 @@ interface Frame {
   paused:boolean; readingBlocked:boolean; ensemblePending:boolean; concertPending:boolean;
   animateLayers:boolean;
 }
-
-const endings:Record<string,string> = {
-  "2025":"CC NORMAL END", "2322":"小春线 END", "2412":"千晶 TRUE END", "2413":"千晶 NORMAL END",
-  "2517":"麻理线 END", "3024":"终章 NORMAL END", "3111":"和纱 TRUE END", "3211":"雪菜 TRUE END",
-  "3909":"终章 · 浮气 END",
-};
 
 export class GameSession {
   private readonly io:SessionPorts;
@@ -181,7 +177,7 @@ export class GameSession {
       if (!transition && id.startsWith("3") && !route.flags.includes(21) && !flags.includes(21)) route.preview=true;
       // Replay a pending choice under exactly the original conditions.
       if (!this.pendingChoice) route.flags=[...new Set([...route.flags,...flags])];
-      if (!transition && route.preview) this.io.toast?.("终章预览 · 本次通关标记仅保存在此路线中");
+      if (!transition && route.preview && !this.io.singleScene) this.io.toast?.("终章预览 · 本次通关标记仅保存在此路线中");
       checking=!!blob?.route;
       r.load(id,txt,program,route,blob?.route ? resumeIndex(blob,program) : transition?.idx,transition?.label);
       const sites=this.io.returnSites;
@@ -447,13 +443,15 @@ export class GameSession {
           break;
         }
         case "goto":
+          if (this.io.singleScene) return this.io.exit?.();
           void this.enter(step.target,null,{route:r.route,idx:step.idx,label:step.label,chroma:r.chroma});
           if (this.loading) this.io.changed?.();
           return;
         case "end":
+          if (this.io.singleScene) return this.io.exit?.();
           this.line=null;
           this.loading=true;
-          this.endCard=endings[r.scene]??"END";
+          this.endCard=endCard(r.scene);
           this.exitMs=1800;
           break;
       }

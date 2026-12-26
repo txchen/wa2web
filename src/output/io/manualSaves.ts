@@ -1,4 +1,5 @@
 import { DELETED_KEY, DELETED_LIMIT, MANUAL_KEYS, isSave, readSave, writeSave, type SaveBlob } from "./store.ts";
+import { discardThumbnail } from "./thumbnails.ts";
 import { plainHistory } from "../../core/rewind.ts";
 import { notifyStorageChange } from "./storageEvents.ts";
 
@@ -60,6 +61,7 @@ export function deleteSave(slot:number, expected:SaveBlob) {
   writeBin([entry,...previous.slice(0,DELETED_LIMIT-1)]);
   try {
     localStorage.removeItem(MANUAL_KEYS[slot]);
+    discardThumbnail(slot);
     notifyStorageChange("manual", MANUAL_KEYS[slot]);
   } catch(error) {
     if (before===null) localStorage.removeItem(DELETED_KEY);

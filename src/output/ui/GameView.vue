@@ -20,6 +20,7 @@ import StoryMovie from "./StoryMovie.vue";
 import { useAutoRead } from "./useAutoRead";
 import LoadIndicator from "./LoadIndicator.vue";
 import { beginLoad, clearLoads, recentFailures } from "../io/loadStatus";
+import { updateThumbnail } from "../io/thumbnails";
 import { bindReading, markRead, hasRead } from "../io/reading";
 import { audio } from "../audio/audio";
 import { assetScope, sceneryPreview } from "../io/manifest";
@@ -69,6 +70,7 @@ import { clearPendingChoice, rememberChoice, type PendingChoice } from "../io/pe
 interface Props {
   manifest: Manifest;
   prepared?: SceneLibrary;
+  replay?: boolean;
   startScene: string;
   startIdx?: number;
   /** saved sprites/bg/filter state to restore on resume */
@@ -171,38 +173,50 @@ function createSession(): GameSession {
       voiceBusy: (channel) => audio.voiceBusy(channel),
       effectBusy: (channel) => audio.effectBusy(channel),
       flags: gameFlags,
-      unlock: (flags) => unlock(flags, profile),
+      singleScene: props.replay,
       hasRead,
-      markRead,
-      noteChoice: (save) => (currentProfile() ? noteChoice(save) : undefined),
-      noteSelection: (route, save, choice) => {
-        if (currentProfile()) noteSelection(route, save, choice);
-      },
-      rememberChoice: (save, trail) => currentProfile() && rememberChoice(manifest, save, trail),
-      clearChoice: clearPendingChoice,
       cancelMovieHandoff: () => {
         movieHandoff.cancel();
         buffering.value = null;
       },
-      autosave: (save, preserve) => {
-        if (!currentProfile()) return false;
-        setReaderScene(save.scene);
-        return writeAuto(save, preserve);
-      },
-      updateOffset: (previous, next) =>
-        readAuto()?.at !== previous.at || (currentProfile() && writeAuto(next)),
-      save: (slot, point) => {
-        if (!currentProfile()) throw new Error(staleMessage);
-        return writeSave(slot, point);
-      },
-      readQuick,
-      checkpoint: (point) => currentProfile() && writeCheckpoint(point),
-      writeQuick: (point) => {
-        if (!currentProfile() || !writeQuick(point)) return false;
-        rememberQuickScenery(manifest, point);
-        return true;
-      },
-
+      ...(props.replay
+        ? {}
+        : {
+            unlock: (flags) => unlock(flags, profile),
+            markRead,
+            noteChoice: (save) => (currentProfile() ? noteChoice(save) : undefined),
+            noteSelection: (route, save, choice) => {
+              if (currentProfile()) noteSelection(route, save, choice);
+            },
+            rememberChoice: (save, trail) => currentProfile() && rememberChoice(manifest, save, trail),
+            clearChoice: clearPendingChoice,
+            autosave: (save, preserve) => {
+              if (!currentProfile()) return false;
+              setReaderScene(save.scene);
+              return writeAuto(save, preserve);
+            },
+            updateOffset: (previous, next) =>
+              readAuto()?.at !== previous.at || (currentProfile() && writeAuto(next)),
+            save: (slot, point) => {
+              if (!currentProfile()) throw new Error(staleMessage);
+              if (!writeSave(slot, point)) return false;
+              updateThumbnail(
+                slot,
+                point.at,
+                renderer?.frameReady && !renderer.loadingLayers && !renderer.loadingPlate
+                  ? canvasRef.value
+                  : null,
+              );
+              return true;
+            },
+            readQuick,
+            checkpoint: (point) => currentProfile() && writeCheckpoint(point),
+            writeQuick: (point) => {
+              if (!currentProfile() || !writeQuick(point)) return false;
+              rememberQuickScenery(manifest, point);
+              return true;
+            },
+          }),
       async loadScene(id, blob, transition) {
         preload.enter(id, !!blob);
         pending?.abort();
@@ -325,7 +339,13 @@ watch(
     session.settings = settings;
   },
 );
-const dispatch = (action: GameAction) => session.dispatch(action);
+const dispatch = (action: GameAction) => {
+  if (props.replay) {
+    if (action.type === "openPanel" && action.panel !== "history") return props.onExit();
+    if (action.type === "quickSave" || action.type === "quickLoad") return;
+  }
+  return session.dispatch(action);
+};
 const panel = computed(() => state.value.panel);
 const menuEntry = computed(() => (panel.value && panel.value !== "history" ? panel.value : null));
 const backlog = computed(() => (panel.value === "history" ? session.log.slice(-200).reverse() : null));
@@ -524,6 +544,7 @@ function startLoop() {
   };
 }
 const saveTab = () => {
+  if (props.replay) return;
   const saved = session.suspend();
   rememberTab(profile === progressSession() ? saved : null);
 };
@@ -541,7 +562,7 @@ const debug = window as Window & {
   __wa2LoadFailures?: typeof recentFailures;
 };
 onMounted(() => {
-  onUnmounted(bindGallery(profile));
+  onUnmounted(bindGallery(props.replay ? null : profile));
   onUnmounted(bindReading(profile));
   onUnmounted(bindGameKeys(session, dispatch));
   onUnmounted(bindController(session, dispatch));
@@ -700,7 +721,9 @@ defineExpose({
     <div class="mode-badge" v-if="(state.auto || skip) && !state.hidden && !menuEntry && !backlog">
       {{ skip ? "跳过中 · " + (settings.skipUnread ? "全部" : "既读") : "自动中" }}
     </div>
+    <button v-if="replay" class="replay-exit" @click="onExit">场景回放 · 返回回想</button>
     <ReadingToolbar
+      v-else
       :hidden="state.hidden || !!menuEntry || !!backlog || !!state.endCard || !!interlude || !!videoUrl"
       :dialogue="!!(state.line || state.held) && !state.choices.length"
       :mode="state.auto ? '自动' : skip ? '跳过' : undefined"
@@ -812,3 +835,16 @@ defineExpose({
     </div>
   </div>
 </template>
+
+<style scoped>
+.replay-exit {
+  position: absolute;
+  z-index: 12;
+  top: max(10px, var(--safe-t));
+  right: max(10px, var(--safe-r));
+  background: #081932cc;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(14px);
+}
+</style>

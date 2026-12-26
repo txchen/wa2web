@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref, shallowRef, watchPostEffect, onMounted, onUnmounted } from "vue";
+import { computed, ref, shallowRef, watchPostEffect, onMounted, onUnmounted } from "vue";
 import { gameFlags, readAuto, type SaveBlob } from "../io/store";
+import { completion, chapterOf } from "../../core/endings";
 import { extraSeries } from "../../core/extras";
 import SaveDialog from "./SaveDialog.vue";
 import { trapTab } from "../../input/focus";
@@ -30,6 +31,7 @@ const backgroundReady = ref(false);
 const title = shallowRef<HTMLDivElement>();
 const auto = shallowRef(readAuto()),
   flags = ref(gameFlags());
+const chapters = computed(() => completion(flags.value).chapters);
 function refresh() {
   auto.value = readAuto();
   flags.value = gameFlags();
@@ -171,33 +173,35 @@ onMounted(() => {
       </div>
       <div
         v-if="panel === 'chapter'"
-        class="panel"
+        class="panel chapter-panel"
         role="dialog"
         aria-modal="true"
         aria-label="章节选择"
         @click.stop
       >
         <h2>章节选择<button data-back class="close" @click="close">关闭</button></h2>
-        <p v-if="auto">当前进度 · {{ auto.scene }}</p>
+        <p v-if="auto">
+          当前进度 · {{ chapterOf(auto.scene) }} {{ auto.scene }} {{ auto.route?.preview ? "· 预览" : "" }}
+        </p>
         <div class="chapter-options">
-          <button v-focus aria-label="IC 篇" @click="onChapter('1001')" @pointerenter="onPrepare('1001')">
-            -introductory chapter- {{ flags.includes(0) ? "已通关" : "" }}
-          </button>
           <button
-            aria-label="CC 篇"
-            @click="onChapter('2001')"
-            @pointerenter="onPrepare('2001')"
-            @focus="onPrepare('2001')"
+            v-for="(part, i) in chapters"
+            :key="part.name"
+            v-focus="i === 0"
+            :aria-label="part.name + ' 篇'"
+            :aria-describedby="'chapter-progress-' + i"
+            @click="part.entry ? onChapter(part.entry) : (panel = 'extra')"
+            @pointerenter="part.entry && onPrepare(part.entry)"
+            @focus="i > 0 && part.entry && onPrepare(part.entry)"
           >
-            -closing chapter-
-          </button>
-          <button
-            aria-label="Coda 篇"
-            @click="onChapter('3001')"
-            @pointerenter="onPrepare('3001')"
-            @focus="onPrepare('3001')"
-          >
-            -coda- {{ flags.includes(21) ? "已解锁" : "预览 · 通关标记仅在本路线有效" }}
+            <span>{{ part.name }}<small>{{ part.subtitle }}</small></span>
+            <span :id="'chapter-progress-' + i" v-if="part.preview" class="chapter-preview"
+              >预览 · {{ part.count }} / {{ part.total }}<small>不计入结局收集</small></span
+            >
+            <span :id="'chapter-progress-' + i" v-else
+              >{{ part.cleared ? "已通关" : part.name === "Coda" ? "已解锁" : "未通关"
+              }}<small v-if="part.total">结局 {{ part.count }} / {{ part.total }}</small></span
+            >
           </button>
         </div>
       </div>

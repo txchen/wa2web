@@ -1,5 +1,8 @@
+import { chapterOf } from "../../core/endings.ts";
+import { extraChapter } from "../../core/extras.ts";
+import { visitedScene } from "./reading.ts";
 import { bgUrl, musicUrls, type Manifest } from "./manifest.ts";
-import { progressSession } from "./store.ts";
+import { checkpoints, readAuto, progressSession } from "./store.ts";
 import { notifyStorageChange } from "./storageEvents.ts";
 
 export type Chapter = "ic" | "root";
@@ -12,8 +15,8 @@ const artwork = /^(ic|root)\|assets\/bgs\/(ic|root|ic_bak|bak)\/([bv][12]\d{5})\
 const viewed = new Set<string>();
 const pending = new Set<string>();
 let session:number|undefined;
-let owner:number|undefined;
-export function bindGallery(reader:number) {
+let owner:number|null|undefined;
+export function bindGallery(reader:number|null) {
   owner=reader;
   return ()=>{owner=undefined;};
 }
@@ -37,6 +40,7 @@ function syncShelf() {
 }
 
 export function rememberArtwork(chapter:string, image:string) {
+  if(owner===null) return;
   const id = chapter+"|"+image;
   if (!artwork.test(id)) return;
   const writable=syncShelf();
@@ -97,4 +101,21 @@ export function gallery(m:Manifest, chapter:Chapter) {
       return { id, url, tail, name:"曲目 "+String(id).padStart(3,"0") };
     });
   return {cg,scenes,music};
+}
+
+export function replayGroups(m:Manifest) {
+  // Reuse excerpts already in the local log. Never download scripts just
+  // to label the shelf, or show text for a scene without a read receipt.
+  const excerpts=new Map<string,string>();
+  for(const save of [...checkpoints(),readAuto()]) {
+    for(const line of save?.history??[]) {
+      if (line.stop?.cursor?.kind==="line" && !excerpts.has(line.stop.scene))
+        excerpts.set(line.stop.scene,line.text.slice(0,32));
+    }
+  }
+  const visited=m.scripts.root.filter(id=>/^[1235]\d{3}(?:_\d+)*$/.test(id) && visitedScene(id));
+  return ["IC","CC","Coda","追加短篇"].map(name=>({
+    name,
+    scenes:visited.filter(id=>chapterOf(id)===name).map(id=>({id,title:extraChapter(id)?.chapter ?? excerpts.get(id)})),
+  })).filter(group=>group.scenes.length);
 }

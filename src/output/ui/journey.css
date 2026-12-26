@@ -234,3 +234,17 @@ dialog.journey-chart[open] {
     grid-template-columns: 1fr 1fr;
   }
 }
+.ending-list {margin-top:16px;border-top:1px solid var(--line);padding:0 3px 6px}
+.ending-list h3 {font:500 20px serif;letter-spacing:.08em;margin:16px 0}
+.ending-list h3 span,.ending-list small {color:var(--accent);font-variant-numeric:tabular-nums}
+.ending-list [data-grid] {display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))}
+.ending-list [data-grid]>div {display:flex;gap:10px;align-items:center;min-height:58px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:#05132b42;color:var(--dim);font-size:14px}
+.ending-list [data-grid]>.reached {color:var(--ink);background:linear-gradient(110deg,#84cfff20,#d4ecff09)}
+.ending-list small {white-space:nowrap;background:#7ac4ff14;padding:3px 6px;border-radius:5px}
+.ending-list button {margin-left:auto;font-size:13px;padding:4px 8px;white-space:nowrap}
+@container (min-width:940px) {
+  .save-scroll:has(.journey) {display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:start;gap:24px}
+  .journey + .ending-list {border:0;margin:0;padding-left:18px;border-left:1px solid var(--line)}
+  .journey + .ending-list h3 {margin-top:10px}
+  .journey + .ending-list [data-grid] {grid-template-columns:repeat(2,minmax(0,1fr))}
+}

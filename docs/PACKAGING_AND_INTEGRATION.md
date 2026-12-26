@@ -78,19 +78,19 @@ npm run assets:pack
 node tools/build_dist_pack.ts --dry-run
 
 # Build default balanced bundle with bundled pack-sw.js
-node tools/build_dist_pack.ts --profile tools/pack-profiles/gameroom-default.json
+node tools/build_dist_pack.ts
 
 # Build for an external host Service Worker (sets WA2_EXTERNAL_SW=1, omits pack-sw.js)
-node tools/build_dist_pack.ts --profile tools/pack-profiles/gameroom-default.json --external-sw
+node tools/build_dist_pack.ts --external-sw
 
 # Small representative bundle for fast E2E verification (~50 files + 1 HLS movie)
 node tools/build_dist_pack.ts --sample
 ```
 
 CLI options (`tools/build_dist_pack.ts`):
-- `--profile <path>` — Profile JSON (default: `tools/pack-profiles/gameroom-default.json`)
+- `--profile <path>` — Profile JSON. Omit for the default balanced profile.
 - `--out <dir>` — Output directory (default: `dist-pack/<profile>[-sample]`)
-- `--cache <dir>` — Content-addressed transcode cache (default: `.work/transcode-cache`)
+- `--cache <dir>` — Content-addressed transcode cache
 - `--jobs <N>` — Parallel worker count (default: `cpus - 1`)
 - `--dry-run` — Print asset inventory, pruning, dedup, and cache stats without encoding
 - `--sample` — Build a small representative subset for E2E verification
@@ -102,16 +102,16 @@ CLI options (`tools/build_dist_pack.ts`):
 All app assets use relative `./` URLs (`WA2_PACK_BUILD=1` sets Vite `base: "./"`), so the output directory can be mounted at `/` or any sub-path (for example `/g/wa2/`).
 
 ```text
-dist-pack/gameroom-default/           # Measured full build (679 files total, 1,201.40 MiB on disk)
-├── index.html                        # App shell entry (relative ./ asset paths, 4.5 KB)
+dist-pack/<profile>/
+├── index.html                        # App shell entry
 ├── favicon.png                       # Loose root shell icon (available before SW claim, 0.01 MiB)
 ├── app.webmanifest                   # Loose web manifest (available before SW claim, 0.5 KB)
-├── pack-index.json                   # Chunk directory & file-to-chunk byte-range table (2.70 MiB)
+├── pack-index.json                   # Chunk directory & file-to-chunk byte-range table
 ├── pack-sw.js                        # Bundled Service Worker (0.01 MiB; omitted with --external-sw)
-├── build-report.json                 # Exact per-category, chunk, gzip & movie metrics (0.01 MiB)
-├── assets/                           # 633 files (425.98 MiB)
-│   ├── index-<hash>.js               # Main Vue app bundle (0.35 MiB)
-│   ├── index-<hash>.css              # Main stylesheet with relative url(...) paths (0.08 MiB)
+├── build-report.json                 # Exact per-category, chunk, gzip & movie metrics
+├── assets/                           # App bundles and on-demand movies
+│   ├── index-<hash>.js               # Main Vue app bundle
+│   ├── index-<hash>.css              # Main stylesheet with relative url(...) paths
 │   ├── hls-<hash>.js                 # Lazy hls.js chunk loaded only for HLS playback (0.55 MiB)
 │   ├── opus.worker-<hash>.js         # WASM Opus fallback worker for browsers without native Opus (0.11 MiB)
 │   ├── opus-ml-<hash>.js             # WASM Opus decoder module (3.90 MiB)
@@ -121,22 +121,21 @@ dist-pack/gameroom-default/           # Measured full build (679 files total, 1,
 │           ├── index.m3u8            # Playlist with #EXT-X-INDEPENDENT-SEGMENTS (16 files)
 │           ├── init.mp4              # fMP4 initialization segment (16 files)
 │           └── seg_000.m4s ...       # 6s media segments (595 files across all 16 movies)
-└── chunks/                           # 40 immutable content-addressed binary pack chunks (772.68 MiB)
-    └── <sha256-16>.bin               # 39 media chunks (768.20 MiB) + 1 volatile gzipped chunk (4.48 MiB)
+└── chunks/                           # Separate boot, media and volatile groups
+    └── <sha256-16>.bin               # Immutable content-addressed chunks
 ```
 
 No unpacked `assets/audio/`, `assets/bgs/`, `assets/sprites/`, `data/`, or `manual/` directories exist in `dist-pack/`.
 
-### 1.3 Media vs. Volatile Chunk Isolation
+### 1.3 Chunk groups
 
-`tools/pack/chunker.ts` packs assets into two strictly separated chunk groups that are never mixed in the same `chunks/<hash>.bin` file:
+Use `build-report.json` for the current counts, sizes and group of each file in `chunks/`. The packer never mixes groups. It deduplicates identical entries within each group.
 
-| Group | Categories | Measured (`gameroom-default`) | Behavior on Code / Script Updates |
-| --- | --- | --- | --- |
-| `media` | `bgs`, `sprites`, `bgm`, `se`, `voice`, `fonts` | `39` chunks (`768.20 MiB`) | Content hashes remain identical when scripts, manifest, or app JS change (`768.20 MiB` stays cached). |
-| `volatile` | `data`, `manual`, `shell` | `1` chunk (`4.48 MiB` packed from `19.39 MiB` raw; `389` gzipped entries save `14.91 MiB` / `81.0%`) | Small chunk; only volatile chunk hash changes on text/script edits. |
-
-Deduplication (`dedupByHash: true`) aliases identical files within the same chunk group to the same `[chunkIdx, offset, length, mimeIdx, enc?]` slice (`255` dedup aliases in `gameroom-default`).
+| Group | Contents | Packing rule |
+| --- | --- | --- |
+| `boot` | Title and dialogue art, opening backgrounds, sprites and audio cues for IC 1001–1002 | Target the smaller of 4 MiB and the profile chunk size. Start a fresh chunk before audio so title art can load separately. |
+| `media` | Remaining artwork and audio | Use the profile target (20 MiB by default). The title and first IC line need no bulk media chunk. |
+| `volatile` | Scripts, scenarios, manifest, manual and packed shell entries | Gzip eligible entries. Text edits leave unchanged media cached. |
 
 ### 1.4 `pack-index.json` Schema
 
@@ -159,7 +158,7 @@ interface PackIndex {
 ```
 
 #### Path Normalization & Request Serving Semantics
-1. **Canonical path lookup**: Strip the mount scope prefix, query string (`?...`, e.g. `?wa2-retry=1`), and fragment (`#...`), then `decodeURIComponent(rel)` (required for non-ASCII paths such as `assets/bgs/root/雨640x360.png`). Reference implementation: `normalizePackPath` in `src/output/io/packReader.ts`.
+1. **Canonical path lookup**: Record whether the query contains `wa2-retry` before normalization. Strip the mount scope prefix, query string (`?...`, e.g. `?wa2-retry=1`), and fragment (`#...`), then `decodeURIComponent(rel)` (required for non-ASCII paths such as `assets/bgs/root/雨640x360.png`). Reference implementation: `normalizePackPath` in `src/output/io/packReader.ts`.
 2. **Raw entries (`enc` omitted or `0`)**:
    - Support `GET`, `HEAD`, and RFC 9110 single `Range: bytes=start-end` (`206 Partial Content` with `Content-Range`, `Accept-Ranges: bytes`, `416` on invalid range).
    - Set `Cache-Control: public, max-age=31536000, immutable`.
@@ -179,15 +178,22 @@ When integrating into a host that manages its own content-addressed Service Work
 | Artifact Class | Source in `dist-pack/<profile>/` | Host Cache Tier | Notes |
 | --- | --- | --- | --- |
 | App shell | `index.html`, `favicon.png`, `app.webmanifest`, `assets/index-*.js`, `assets/index-*.css`, `assets/*.worker-*.js`, `assets/opus-ml-*.js`, `assets/hls-*.js`, `pack-index.json` | `startup` (eager) | Small shell needed before first paint. |
-| Volatile chunk(s) | `chunks/<hash>.bin` where `build-report.json` `chunks[].group === "volatile"` | `startup` (eager) | Contains `data/manifest.json`, scenarios, scripts, manual (`4.48 MiB` in `gameroom-default`). |
-| Media chunks | `chunks/<hash>.bin` where `build-report.json` `chunks[].group === "media"` | `all` (lazy or background precache) | Immutable 20 MiB chunks; fetch on demand + cache by content hash. |
+| Boot chunks | `chunks[].group === "boot"` in `build-report.json` | `startup` | Small artwork and audio chunks for the title and opening. |
+| Volatile chunks | `chunks[].group === "volatile"` | `startup` | Manifest, scenarios, scripts and manual. |
+| Media chunks | `chunks[].group === "media"` | `all` | Fetch on demand and cache by hash. |
 | Lazy HLS movies | `assets/movies/<stem>/{index.m3u8,init.mp4,seg_*.m4s}` | `passthrough` (network-only / HTTP cache) | Never precache into SW CacheStorage; streamed on demand via `hls.js`. |
 
-A host SW serving requests under `<mountPrefix>` only needs to:
+To match the bundled worker under `<mountPrefix>`, use the following request flow.
 1. Bypass `assets/movies/`, `chunks/`, and `pack-index.json`.
 2. Look up `normalizePackPath(url.pathname, mountPrefix)` in `pack-index.json`.
-3. Fetch/read the referenced `chunks/<hash>.bin` blob (deduplicating concurrent fetches in flight and validating `blob.size === chunkSizes[chunkIdx]`).
+3. Coalesce reads by chunk URL. Limit network downloads to three per worker, queue excess requests in arrival order, reject HTML responses and check `blob.size === chunkSizes[chunkIdx]`.
 4. Slice `[offset, offset + length)` and apply the raw / `enc === 1` (`DecompressionStream("gzip")`) response rules above (reference: `tools/pack/sw-pack.js`).
+
+#### Index persistence and chunk repair
+
+- The builder embeds the first 16 hex digits of the index SHA-256 as `PACK_INDEX_REVISION` in `pack-sw.js`. An external worker must supply its own expected revision. Validate the index bytes and schema before use. Cache the index by its absolute scope URL so a restarted worker can serve cached assets offline. A different revision cannot substitute for a missing index.
+- On activation, refresh the index and prune stale URLs only under the current scope’s `chunks/` prefix. Other mounts on the same origin share CacheStorage.
+- A request such as `data/manifest.json?wa2-retry=1` refreshes its entire chunk. Wait for any in-flight read, bypass the saved blob, fetch with `cache: "reload"` and verify the size and SHA-256 filename prefix before replacing it. Coalesce overlapping repairs. A cache write failure still allows playback from the downloaded bytes.
 
 ---
 
@@ -213,15 +219,17 @@ A host SW serving requests under `<mountPrefix>` only needs to:
 
 ### 2.2 Preserved Profiles
 
+Sizes below predate the separate boot group. Use the current build report for deployment planning.
+
 | Profile | Core Chunks Size (excl. HLS) | Chunk Size | Voice | BGM | SE (`<30s / 30–120s / >120s`) | BGs (AVIF / alpha WebP) | Sprites (WebP) | Movies (AV1 HLS) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `gameroom-default.json` | **772.68 MiB** (measured, 40 chunks) | 20 MiB | `20k audio` mono | `56k` | `48k / 32k / 40k` | `crf=26` / `q=75` | `q=75` | `crf=28`, `128k` AAC (**420.88 MiB**) |
+| Default (omit `--profile`) | **772.68 MiB** (measured, 40 chunks) | 20 MiB | `20k audio` mono | `56k` | `48k / 32k / 40k` | `crf=26` / `q=75` | `q=75` | `crf=28`, `128k` AAC (**420.88 MiB**) |
 | `high-quality.json` | ~680–700 MiB (est.) | 20 MiB | `16k audio` mono | `64k` | `48k / 32k / 48k` | `crf=26` / `q=80` | `q=80` | `crf=26`, `128k` AAC |
 | `compact-500m.json` | ~520–560 MiB (est.) | 10 MiB | `14k audio` mono | `48k` | `32k / 24k / 32k` | `crf=32` / `q=72` | `q=72` | `crf=34`, `96k` AAC |
 
-### 2.3 Measured `gameroom-default` Breakdown & Quality Trade-offs
+### 2.3 Historical Default Build & Quality Trade-offs
 
-Full build measured from `dist-pack/gameroom-default/build-report.json`: **`51,444`** files in `public/` (`5,224.27 MiB`) → **`1,892`** pruned + **`255`** dedup aliases → **`49,552`** kept (`4,350.14 MiB` raw) → **`772.68 MiB`** core chunks (`40` chunks: `39` media = `768.20 MiB` + `1` volatile gzipped = `4.48 MiB`) + **`420.88 MiB`** lazy AV1 HLS movies (`16` movies, `627` files) = **`1,193.56 MiB`** combined payload.
+Before boot isolation, the default build report recorded: **`51,444`** files in `public/` (`5,224.27 MiB`) → **`1,892`** pruned + **`255`** dedup aliases → **`49,552`** kept (`4,350.14 MiB` raw) → **`772.68 MiB`** core chunks (`40` chunks: `39` media = `768.20 MiB` + `1` volatile gzipped = `4.48 MiB`) + **`420.88 MiB`** lazy AV1 HLS movies (`16` movies, `627` files) = **`1,193.56 MiB`** combined payload.
 
 | Category | Total in `public/` | Kept (Referenced) | Pruned | Unique Encoded | Dedup Aliases | Raw Kept (MiB) | Packed (MiB) | Ratio |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -250,11 +258,11 @@ Full build measured from `dist-pack/gameroom-default/build-report.json`: **`51,4
 
 ### 2.4 Incremental Rebuilds & `FFMPEG` Requirement
 
-- **Transcode cache**: `.work/transcode-cache/` keys each artifact by `sha256(sourceBytes)` + canonical `EncodeSpec`. Changing `chunkSizeMiB` or tuning one category (e.g. `bgm.bitrate`) reuses 100% of cached artifacts from unaffected categories.
+- **Transcode cache**: The builder keys each artifact by `sha256(sourceBytes)` + canonical `EncodeSpec`. Changing `chunkSizeMiB` or tuning one category (e.g. `bgm.bitrate`) reuses 100% of cached artifacts from unaffected categories.
 - **H.264 High Level 6.0 movies (`mv010`, `mv020`, `MV070`)**: Distro `ffmpeg-free` builds linked against `libopenh264` cannot decode High-profile level 6.0 H.264 streams. `tools/build_dist_pack.ts` runs a fast 1-frame decode preflight on uncached movies before batch encoding; if your system `ffmpeg` fails preflight, pass a full build with native H.264 + `libsvtav1` + `libopus` + `libwebp`:
 
 ```bash
-FFMPEG=/path/to/ffmpeg node tools/build_dist_pack.ts --profile tools/pack-profiles/gameroom-default.json
+FFMPEG=/path/to/ffmpeg node tools/build_dist_pack.ts
 ```
 
 - **macOS (Homebrew)**: Homebrew's core `ffmpeg` formula (9.0+) omits `libwebp` on macOS, which causes WebP sprite/alpha-BG encoding to fail with `Unknown encoder 'libwebp'`. Install the keg-only `ffmpeg-full` formula (`brew install ffmpeg-full`) and pass it explicitly:
@@ -273,7 +281,6 @@ FFMPEG=/opt/homebrew/opt/ffmpeg-full/bin/ffmpeg FFPROBE=/opt/homebrew/opt/ffmpeg
 1. Build the bundle with `--external-sw`:
    ```bash
    node tools/build_dist_pack.ts \
-     --profile tools/pack-profiles/gameroom-default.json \
      --external-sw \
      --out dist-pack/wa2-host
    ```

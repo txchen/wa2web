@@ -3,93 +3,89 @@
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](./LICENSE)
 [![declauded](https://raw.githubusercontent.com/delip/declauded/main/declauded.svg)](https://github.com/delip/declauded)
 
-Forked from [CharAznable98/white-album-2-web](https://github.com/CharAznable98/white-album-2-web).
+在浏览器里，从黄昏的屋顶读到飘雪的终章。收录 **IC、CC、Coda、追加故事与两部特典电子小说**，提供简体中文文本与日语原声。支持桌面和移动浏览器，也可以全程用手柄游玩。
 
-支持桌面端、移动端与全程游戏手柄游玩，完整收录 IC、CC、Coda、追加故事与两部特典电子小说。本地版本提供简体中文文本并保留原版全程语音，可在「系统设置」中自定义字号、字体、对白不透明度与分角色音量。
+本项目基于 [CharAznable98/white-album-2-web](https://github.com/CharAznable98/white-album-2-web) 开发。原作 *WHITE ALBUM 2* 由 Leaf / AQUAPLUS 制作。**仓库不含游戏资源，请使用正版游戏。**
+
+![雪中的标题画面，左下角可进入章节选择、手册和操作说明](docs/screenshots/01-title.webp)
 
 ## 与原版的主要区别
 
-| 维度 | 原版 (`CharAznable98/white-album-2-web`) | 本分支 (`wa2web`) |
-| --- | --- | --- |
-| **架构与工程化** | 传统混合式前端结构 | 重构为严格解耦的三层架构 `src/{input,core,output}` + Vue 3 + TypeScript + Vite+（`vp`）；核心剧本虚拟机（`src/core/`）零 DOM、零框架依赖，层边界由脚本自动校验 |
-| **全程手柄支持** | 以键鼠 / 触控为主 | 新增 100% 纯手柄操控，覆盖标题页、阅读、分支选择、存档管理、回想画廊与系统设置（含 `npm run test:gamepad` 回归） |
-| **体积与分块流媒体打包** | 直接部署未分块原始资源（约 `4.4 GiB` 压缩母版 / `5.1 GiB` 展开资源，超 5 万个零散文件） | 新增非破坏性、配置驱动的 `npm run dist:pack` 流水线（Opus 音频含 `20 kbps` 语音 + AVIF/WebP 图像 + 无损 Gzip 文本分块 + 720p AV1 fMP4 HLS 按需影片与离线自动跳过），总包约 **`1.19 GiB`**（核心 **`40`** 个 20 MiB 不可变分块约 **`773 MiB`**），Service Worker 透明解压缓存 |
-| **通用外部宿主集成** | 紧耦合单一部署形态 | 提供 `WA2_EXTERNAL_SW` / `--external-sw`、`__WA2_BEFORE_BOOT__`、`wa2:storage-change` 与 `__WA2_PROFILE__` 钩子，无需修改源码即可接入自定义 Service Worker、鉴权或云存档服务 |
-| **范围聚焦与工具链** | 多语种脚本与原版云存档耦合，工具链含额外依赖 | 聚焦简体中文文本（完整保留日语全程语音与 IC / CC / Coda / 追加故事 / 两部特典小说），纯 Node.js / TypeScript 工具链（零 Python 依赖），移除遗留多语种与原版云存档耦合 |
-| **秒级无头自动化验证** | 依赖手工或浏览器端验证 | 新增 `npm run test:endings`（数秒内穷举 **22,926** 个可达决策状态，验证全部 **11 个结局 + 2 个跨篇衔接**与 IC → CC → Coda 完整连续通关）、`npm run test:headless`（覆盖全剧本 **71,135 行**与打包流水线）及 `npm run test:gamepad` |
+相较于上游网页版，本分支着重还原 PC 版的阅读体验，并补齐手柄操作、路线收集和场景回放。
+
+- **冬雪界面**　用原版 `sys_00000` 和 `sys_00001` 叠出半透明冰晶丝带。角色名位于左上弧线，描边对白按整行翻页，右下角工具栏悬浮显示。对白框定高，Chrome 在 1280×720、150% 字号下实测逐字显示时布局位移为 **0 px**。
+- **阅读与操作**　自动阅读会等当前台词的语音播完，注音（Ruby）随正文逐字展开。键鼠、触摸和手柄都可操作分支、存读档、回想与设置。用手柄上下左右移动焦点时，系统按控件在屏幕上的位置选择目标。
+- **存档与设置**　存读档、章节进度和系统设置共用冬雪磨砂面板。每页 3×2 张存档卡片，缩略图保留当时的背景和立绘。设置分为阅读与显示、文字与播放、声音、操作四页，可实时预览对白和小说排版，也能单独调整各角色的音量。
+- **路线与回想**　章节选择显示各篇进度。路线图记录走过的分支，**11 个结局**在达成前隐藏名称，有对应记录时可直接跳回相关分支。回想中的「场景回放」只开放已读场景，退出后返回回想，不改写主线存档或进度。
+- **音乐室**　按编号搜索曲目，支持上一首、下一首、暂停、继续和停止。双段曲目从前奏衔接到循环，播放栏分别显示两段的进度与时长。
 
 ## 界面预览
 
-![标题画面](docs/screenshots/01-title.webp)
+**IC · 黄昏的屋顶**
 
-| ADV 经典对白与工具栏 | 分支选项界面 |
-| --- | --- |
-| ![ADV 经典对白](docs/screenshots/02-dialogue.webp) | ![分支选项界面](docs/screenshots/03-choice.webp) |
+![雪菜在屋顶说话，冰晶对白框下方是无边框工具栏](docs/screenshots/02-dialogue.webp)
 
-| 特典电子小说（NVL 全屏阅读） | 回想画廊（CG / 场景 / 音乐 / 影片） |
+| 分支选择 | 路线图与结局收集 |
 | --- | --- |
-| ![特典电子小说](docs/screenshots/04-novel.webp) | ![回想画廊](docs/screenshots/05-gallery.webp) |
-
-| 存档 / 读档与跨设备备份 | 系统设置与实时阅读预览 |
-| --- | --- |
-| ![存档与读档](docs/screenshots/06-save-load.webp) | ![系统设置](docs/screenshots/07-settings.webp) |
+| ![教室里的两项选择，当前选项以金色标出](docs/screenshots/03-choice.webp) | ![已走过的分支与隐藏未达成名称的结局清单](docs/screenshots/04-journey.webp) |
+| **存档与读档** | **系统设置与实时预览** |
+| ![六格手动存档，五个存档显示舞台合成缩略图](docs/screenshots/06-save-load.webp) | ![四页系统设置中的字号、行距和对白预览](docs/screenshots/07-settings.webp) |
+| **回想 · 音乐室** | **操作说明 · 手柄** |
+| ![曲目搜索结果与循环段播放控制栏](docs/screenshots/05-gallery.webp) | ![触摸阅读提示与手柄按键说明](docs/screenshots/08-controls.webp) |
 
 ## 阅读操作
 
-| 操作 | 电脑 | 手机 |
-| --- | --- | --- |
-| 继续阅读 | 单击、下滚或按空格 | 轻触画面 |
-| 查看历史 | B 或滚轮上滚 | 上滑 |
-| 隐藏对白 | 右键或 H | 下滑 |
-| 打开菜单 | Esc | 点「菜单」 |
-| 全屏 | F | 「菜单」→「全屏」 |
+| 操作 | 键盘与鼠标 | 触摸 | 手柄（Xbox 提示） |
+| --- | --- | --- | --- |
+| 继续或确认 | 单击、下滚、空格或回车 | 轻触 | A |
+| 查看历史 | 上滚或 B | 上滑 | ↑ 或 X |
+| 隐藏或恢复界面 | 右键或 H | 下滑 | Y |
+| 自动阅读 | A | 点「自动」 | LB |
+| 快进 | 按住 Ctrl | 点「跳过」 | 按住 RB |
+| 打开菜单 | Esc | 点「菜单」 | Start |
 
-手机横屏时，点「···」可展开收起的工具栏。支持全程仅用手柄游玩，更多快捷键与手柄映射见游戏内的「操作说明」。
+快进默认保护未读剧情。按 **F1** 查看操作说明。右键可改为打开菜单。手机横屏时，点「···」展开工具栏。
+
+手柄用十字键或左摇杆移动焦点，阅读时按 ↓ 进入工具栏。可切换 Xbox、PlayStation、Switch 或方位提示，确认和返回始终对应下方键和右侧键。
 
 ## 存档与换设备
 
-存档保存在当前浏览器中。请用同一浏览器打开原来的网址继续游玩。
+存档保存在当前浏览器中。手动存档的合成缩略图单独保存在 IndexedDB，不随进度整包导出。误删存档可在「最近删除」中恢复，恢复失败会回滚。其他标签页替换进度后，旧页面会阻止冲突写入。
 
-换设备或清除浏览器数据前，可在标题页选择「读档」→「导入与备份」→「跨设备备份与恢复」→「导出全部进度」。在新设备上从同一位置选择「导入整包」。**导入会覆盖当前浏览器中的游戏进度。**
-
-## 架构与测试
-
-- **三层隔离架构 (`src/{input,core,output}`)**：`src/core/` 为零 DOM、零框架的纯 TypeScript 剧本虚拟机与会话引擎（`GameSession`）；`src/input/` 为零框架的键鼠/触控/手柄输入映射层（不依赖 `src/output/`）；`src/output/` 负责 Vue 3 界面、Canvas 舞台、音频与存储适配。边界由 `tools/test_arch_boundaries.mjs` 自动校验。
-- **全程手柄操控**：标题页、阅读、分支选择、存档管理、回想画廊与系统设置均支持 100% 纯手柄操作（含 `npm run test:gamepad` 回归验证）。
-- **无头全分支与全结局测试**：
-  - `npm run test:endings`：秒级无头穷举所有可达分支决策状态，验证全部 **11 个结局卡片 + 2 个跨篇衔接** 及零预置标记的完整三部曲连续通关（IC → CC → Coda）。
-  - `npm run test:headless`：运行全部无头单元测试、压缩打包流水线测试与全剧本 71,135 行覆盖校验。
-  - `npm test`：执行完整测试与静态类型检查。
-- **配置驱动的分块压缩打包 (`npm run dist:pack`)**：支持按 `tools/pack-profiles/*.json`（提供 `gameroom-default`、`high-quality`、`compact-500m` 三档配置）自动裁剪未引用素材并按内容哈希去重，转码为 Opus 音频、AVIF/WebP 图像与 AV1 fMP4 HLS 按需流媒体影片，对文本/JSON 资产进行无损 Gzip 压缩并打包为 20 MiB 不可变分块，由 Service Worker 透明解压与缓存，支持 `--external-sw` 与外部宿主集成（详见 [打包与宿主集成指南](docs/PACKAGING_AND_INTEGRATION.md)）。
+换设备或清除浏览器数据前，进入「读档」→「导入与备份」→「跨设备备份与恢复」，选择「导出全部进度」。在新设备上从同一位置选择「导入整包」。**导入会覆盖目标浏览器中的游戏进度。**
 
 ## 本地开发
 
-项目使用 Vue 3、TypeScript 和 Vite+（`vp`）。请安装 Node.js 24.11 或更高的 24.x 版本，在项目根目录运行 `npm ci`。游戏资源不随仓库提供，首次启动前请选择一种方式准备 `public/`：
+使用 Node.js 24.11 或更高的 24.x 版本，在仓库根目录运行 `npm ci`。首次启动前，任选一种方式准备 `public/` 下的资源。
 
-- 已有 `../wa2web-assets.tar.zst`：运行 `npm run assets:unpack`。
-- 从线上站点同步：运行 `npm run assets:sync`。
+- 有 `../wa2web-assets.tar.zst` 时，运行 `npm run assets:unpack`，保留仓库跟踪的应用文件。
+- 有可用的静态部署时，运行 `npm run assets:sync` 同步资源。同步所得的压缩资源可用于游玩，重新转码和部分测试需要原始素材。
 
-运行 `npm run dev`，打开终端显示的本地网址。
+运行 `npm run dev`，打开终端显示的网址。`npm run assets:verify` 检查资源引用，`npm run assets:pack` 将本地资源归档。修改文本或场景指令后，请先[更新剧本清单](docs/FLOW.md#修改剧本)，再运行 `npm run check:scenes` 和 `npm run test:story`。
 
-- 直接编辑 `public/data/scripts/root/*.txt`（文本）或 `public/data/scenario/*.json`（场景指令），[更新清单](docs/FLOW.md#修改剧本)后运行 `node tools/check_scenes.mjs` 和 `npm run test:story`。
-- `npm run check` 检查格式、代码规范与 Vue 类型；`npm run fmt` 格式化代码。
-- `npm run build` 生成常规 `dist/`；`npm run dist:pack` 生成分块压缩部署包（可加 `--dry-run` 或 `--sample`）。
+## 架构与测试
 
-## Reader controls
+项目使用 TypeScript、Vue 3 和 Vite+。`src/input` 将键鼠、触摸和手柄输入映射为操作，`src/core` 用纯 TypeScript 执行剧本和管理会话，不依赖 DOM 或框架。`src/output` 负责 Vue 界面、Canvas 舞台、音视频和存储。[架构检查](tools/test_arch_boundaries.mjs) 约束三层依赖方向。
 
-Right-click hides or restores the dialogue and HUD. The Controls tab can map it to Menu. Wheel up opens history and wheel down advances. Hold Ctrl or the right bumper to skip with unread protection. The left bumper toggles Auto. The HUD and menu retain toggle actions. South always confirms and East backs out. Xbox, PlayStation, Switch and positional prompts change labels only. D-pad Down enters the HUD. In the library, West opens details, bumpers change categories and triggers change pages. Continue resumes Auto. Load opens the latest manual page.
+| 命令 | 验证范围 |
+| --- | --- |
+| `npm run test:headless` | 无头会话、打包流程及[全剧本覆盖](tests/headless/full-game-coverage.test.ts)，目标为 182 个有效剧本、71,135 行台词，另核对 5 个空占位脚本 |
+| `npm run test:endings` | 穷举 22,926 个可达决策状态，核对 11 个结局、两处跨篇衔接和 IC → CC → Coda 连续通关 |
+| `npm run test:gamepad` | 浏览器中的手柄操作回归 |
+| `npm test` | 无头测试、架构边界、类型检查及剧本、存储和演出回归 |
+| `npm run fmt` / `npm run check` | 格式化 / 检查格式、代码规范与 Vue 类型 |
 
-## Asset Overlay Workflow
+## 构建与播放优化
 
-Game assets under `public/` (`assets/`, `data/`, `manual/`, `favicon.png`) are gitignored and never committed to this repository.
+`npm run build` 将应用和原样复制的资源输出到 `dist/`。部署时请启用 HTTP 字节范围请求。`npm run dist:pack` 生成分块部署包，可先加 `-- --dry-run` 查看计划，或用 `-- --sample` 构建样包。
 
-- `npm run assets:unpack` — Extract `../wa2web-assets.tar.zst` into `public/` (preserves tracked shell files).
-- `npm run assets:pack` — Archive the direct assets, including `assets/movies/*.mp4`, in `../wa2web-assets.tar.zst`. Identical files share hardlinks.
-- `npm run assets:sync` — Reconstruct `public/` from an existing static deployment, keeping only Simplified Chinese scripts.
-- `npm run assets:verify` — Audit local code references, the manifest and all scenarios.
+- **冷启动**　标题、对白框和 IC 开场素材单独打包，图像与音频分块，每块的目标上限为 4 MiB。从标题到首句对白无需下载默认 20 MiB 的常规媒体块。
+- **缓存与恢复**　内置 Service Worker 最多并发下载 3 个块，按部署路径隔离清理范围，离线重启后可复用版本匹配的索引。资源请求带 `?wa2-retry=1` 时重新下载整块，校验大小和哈希后替换损坏缓存。
+- **音频与演出**　背景音乐和音效共用一个 LRU 缓存，语音使用独立缓存，命中时更新最近使用顺序。浏览器需要 WASM 解码时复用 Worker。开启「减少动效」仍会等待剧本指定的音频。
+- **按需播放**　分块包使用 Opus 音频、AVIF / WebP 图像和无损 gzip 文本。AV1 影片通过 HLS 按需播放，浏览器不支持时优先选用可用的兼容版本，没有替代版本时提示并跳过。
 
-`npm run build` copies `public/` into `dist/` without rewriting the manifest. Serve the result on a static host that supports HTTP byte ranges and large files: the six CRF-16 HD movies are 59–245 MiB each. For bandwidth- and file-count-friendly static hosting, use `npm run dist:pack`.
+外部宿主可用 `--external-sw` 接管资源请求，通过 `__WA2_BEFORE_BOOT__`、`wa2:storage-change` 与 `__WA2_PROFILE__` 接入云存档。详见[打包与宿主集成指南](docs/PACKAGING_AND_INTEGRATION.md)。
 
-[剧本与分支条件（含剧透）](docs/FLOW.md) · [打包与宿主集成指南](docs/PACKAGING_AND_INTEGRATION.md) · [更新记录](CHANGELOG.md)
+[剧本与分支条件（含剧透）](docs/FLOW.md) · [更新记录](CHANGELOG.md)
 
-原作及游戏素材版权归 Leaf 所有。请使用正版游戏。代码及工具部分采用 [MITNC-1.0](./LICENSE) 许可。
+原作及游戏素材版权归 Leaf / AQUAPLUS 等权利人所有。代码及工具采用 [MITNC-1.0](./LICENSE) 许可。

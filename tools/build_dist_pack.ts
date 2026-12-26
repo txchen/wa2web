@@ -102,17 +102,26 @@ function parseArgs(argv: string[]): CliOptions {
   return { profilePath, outDir, cacheDir, jobs, dryRun, sample, skipAppBuild, externalSw };
 }
 
+// Title atlases, window plates and the opening cues of IC 1001/1002.
+function isBootAsset(path: string): boolean {
+  return /^assets\/(?:sys|title|fonts)\//.test(path) ||
+    /^assets\/bgs\/[^/]+\/(?:T\d{4}|sys_\d+|calender_\d+|weather|f0000|f0070|b106010|b102210|b990000|b100101|b100401)\.png$/i.test(path) ||
+    path === "assets/sprites/ic/tak001111.png" ||
+    /^assets\/audio\/(?:bgm\/ic\/bgm000(?:04|05|12|13)|se\/ic\/se00(?:568|569|749)|voice\/ic\/v0000\d)\.ogg$/.test(path);
+}
+
 export function categorizeAsset(relPath: string): { category: AssetCategory; chunkGroup: ChunkGroup } {
-  if (relPath.startsWith("assets/audio/voice/")) return { category: "voice", chunkGroup: "media" };
-  if (relPath.startsWith("assets/audio/bgm/")) return { category: "bgm", chunkGroup: "media" };
-  if (relPath.startsWith("assets/audio/se/")) return { category: "se", chunkGroup: "media" };
-  if (relPath.startsWith("assets/bgs/")) return { category: "bgs", chunkGroup: "media" };
-  if (relPath.startsWith("assets/sprites/")) return { category: "sprites", chunkGroup: "media" };
-  if (relPath.startsWith("assets/fonts/")) return { category: "fonts", chunkGroup: "media" };
-  if (relPath.startsWith("assets/movies/")) return { category: "movies", chunkGroup: "media" };
+  const chunkGroup = isBootAsset(relPath) ? "boot" : "media";
+  if (relPath.startsWith("assets/audio/voice/")) return { category: "voice", chunkGroup };
+  if (relPath.startsWith("assets/audio/bgm/")) return { category: "bgm", chunkGroup };
+  if (relPath.startsWith("assets/audio/se/")) return { category: "se", chunkGroup };
+  if (relPath.startsWith("assets/bgs/")) return { category: "bgs", chunkGroup };
+  if (relPath.startsWith("assets/sprites/")) return { category: "sprites", chunkGroup };
+  if (relPath.startsWith("assets/fonts/")) return { category: "fonts", chunkGroup };
+  if (relPath.startsWith("assets/movies/")) return { category: "movies", chunkGroup };
   if (relPath.startsWith("data/")) return { category: "data", chunkGroup: "volatile" };
   if (relPath.startsWith("manual/")) return { category: "manual", chunkGroup: "volatile" };
-  return { category: "shell", chunkGroup: "volatile" };
+  return { category: "shell", chunkGroup: chunkGroup === "boot" ? "boot" : "volatile" };
 }
 
 function mimeForPassthrough(relPath: string): string {
@@ -549,6 +558,7 @@ async function main() {
         gzipSavedBytes: 0,
         hlsMovieBytes: 0,
         chunksCount: 0,
+        bootChunksCount: 0,
         mediaChunksCount: 0,
         volatileChunksCount: 0,
         cacheHits: totalCacheHits,
@@ -742,6 +752,7 @@ async function main() {
       gzipSavedBytes: packed.gzip.savedBytes,
       hlsMovieBytes,
       chunksCount: packed.chunks.length,
+      bootChunksCount: packed.chunks.filter((c) => c.group === "boot").length,
       mediaChunksCount: packed.chunks.filter((c) => c.group === "media").length,
       volatileChunksCount: volatileChunks.length,
       cacheHits: totalCacheHits,

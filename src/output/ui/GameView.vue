@@ -169,7 +169,7 @@ function createSession(): GameSession {
         prepared = undefined;
       },
       leaveVoice: () => audio.leaveVoiceLine(),
-      voicePlaying: () => audio.voicePlaying(),
+      voicePlaying: (url) => audio.voicePlaying(url),
       voiceBusy: (channel) => audio.voiceBusy(channel),
       effectBusy: (channel) => audio.effectBusy(channel),
       flags: gameFlags,
@@ -546,7 +546,7 @@ function startLoop() {
 const saveTab = () => {
   if (props.replay) return;
   const saved = session.suspend();
-  rememberTab(profile === progressSession() ? saved : null);
+  rememberTab(profile >= 0 && profile === progressSession() ? saved : null);
 };
 const background = () => {
   if (document.hidden) saveTab();

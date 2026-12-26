@@ -1,13 +1,14 @@
 // Real opening movie, no-store on purpose. A separate speculative fetch or
 // remount would pay for a second transfer even if the normal HTTP cache hides it.
 import assert from "node:assert/strict";
-import { existsSync,readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright-core";
 import { previewFast } from "./preview_fast.mjs";
 
+import { movieBytes, useNativeMovies } from "./movie_fixture.mjs";
 const path="/assets/movies/mv010.mp4";
-const movie=readFileSync("public"+path);
+const movie=movieBytes(path);
 const server=await previewFast(0);
 const home="http://127.0.0.1:"+server.httpServer.address().port+"/";
 const cancelModes=["skip","hidden","save-toggle"];
@@ -74,8 +75,9 @@ async function run(mode,connection={type:"wifi",effectiveType:"4g"}) {
         return play.apply(this,args);
       };
     },{mode,connection,path});
+    await useNativeMovies(page);
     await page.goto(home);
-    await page.getByRole("button",{name:"新游戏",exact:true}).evaluate(button=>{
+    await page.getByRole("button",{name:"开始游戏",exact:true}).evaluate(button=>{
       window.probe.started=performance.now();
       button.click();
     });

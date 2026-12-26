@@ -3,6 +3,7 @@ import { onMounted, onUnmounted, watch, watchEffect, shallowRef, ref, onErrorCap
 import { getInputPrefs, saveInputPrefs } from "./input/input";
 import Controls from "./output/ui/Controls.vue";
 import BootScreen from "./output/ui/BootScreen.vue";
+import { selectMovieVariants } from "./output/video/hls";
 import { loadManifest, movieUrl, type Manifest } from "./output/io/manifest";
 import { installHostBridge } from "./output/io/hostBridge";
 import { SceneLibrary } from "./output/io/scenes";
@@ -106,6 +107,7 @@ watch(
     loadManifest()
       .then((m) => {
         if (!live) return;
+        selectMovieVariants(m.movies, document.createElement("video"));
         manifest.value = m;
         installHostBridge(m);
         // A fresh navigation to the same address may copy history.state.

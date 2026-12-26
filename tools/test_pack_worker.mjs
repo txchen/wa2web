@@ -14,7 +14,8 @@ const index = JSON.stringify({
 });
 const base = "https://example.test/g/wa2/";
 
-function worker(entries, scope = base, revision = hash(index)) {
+function worker(entries, scope = base, revision = hash(index), payload = index) {
+  const root = scope.endsWith("/") ? scope : scope + "/";
   const handlers = {};
   const state = { offline: false, requests: [], reads: 0, bytes: "good" };
   const cache = {
@@ -22,7 +23,7 @@ function worker(entries, scope = base, revision = hash(index)) {
     delete: async key => entries.delete(key.url),
     put: async (url, res) => entries.set(url, res),
     match: async url => {
-      if (url === scope + chunk) state.reads++;
+      if (url === root + chunk) state.reads++;
       return entries.get(url)?.clone();
     },
   };
@@ -36,9 +37,10 @@ function worker(entries, scope = base, revision = hash(index)) {
     fetch: async (url, options) => {
       state.requests.push([url, options?.cache]);
       if (state.offline) throw new Error("offline");
-      return new Response(url === scope + "pack-index.json" ? index : state.bytes);
+      return new Response(url === root + "pack-index.json" ? payload : await state.download());
     },
   });
+  state.download = () => state.bytes;
   state.activate = () => {
     let done;
     handlers.activate({ waitUntil: task => { done = task; } });
@@ -46,7 +48,7 @@ function worker(entries, scope = base, revision = hash(index)) {
   };
   state.fetch = path => {
     let response;
-    handlers.fetch({ request: new Request(scope + path), respondWith: task => { response = task; } });
+    handlers.fetch({ request: new Request(root + path), respondWith: task => { response = task; } });
     return response;
   };
   return state;
@@ -81,7 +83,7 @@ test("a cold offline worker bypasses shell requests and coalesces cached reads",
   const responses = await Promise.all([cold.fetch(asset), cold.fetch(asset)]);
   for (const res of responses) assert.equal(await res.text(), "good");
   assert.equal(cold.reads, 1);
-  assert.equal(cold.requests.length, 1);
+  assert.equal(cold.requests.length, 0);
   const updated = worker(entries, base, "other");
   updated.offline = true;
   await assert.rejects(updated.fetch(asset), /revision mismatch/);
@@ -99,4 +101,39 @@ test("retry replaces same-size corruption only after a verified, shared refresh"
   assert.deepEqual(await Promise.all([2, 3].map(n => read(asset + "?wa2-retry=" + n))), ["good", "good"]);
   assert.equal(await read(asset), "good");
   assert.deepEqual(sw.requests.slice(1), [[base + chunk, "reload"], [base + chunk, "reload"]]);
+});
+
+test("slashless scope uses the pinned cache, repairs mismatches and refreshes on activation", async () => {
+  const url = base + "pack-index.json";
+  const entries = new Map([[url, new Response("stale")]]);
+  const sw = worker(entries, base.slice(0, -1));
+  assert.equal(await (await sw.fetch(asset)).text(), "good");
+  assert.deepEqual(sw.requests, [[url, "no-cache"], [base + chunk, "default"]]);
+  const cold = worker(entries, base.slice(0, -1));
+  assert.equal(await (await cold.fetch(asset)).text(), "good");
+  assert.deepEqual(cold.requests, []);
+  await cold.activate();
+  assert.deepEqual(cold.requests, [[url, "no-cache"]]);
+});
+
+test("distinct misses share three download slots, including after a failure", async () => {
+  const paths = Array.from({length: 8}, (_, i) => "assets/sys/" + i + ".png");
+  const payload = JSON.stringify({
+    ...JSON.parse(index), chunks: paths.map((_, i) => "chunks/" + i + ".bin"),
+    chunkSizes: paths.map(() => 4), files: Object.fromEntries(paths.map((p,i) => [p,[i,0,4,0]])),
+  });
+  const sw = worker(new Map(), base, hash(payload), payload);
+  let active = 0, peak = 0, calls = 0;
+  sw.download = async () => {
+    const id = ++calls;
+    peak = Math.max(peak, ++active);
+    await new Promise(resolve => setImmediate(resolve));
+    active--;
+    if (id === 1) throw Error("offline");
+    return "good";
+  };
+  const responses = await Promise.all([...paths,...paths].map(sw.fetch));
+  assert.equal(peak, 3);
+  assert.equal(calls, paths.length);
+  assert.equal(responses.filter(r => r.status === 503).length, 2);
 });

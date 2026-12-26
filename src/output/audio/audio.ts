@@ -94,6 +94,36 @@ async function fetchBytes(url:string,signal:AbortSignal,low=false,progress?:Voic
   } finally { stream.releaseLock(); }
 }
 
+const pcmBytes = (buffer: AudioBuffer) => buffer.length * buffer.numberOfChannels * 4;
+
+class PcmCache {
+  private entries = new Map<string, AudioBuffer>();
+  private limit: number;
+  bytes = 0;
+
+  constructor(mib: number) { this.limit = mib * 1024 * 1024; }
+  has(url: string) { return this.entries.has(url); }
+  get(url: string) {
+    const hit = this.entries.get(url);
+    if (hit) {
+      this.entries.delete(url);
+      this.entries.set(url, hit);
+    }
+    return hit;
+  }
+  add(url: string, buffer: AudioBuffer) {
+    const size = pcmBytes(buffer);
+    if (size > this.limit || this.has(url)) return;
+    for (const [key, oldest] of this.entries) {
+      if (this.bytes + size <= this.limit) break;
+      this.entries.delete(key);
+      this.bytes -= pcmBytes(oldest);
+    }
+    this.entries.set(url, buffer);
+    this.bytes += size;
+  }
+}
+
 export class AudioManager {
   private retryAudio=new Set<string>();
   private restoring?:Map<string,PendingAudio>;
@@ -106,7 +136,7 @@ export class AudioManager {
     if (signal.aborted || !this.volumes.bgm || typeof window==="undefined" || !this.supported ||
         this.retryAudio.has(url) || this.channels.has("bgm") ||
         !/^assets\/audio\/bgm\/(?:ic|root)\/bgm\d{5}\.ogg$/.test(url)) return false;
-    if (this.cache.has(url)) return true;
+    if (this.pool(url).has(url)) return true;
     if (this.songHint?.url===url) return !!this.songHint.bytes;
     this.cancelSongPreload();
     const controller=new AbortController();
@@ -137,7 +167,7 @@ export class AudioManager {
         !/^assets\/audio\/se\/(?:ic|root)\/se\d{5}\.ogg$/.test(url)) return;
     const existing=this.effectHints.get(url);
     if (existing) { await existing.data; return; }
-    if (this.effectHints.size>=2 || this.cache.has(url) || this.retryAudio.has(url)) return;
+    if (this.effectHints.size>=2 || this.pool(url).has(url) || this.retryAudio.has(url)) return;
     for (const playing of this.channels.values())
       if (playing.url===url) return;
     for (const prepared of this.prepared.values())
@@ -175,7 +205,7 @@ export class AudioManager {
     };
     signal.addEventListener("abort",discard,{once:true});
     for (const url of urls.slice(0,2)) {
-      if (this.cache.has(url) || this.retryAudio.has(url) || pending.has(url)) continue;
+      if (this.pool(url).has(url) || this.retryAudio.has(url) || pending.has(url)) continue;
       if (url.startsWith("assets/audio/voice/") && this.mix[this.performer(url)]===0) continue;
       const abort=new AbortController();
       const data=fetchBytes(url,abort.signal,true).catch(()=>null);
@@ -193,8 +223,11 @@ export class AudioManager {
   }
   private ctx: AudioContext | null = null;
   private buses!: Record<Bus, GainNode>;
-  private cache = new Map<string, AudioBuffer>();
-  private bytes = 0;
+  private musicEffects = new PcmCache(32);
+  private voices = new PcmCache(12);
+  private pool(url:string) {
+    return url.startsWith("assets/audio/voice/") ? this.voices : this.musicEffects;
+  }
   private channels = new Map<string, Playing>();
   private prepared = new Map<number,Prepared>();
   private mix:VoiceMix={};
@@ -214,7 +247,7 @@ export class AudioManager {
     const active = [...this.channels].map(([key,c]) => ({key, url:c.url, scheduled:c.sources.length, loop:c.loop,
       level:c.gain.gain.value,role:key.startsWith("voice") ? this.performer(c.url) : undefined,
       mix:key.startsWith("voice") ? this.speakers.get(this.performer(c.url))?.gain.value : undefined}));
-    return {ctx:this.ctx?.state ?? null, bgm:this.channels.get("bgm")?.url ?? null, active, cacheBytes:this.bytes};
+    return {ctx:this.ctx?.state ?? null, bgm:this.channels.get("bgm")?.url ?? null, active, cacheBytes:this.musicEffects.bytes+this.voices.bytes, voiceCacheBytes:this.voices.bytes};
   }
 
   bgmClock() {
@@ -335,19 +368,24 @@ export class AudioManager {
   }
 
   private async decode(url:string,signal:AbortSignal,voice?:VoiceProgress):Promise<AudioBuffer> {
+    const source=this.retryAudio.has(url) ? url+"?wa2-retry="+Date.now() : url;
+    const reload=()=>fetchBytes(source,signal);
     const decode=async(raw:ArrayBuffer)=>{
       // Prepared voices, replay and parallel channels share the PCM cache
       // with dialogue even when they have no progress indicator.
-      if (!url.startsWith("assets/audio/voice/")) return decodeClip(this.ctx!,raw,signal);
+      if (!url.startsWith("assets/audio/voice/")) return decodeClip(this.ctx!,raw,signal,undefined,reload);
       const duration=voiceDuration(raw);
       if (!duration) throw new VoiceIntegrityError("Invalid Ogg voice");
-      try { return await decodeClip(this.ctx!,raw,signal,duration); }
+      try { return await decodeClip(this.ctx!,raw,signal,duration,async()=>{
+        const bytes=await reload();
+        if (voiceDuration(bytes)!==duration) throw new VoiceIntegrityError();
+        return bytes;
+      }); }
       catch {
         signal.throwIfAborted();
         throw new DOMException("Cannot decode voice","EncodingError");
       }
     };
-    const source=this.retryAudio.has(url) ? url+"?wa2-retry="+Date.now() : url;
     // Network errors and user cancellation do not imply bad cached bytes.
     const effect=this.effectHints.get(url);
     const ready=effect ?? this.restoring?.get(url);
@@ -385,7 +423,7 @@ export class AudioManager {
   }
 
   private async buffer(url:string,signal:AbortSignal,voice?:VoiceProgress) {
-    const cached = this.cache.get(url);
+    const cached = this.pool(url).get(url);
     if (cached) return cached;
     let buf:AudioBuffer;
     try { buf=await this.decode(url,signal,voice); }
@@ -401,18 +439,7 @@ export class AudioManager {
       buf=await this.decode(url,signal,voice);
     }
     signal.throwIfAborted();
-    const size = (b:AudioBuffer) => b.length * b.numberOfChannels * 4;
-    // Bound decoded PCM, not just the number of files. Long songs can exceed 60 MiB.
-    const max = 48*1024*1024;
-    if (size(buf) <= max && !this.cache.has(url)) {
-      for (const [key,old] of this.cache) {
-        if (this.bytes+size(buf)<=max) break;
-        this.bytes -= size(old);
-        this.cache.delete(key);
-      }
-      this.cache.set(url,buf);
-      this.bytes += size(buf);
-    }
+    this.pool(url).add(url,buf);
     return buf;
   }
 
@@ -795,13 +822,13 @@ export class AudioManager {
   // Auto and timed dialogue already observe text and page timing. A
   // network request alone shouldn't hold a completed line for 30 s.
   // Explicit script waits and preload observers still use voiceBusy().
-  voicePlaying() {
+  voicePlaying(url?:string) {
     const clip=this.channels.get("voice0");
-    return !!clip && this.voiceBusy() && clip.sources.length>0 && !!this.volumes.voice &&
+    return !!clip && (!url || clip.url===url) && this.voiceBusy() && clip.sources.length>0 && !!this.volumes.voice &&
       !!clip.gain.gain.value && this.speakers.get(this.performer(clip.url))?.gain.value!==0;
   }
   voicesReady(urls:string[]) {
-    return urls.every(url=>this.cache.has(url));
+    return urls.every(url=>this.pool(url).has(url));
   }
   // Only an already scheduled, audible line has a predictable quiet
   // network window. A replay, a pending decode or a muted actor does not.

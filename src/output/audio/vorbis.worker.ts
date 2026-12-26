@@ -1,9 +1,9 @@
 // Instantiate the WASM decoder only for a browser missing native Vorbis.
-// Each job owns its worker, so cancelling a long track releases its heap.
+// decodeFile resets the decoder after each complete file.
 import { OggVorbisDecoder } from "@wasm-audio-decoders/ogg-vorbis";
 
+const decoder=new OggVorbisDecoder();
 self.onmessage=async ({data}:MessageEvent<ArrayBuffer>)=>{
-  const decoder=new OggVorbisDecoder();
   try {
     await decoder.ready;
     const {channelData,sampleRate,samplesDecoded}=await decoder.decodeFile(new Uint8Array(data));
@@ -12,7 +12,5 @@ self.onmessage=async ({data}:MessageEvent<ArrayBuffer>)=>{
       {transfer:channelData.map(channel=>channel.buffer as ArrayBuffer)});
   } catch {
     self.postMessage({failed:true});
-  } finally {
-    decoder.free();
   }
 };

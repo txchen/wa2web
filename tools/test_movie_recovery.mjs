@@ -5,6 +5,7 @@ import { existsSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { previewFast } from "./preview_fast.mjs";
 import { newRoute } from "../src/core/flow.ts";
+import { serveMovie, useNativeMovies } from "./movie_fixture.mjs";
 
 const server=process.env.BASE?null:await previewFast(0);
 const base=(process.env.BASE??server.resolvedUrls.local[0]).replace(/\/?$/,"/");
@@ -36,7 +37,7 @@ async function run(mode) {
       if(mode==="failed" || mode==="failed-skip") return r.fulfill({status:503,body:"Unavailable"});
       if(mode==="slow" || mode==="background") await gate;
     }
-    await r.continue();
+    await serveMovie(r);
   });
   await page.route(/\.(png|webp|jpe?g|gif)(\?|$)/i,r=>r.fulfill({contentType:"image/svg+xml",body:
     '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><rect width="100%" height="100%" fill="#223647"/></svg>'}));
@@ -52,8 +53,9 @@ async function run(mode) {
     };
   });
   try {
+    await useNativeMovies(page);
     await page.goto(base);
-    await button(page,"新游戏").tap();
+    await button(page,"开始游戏").tap();
     const video=page.locator(".videohole video");
     const prompt=page.locator(".movie-actions");
     await video.waitFor();
@@ -158,8 +160,10 @@ async function consecutive() {
   },{scene:"1013",scope:"root",idx:913,version:1,cursor:{kind:"movie",token:8},
     route:newRoute(),sprites:{},bg:null,filter:null,at:"",label:""});
   try {
+    await useNativeMovies(page);
     await page.goto(base);
-    await button(page,"自动档").tap();
+    await page.route(/\/MV0[89]0\.mp4$/,serveMovie);
+    await page.locator(".resume").tap();
     for(const file of ["MV080.mp4","MV090.mp4"]) {
       await page.waitForFunction(name=>{
         const v=document.querySelector(".videohole video");

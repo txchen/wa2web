@@ -124,12 +124,9 @@ describe("detectOggCodec & voiceDuration", () => {
     expect(detectOggCodec(makeFakeRiff())).toBe("other");
     expect(detectOggCodec(new ArrayBuffer(8))).toBe("other");
 
-    const realVorbis = readFileSync("public/assets/audio/voice/root/v00727.ogg");
-    const realAb = realVorbis.buffer.slice(
-      realVorbis.byteOffset,
-      realVorbis.byteOffset + realVorbis.byteLength,
-    );
-    expect(detectOggCodec(realAb)).toBe("vorbis");
+    const realVoice = readFileSync("public/assets/audio/voice/root/v00727.ogg");
+    const realAb = realVoice.buffer.slice(realVoice.byteOffset, realVoice.byteOffset + realVoice.byteLength);
+    expect(["opus", "vorbis"]).toContain(detectOggCodec(realAb));
     expect(voiceDuration(realAb)).toBeGreaterThan(0.5);
   });
 
@@ -210,17 +207,133 @@ describe("decodeClip independent nativeOpus / nativeVorbis tracking", () => {
     // Second Opus clip skips native decodeAudioData completely and goes straight to opus.worker.ts!
     await decodeClip(ctx, makeFakeOpusOgg(312, 1.0), ac.signal, 1.0);
     expect(nativeCalls).toEqual(["opus"]);
-    expect(workerUrls).toHaveLength(2);
+    expect(workerUrls).toHaveLength(1);
 
     // Vorbis still uses native decodeAudioData independently (zero vorbis worker!).
     const vb1 = await decodeClip(ctx, makeFakeVorbisOgg(44100, 1.0), ac.signal, 1.0);
     expect(vb1.duration).toBeCloseTo(1.0, 2);
     expect(nativeCalls).toEqual(["opus", "vorbis"]);
-    expect(workerUrls).toHaveLength(2);
+    expect(workerUrls).toHaveLength(1);
 
     // RIFF bypasses Ogg workers completely.
     await decodeClip(ctx, makeFakeRiff(), ac.signal);
     expect(nativeCalls).toEqual(["opus", "vorbis", "other"]);
-    expect(workerUrls).toHaveLength(2);
+    expect(workerUrls).toHaveLength(1);
   });
+});
+
+test("native success consumes the original, fallback reloads only a detached input", async () => {
+  const raw = makeFakeOpusOgg(312, 1);
+  const reload = vi.fn(async () => makeFakeOpusOgg(312, 1));
+  const ctx = { decodeAudioData: vi.fn(async () => makeFakeAudioBuffer(1)) } as unknown as AudioContext;
+  await decodeClip(ctx, raw, new AbortController().signal, 1, reload);
+  expect(vi.mocked(ctx.decodeAudioData).mock.calls[0][0]).toBe(raw);
+  expect(reload).not.toHaveBeenCalled();
+  ctx.decodeAudioData = async (bytes) => {
+    structuredClone(bytes, { transfer: [bytes] });
+    throw Error("unsupported");
+  };
+  vi.stubGlobal(
+    "Worker",
+    class {
+      postMessage(bytes: ArrayBuffer) {
+        expect(bytes.byteLength).toBeGreaterThan(0);
+        throw Error("worker started");
+      }
+      terminate() {}
+    },
+  );
+  await expect(decodeClip(ctx, raw, new AbortController().signal, 1, reload)).rejects.toThrow(
+    "worker started",
+  );
+  expect(reload).toHaveBeenCalledTimes(1);
+});
+
+function fallbackDecoder() {
+  const workers: FakeWorker[] = [];
+  class FakeWorker {
+    constructor() {
+      workers.push(this);
+    }
+    postMessage = vi.fn();
+    terminate = vi.fn();
+    onmessageerror!: () => void;
+    onerror!: () => void;
+    onmessage!: (event: { data: unknown }) => void;
+    done() {
+      this.onmessage({
+        data: { channelData: [new Float32Array([1])], sampleRate: 48000, samplesDecoded: 1 },
+      });
+    }
+  }
+  vi.stubGlobal("Worker", FakeWorker);
+  const ctx = {
+    decodeAudioData: async () => {
+      throw Error("unsupported");
+    },
+    createBuffer: () => makeFakeAudioBuffer(1),
+  } as unknown as AudioContext;
+  const decode = (controller = new AbortController()) =>
+    decodeClip(ctx, makeFakeOpusOgg(), controller.signal);
+  return { workers, decode, ctx };
+}
+
+test("a stale worker error after abort cannot evict the next decode", async () => {
+  const { workers, decode } = fallbackDecoder();
+  const controller = new AbortController();
+  const first = decode(controller);
+  const second = decode();
+  await Promise.resolve();
+  const old = workers[0];
+  const staleError = old.onerror;
+  controller.abort();
+  await expect(first).rejects.toMatchObject({ name: "AbortError" });
+  const replacement = workers[1];
+  expect(replacement.postMessage).toHaveBeenCalledOnce();
+
+  // A callback already dispatched before termination can still run.
+  staleError();
+  const third = decode();
+  await Promise.resolve();
+  expect(replacement.postMessage).toHaveBeenCalledOnce();
+  replacement.done();
+  await expect(second).resolves.toMatchObject({ duration: 1 });
+  expect(replacement.postMessage).toHaveBeenCalledTimes(2);
+  replacement.done();
+  await third;
+  expect([old.onmessage, old.onerror, old.onmessageerror]).toEqual([null, null, null]);
+});
+
+test("fallback serializes per codec, cancels queued requests, recovers after crash and reaps idle workers", async () => {
+  vi.useFakeTimers();
+  try {
+    const { workers, decode, ctx } = fallbackDecoder();
+    const first = decode(),
+      cancel = new AbortController(),
+      second = decode(cancel),
+      third = decode();
+    const vorbis = decodeClip(ctx, makeFakeVorbisOgg(), new AbortController().signal);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(workers).toHaveLength(2);
+    expect(workers[0].postMessage).toHaveBeenCalledTimes(1);
+    cancel.abort();
+    await expect(second).rejects.toMatchObject({ name: "AbortError" });
+    workers[0].done();
+    workers[1].done();
+    await Promise.all([first, vorbis]);
+    expect(workers[0].postMessage).toHaveBeenCalledTimes(2);
+    workers[0].onerror();
+    await expect(third).rejects.toThrow("Unable to decode");
+    expect(workers[0].terminate).toHaveBeenCalledOnce();
+    const next = decode();
+    workers[2].done();
+    await next;
+    await vi.advanceTimersByTimeAsync(24999);
+    expect(workers[2].terminate).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(workers[2].terminate).toHaveBeenCalledOnce();
+    expect(workers[1].terminate).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
 });

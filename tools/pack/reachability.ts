@@ -57,6 +57,7 @@ export function collectReachableAssets(
     if (
       rel.startsWith("data/") ||
       rel.startsWith("manual/") ||
+      /^assets\/(?:sys|title|fonts)\//.test(rel) ||
       rel.startsWith("assets/bgs/patch/") ||
       rel === "favicon.png" ||
       rel === "app.webmanifest" ||

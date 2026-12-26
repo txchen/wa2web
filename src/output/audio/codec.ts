@@ -43,51 +43,74 @@ function workerUrl(codec: "vorbis" | "opus"): string {
   })["./vorbis.worker.ts"];
 }
 
-function decodeInWorker(
-  codec: "vorbis" | "opus",
-  context: AudioContext,
-  raw: ArrayBuffer,
-  signal: AbortSignal,
-): Promise<AudioBuffer> {
-  return new Promise((resolve, reject) => {
-    const url = workerUrl(codec);
-    const worker = new Worker(url, { type: "module" });
-    const close = () => {
-      clearTimeout(timeout);
-      signal.removeEventListener("abort", cancel);
-      worker.terminate();
-    };
-    const fail = () => {
-      close();
-      reject(new Error(codec === "opus" ? "Unable to decode Ogg Opus" : "Unable to decode Ogg Vorbis"));
-    };
-    const cancel = () => {
-      close();
-      reject(new DOMException("Cancelled", "AbortError"));
-    };
-    const timeout = setTimeout(fail, 30000);
-    signal.addEventListener("abort", cancel, { once: true });
-    worker.onerror = fail;
-    worker.onmessageerror = fail;
-    worker.onmessage = ({ data }: MessageEvent<Pcm>) => {
-      if (data.failed) return fail();
-      close();
-      try {
-        const buffer = context.createBuffer(data.channelData.length, data.samplesDecoded, data.sampleRate);
-        data.channelData.forEach((channel, i) => buffer.getChannelData(i).set(channel));
-        resolve(buffer);
-      } catch (error) {
-        reject(error);
-      }
-    };
-    worker.postMessage(raw, [raw]);
-  });
+type Codec = "opus" | "vorbis";
+
+class Decoder {
+  private worker?: Worker;
+  private idle?: ReturnType<typeof setTimeout>;
+  private queue: (() => void)[] = [];
+
+  close() {
+    clearTimeout(this.idle);
+    if (!this.worker) return;
+    this.worker.onmessage = this.worker.onerror = this.worker.onmessageerror = null;
+    this.worker.terminate();
+    this.worker = undefined;
+  }
+
+  decode(codec: Codec, context: AudioContext, raw: ArrayBuffer, signal: AbortSignal): Promise<AudioBuffer> {
+    return new Promise((resolve, reject) => {
+      let timeout: ReturnType<typeof setTimeout>;
+      const finish = (error?: unknown, buffer?: AudioBuffer) => {
+        const index = this.queue.indexOf(start);
+        if (index < 0) return;
+        this.queue.splice(index, 1);
+        clearTimeout(timeout);
+        signal.removeEventListener("abort", cancel);
+        if (buffer) resolve(buffer);
+        else reject(error);
+        if (index !== 0) return; // Cancelled while queued.
+        if (!buffer) this.close();
+        if (this.queue.length) this.queue[0]();
+        else if (this.worker) {
+          this.worker.onmessage = null;
+          this.worker.onerror = this.worker.onmessageerror = () => this.close();
+          this.idle = setTimeout(() => this.close(), 25000);
+        }
+      };
+      const cancel = () => finish(new DOMException("Cancelled", "AbortError"));
+      const fail = () => finish(new Error("Unable to decode Ogg " + codec));
+      const start = () => {
+        clearTimeout(this.idle);
+        try {
+          const worker = this.worker ??= new Worker(workerUrl(codec), { type: "module" });
+          timeout = setTimeout(fail, 30000);
+          worker.onerror = worker.onmessageerror = fail;
+          worker.onmessage = ({data}: MessageEvent<Pcm>) => {
+            if (data.failed) return fail();
+            try {
+              const buffer = context.createBuffer(data.channelData.length, data.samplesDecoded, data.sampleRate);
+              data.channelData.forEach((channel, i) => buffer.getChannelData(i).set(channel));
+              finish(undefined, buffer);
+            } catch (error) { finish(error); }
+          };
+          worker.postMessage(raw, [raw]);
+        } catch (error) { finish(error); }
+      };
+      signal.addEventListener("abort", cancel, { once: true });
+      if (this.queue.push(start) === 1) start();
+    });
+  }
 }
+
+const decoders = { opus: new Decoder(), vorbis: new Decoder() };
 
 let nativeVorbis: boolean | undefined;
 let nativeOpus: boolean | undefined;
 
 export function resetCodecSupport() {
+  decoders.opus.close();
+  decoders.vorbis.close();
   nativeVorbis = undefined;
   nativeOpus = undefined;
 }
@@ -109,6 +132,7 @@ export async function decodeClip(
   raw: ArrayBuffer,
   signal: AbortSignal,
   voiceSeconds?: number,
+  reload?: () => Promise<ArrayBuffer>,
 ) {
   signal.throwIfAborted();
   const codec = detectOggCodec(raw);
@@ -117,16 +141,21 @@ export async function decodeClip(
   if (known !== false) {
     // decodeAudioData detaches its input, including on some failed decodes.
     try {
-      const result = await context.decodeAudioData(known && !voiceSeconds ? raw : raw.slice(0));
+      const result = await context.decodeAudioData(raw);
       if (codec === "opus") nativeOpus = true;
       else nativeVorbis = true;
       if (!voiceSeconds || playableVoice(result, voiceSeconds)) return result;
     } catch (error) {
-      if ((known && !voiceSeconds) || raw.byteLength === 0) throw error;
+      if (known && !voiceSeconds) throw error;
     }
   }
   signal.throwIfAborted();
-  const result = await decodeInWorker(codec, context, raw, signal);
+  if (!raw.byteLength) {
+    if (!reload) throw new Error("Detached audio input");
+    raw = await reload();
+    signal.throwIfAborted();
+  }
+  const result = await decoders[codec].decode(codec, context, raw, signal);
   if (voiceSeconds && !playableVoice(result, voiceSeconds)) throw new Error("Invalid decoded voice");
   // One bad native result must not force all subsequent voices onto workers.
   if (codec === "opus") nativeOpus ??= false;

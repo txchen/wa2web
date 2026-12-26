@@ -38,8 +38,14 @@ export function cleanText(s:string):string {
 export class RevealClock {
   private next=0;
   private remaining=0;
-  private beats:Beat[];
-  constructor(beats:Beat[]) { this.beats=beats; }
+  private beats:(Beat & {skipTo?:number})[];
+  constructor(beats:Beat[], runs:TextRun[]=[], start=0) {
+    // History and bookmarks include （reading）. It takes no extra reveal time.
+    const skips=runs.filter(r=>r.ruby && r.start>=start).map(r=>({
+      at:r.end-r.ruby!.length-2,frames:0,skipTo:r.end,
+    }));
+    this.beats=skips.length ? [...beats,...skips].sort((a,b)=>a.at-b.at) : beats;
+  }
   get paused(){ return this.remaining>0 || this.next<this.beats.length; }
   tick(pos:number,seconds:number,speed:number) {
     while (seconds>0) {
@@ -52,7 +58,7 @@ export class RevealClock {
       const beat=this.beats[this.next];
       if (!beat || pos+seconds*speed<beat.at) return pos+seconds*speed;
       seconds-=Math.max(0,beat.at-pos)/speed;
-      pos=beat.at;
+      pos=beat.skipTo??beat.at;
       this.remaining=beat.frames/60;
       this.next++;
     }

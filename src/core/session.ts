@@ -64,7 +64,7 @@ export interface SessionPorts {
   leaveVoice?():void;
   restoreSound?(state:SoundState):void;
   captureSound?(state:SoundState):SoundState;
-  voicePlaying?():boolean;
+  voicePlaying?(url?:string):boolean;
   voiceBusy?(channel:number):boolean;
   effectBusy?(channel:number):boolean;
   weather?(runner:Runner):Runner["weather"];
@@ -395,7 +395,7 @@ export class GameSession {
           const readOffset=novel && this.resumeOffset!==undefined && this.resumeOffset<=text.length ? this.resumeOffset : undefined;
           this.resumeOffset=undefined;
           const immediate=this.reduced || readOffset!==undefined;
-          this.clock=immediate ? null : new RevealClock(beats);
+          this.clock=immediate ? null : new RevealClock(beats,runs,start);
           this.reveal=immediate ? text.length : start;
           const {speaker}=step;
           this.line={skipped:this.skip,readOffset,runs,start,novel,scene:r.scene,paragraph:r.paragraph,
@@ -648,6 +648,8 @@ export class GameSession {
       r.layerMs+=ms;
     if (this.movie) return;
     const line=this.line;
+    const voice=this.sound.voice0;
+    const autoSpeaking=this.auto && voice && this.io.voicePlaying?.(voice.url);
     if (line && !this.hidden && !frame?.readingBlocked) {
       const visible=Math.min(120,dt);
       if (this.clock) {
@@ -657,12 +659,17 @@ export class GameSession {
       }
       if (r.pacing && this.settings.timedDialogue && !this.reduced && !this.timedPaused && !this.skip && !this.wait) {
         this.shownMs+=visible;
-        if (!frame?.ensemblePending && r.demoReady(this.shownMs,!!this.io.voicePlaying?.()) &&
+        if (!autoSpeaking && !frame?.ensemblePending && r.demoReady(this.shownMs,!!this.io.voicePlaying?.()) &&
             !this.clock && !this.io.reading?.()?.hasMore()) return this.finishLine(r,true);
       }
     }
     const delay=Math.max(1,this.settings.autoDelay);
-    if (this.auto) this.autoMs+=dt;
+    // Only the current line owns the pause. A previous voice can still
+    // be audible after manual advance onto an unvoiced line.
+    if (this.auto) {
+      if (autoSpeaking) this.autoMs=0;
+      else this.autoMs+=dt;
+    }
     const due=this.autoMs>=delay;
     if (due) this.autoMs%=delay;
     if (this.wait) return this.tickWait(r,this.wait,this.wait.pause && frame?.concertPending ? 0 : ms);
@@ -678,7 +685,7 @@ export class GameSession {
         return;
       }
       this.finishLine(r);
-    } else if (this.auto && due && !this.io.voicePlaying?.() && !(r.pacing && this.settings.timedDialogue && !this.reduced) &&
+    } else if (this.auto && due && !(r.pacing && this.settings.timedDialogue && !this.reduced) &&
         !this.clock && this.reveal>=line.textLen && !this.io.reading?.()?.page()) this.finishLine(r);
   }
 }

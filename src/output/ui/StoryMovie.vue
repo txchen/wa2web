@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, shallowRef, watchPostEffect } from "vue";
 import { beginLoad } from "../io/loadStatus";
+import { movieSkipped } from "./movieSkipped";
 import { attachVideoSource, type AttachedVideo } from "../video/hls";
 
 type Status = "waiting" | "playing" | "blocked" | "failed";
@@ -114,6 +115,11 @@ watchPostEffect((cleanup) => {
   // Pausing alone leaves the movie buffering after a skip.
   // Keep the Range transfer only when handing this element to the player.
   if (props.inactive) return;
+  if (attachment?.unsupported) {
+    if (!isOffline()) movieSkipped();
+    finish();
+    return;
+  }
   const begin = () => {
     const reload = preloadFailed;
     preloadFailed = false;
@@ -143,7 +149,8 @@ watchPostEffect((cleanup) => {
   });
 });
 watchPostEffect((cleanup) => {
-  if (props.inactive || !visible.value || status.value !== "waiting" || slow.value) return;
+  if (props.inactive || attachment?.unsupported || !visible.value || status.value !== "waiting" || slow.value)
+    return;
   const timer = setTimeout(() => {
     if (!document.hidden) slow.value = true;
   }, 10000);
@@ -154,7 +161,15 @@ const manual = computed(
 );
 watchPostEffect((cleanup) => {
   const video = player.value;
-  if (props.inactive || !visible.value || !video || manual.value || status.value !== "waiting") return;
+  if (
+    props.inactive ||
+    attachment?.unsupported ||
+    !visible.value ||
+    !video ||
+    manual.value ||
+    status.value !== "waiting"
+  )
+    return;
   const task = beginLoad("movie", props.src);
   const update = () => {
     if (!Number.isFinite(video.duration)) return;

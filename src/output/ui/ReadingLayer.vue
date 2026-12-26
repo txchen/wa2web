@@ -29,6 +29,21 @@ interface ReadingProps {
   typography: Typography;
 }
 
+// Both halves stay in layout so the final line breaks are stable.
+function revealText(host: HTMLElement, text: string) {
+  const visible = document.createTextNode("");
+  const tail = document.createElement("span");
+  tail.className = "pending-text";
+  host.append(visible, tail);
+  let previous = -1;
+  return (length: number) => {
+    if (length === previous) return;
+    previous = length;
+    visible.data = text.slice(0, length);
+    tail.textContent = text.slice(length);
+  };
+}
+
 // Keep final line breaks during the reveal. DOM ownership is limited to a
 // single empty div, with text nodes only, even for imported scripts.
 function prepareText(host: HTMLDivElement, line: ReaderLine) {
@@ -53,23 +68,20 @@ function prepareText(host: HTMLDivElement, line: ReaderLine) {
     if (ruby?.ruby && content.endsWith("（" + ruby.ruby + "）")) {
       const node = document.createElement("ruby");
       const rt = document.createElement("rt");
-      rt.textContent = ruby.ruby;
-      node.append(content.slice(0, -ruby.ruby.length - 2), rt);
+      const reading = ruby.ruby;
+      const base = content.slice(0, -reading.length - 2);
+      const showBase = revealText(node, base);
+      const showReading = revealText(rt, reading);
+      node.append(rt);
       span.append(node);
-      updates.push((n) => span.classList.toggle("pending-text", n <= start));
-    } else {
-      const visible = document.createTextNode("");
-      const tail = document.createElement("span");
-      tail.className = "pending-text";
-      span.append(visible, tail);
-      let previous = -1;
       updates.push((n) => {
-        const length = Math.min(content.length, Math.max(0, n - start));
-        if (length === previous) return;
-        previous = length;
-        visible.data = content.slice(0, length);
-        tail.textContent = content.slice(length);
+        const length = Math.min(base.length, Math.max(0, n - start));
+        showBase(length);
+        showReading(Math.round((length * reading.length) / base.length));
       });
+    } else {
+      const show = revealText(span, content);
+      updates.push((n) => show(Math.min(content.length, Math.max(0, n - start))));
     }
     fragment.append(span);
     offset = end;

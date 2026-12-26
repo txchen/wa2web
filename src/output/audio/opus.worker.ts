@@ -1,9 +1,9 @@
 // Instantiate the WASM decoder only for a browser missing native Opus.
-// Each job owns its worker, so cancelling a long track releases its heap.
+// decodeFile resets the decoder after each complete file.
 import { OggOpusDecoder } from "ogg-opus-decoder";
 
+const decoder = new OggOpusDecoder();
 self.onmessage = async ({ data }: MessageEvent<ArrayBuffer>) => {
-  const decoder = new OggOpusDecoder();
   try {
     await decoder.ready;
     const { channelData, sampleRate, samplesDecoded } = await decoder.decodeFile(new Uint8Array(data));
@@ -14,7 +14,5 @@ self.onmessage = async ({ data }: MessageEvent<ArrayBuffer>) => {
     );
   } catch {
     self.postMessage({ failed: true });
-  } finally {
-    decoder.free();
   }
 };

@@ -86,12 +86,12 @@ async function check(mode) {
         };
       }
       if (mode==="decode") {
-        // If this was the first Vorbis in the scene the alternate decoder
+        // If this was the first Ogg in the scene the alternate decoder
         // can rescue it. Simulate both decoders being unavailable.
         const Worker=window.Worker;
         window.Worker=class extends Worker {
           constructor(url,...args) {
-            if (String(url).includes("vorbis.worker")) throw new Error("no fallback");
+            if (/(?:opus|vorbis)\.worker/.test(String(url))) throw new Error("no fallback");
             super(url,...args);
           }
         };

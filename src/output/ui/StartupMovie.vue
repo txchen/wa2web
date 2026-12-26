@@ -2,6 +2,7 @@
 import { ref, shallowRef, watchPostEffect } from "vue";
 import { trapTab } from "../../input/focus";
 import { audio } from "../audio/audio";
+import { movieSkipped } from "./movieSkipped";
 import { attachVideoSource } from "../video/hls";
 const props = defineProps<{
   src: string;
@@ -30,6 +31,11 @@ watchPostEffect((cleanup) => {
   const attachment = attachVideoSource(video, props.src, () => {
     if (live) handleFailure();
   });
+  if (attachment.unsupported) {
+    if (!isOffline()) movieSkipped();
+    props.close();
+    return;
+  }
   const play = async () => {
     try {
       if (attachment.ready) await attachment.ready;

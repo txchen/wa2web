@@ -1,14 +1,21 @@
 const CACHE_NAME = "wa2-pack-chunks-v1";
+let activeDownloads = 0;
+const waiting = [];
 const reads = new Map();
 const refreshes = new Map();
 let cachedIndexPromise = null;
 
+function scopeBase() {
+  const scope = self.registration.scope;
+  return scope.endsWith("/") ? scope : scope + "/";
+}
+
 function scopeUrl(rel) {
-  return new URL(rel, self.registration.scope).href;
+  return new URL(rel, scopeBase()).href;
 }
 
 function normalizeRelPath(pathname) {
-  const scopePathname = new URL(self.registration.scope).pathname;
+  const scopePathname = new URL(scopeBase()).pathname;
   let rel = pathname.startsWith(scopePathname)
     ? pathname.slice(scopePathname.length)
     : pathname.replace(/^\/+/, "");
@@ -41,6 +48,12 @@ async function loadIndex(forceRefresh = false) {
   const pending = (async () => {
     const url = scopeUrl("pack-index.json");
     const cache = await caches.open(CACHE_NAME).catch(() => null);
+    if (cache && !forceRefresh) {
+      try {
+        const saved = await cache.match(url);
+        if (saved) return await readIndex(saved);
+      } catch { /* A stale or unreadable index needs a network refresh. */ }
+    }
     try {
       const res = await fetch(url, { cache: "no-cache" });
       if (!res.ok) throw new Error(`pack-index.json HTTP ${res.status}`);
@@ -97,7 +110,15 @@ function getChunkBlob(url, size, retry) {
         if (blob.size === size) return blob;
       }
     }
-    return download(cache, url, size, retry);
+    if (activeDownloads >= 3) await new Promise(resolve => waiting.push(resolve));
+    else activeDownloads++;
+    try {
+      return await download(cache, url, size, retry);
+    } finally {
+      // Hand the slot directly to the oldest queued request.
+      if (waiting.length) waiting.shift()();
+      else activeDownloads--;
+    }
   });
 }
 
@@ -224,11 +245,11 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET" && request.method !== "HEAD") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  const scopePathname = new URL(self.registration.scope).pathname;
+  const scopePathname = new URL(scopeBase()).pathname;
   if (!url.pathname.startsWith(scopePathname)) return;
 
   const relPath = normalizeRelPath(url.pathname);
-  if (!/^(?:data\/|manual\/|assets\/(?:audio|bgs|sprites)\/|third-party-audio\.txt$|vorbis-worker-source\.zip$)/.test(relPath)) return;
+  if (!/^(?:data\/|manual\/|assets\/(?:audio|bgs|sprites|sys|title|fonts)\/|third-party-audio\.txt$|vorbis-worker-source\.zip$)/.test(relPath)) return;
   event.respondWith(serveFromPack(request, relPath, url.searchParams.has("wa2-retry")));
 });
 

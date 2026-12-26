@@ -123,9 +123,15 @@ export function packIntoChunks(
     return s;
   };
 
-  for (const group of ["media", "volatile"] as const) {
+  for (const group of ["boot", "media", "volatile"] as const) {
+    const limit = group === "boot" ? Math.min(4 * 1024 * 1024, options.chunkSizeBytes) : options.chunkSizeBytes;
     const groupItems = sorted.filter((item) => item.chunkGroup === group);
     if (!groupItems.length) continue;
+
+    // A visit to the title alone should not pull down prologue music.
+    if (group === "boot") {
+      groupItems.sort((a,b) => Number(a.relPath.startsWith("assets/audio/")) - Number(b.relPath.startsWith("assets/audio/")));
+    }
 
     // Deduplicate within each chunk group so volatile metadata never accidentally aliases media.
     const seenByKey = new Map<
@@ -159,7 +165,9 @@ export function packIntoChunks(
       current = null;
     };
 
+    const firstAudio = group === "boot" && groupItems.find(item => item.relPath.startsWith("assets/audio/"));
     for (const item of groupItems) {
+      if (item === firstAudio) flushCurrent();
       const mimeIdx = getMimeIdx(item.mime);
       const compressible = isCompressibleAsset(item.relPath);
       const dedupLookup = options.dedupByHash ? `${item.dedupKey}|${mimeIdx}|${compressible ? 1 : 0}` : "";
@@ -202,7 +210,7 @@ export function packIntoChunks(
         gzipPackedBytesTotal += storedBytes.byteLength;
       }
 
-      if (current && current.size > 0 && current.size + storedBytes.byteLength > options.chunkSizeBytes) {
+      if (current && current.size > 0 && current.size + storedBytes.byteLength > limit) {
         flushCurrent();
       }
       if (!current) {

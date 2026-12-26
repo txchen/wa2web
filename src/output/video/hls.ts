@@ -2,6 +2,26 @@ export function isHlsUrl(src: string): boolean {
   return /\.m3u8(?:$|[?#])/i.test(src);
 }
 
+// The packer emits AV1-only fMP4 media playlists without a CODECS tag.
+// Explicit AVC playlists and loose MP4s can play independently of AV1.
+export function needsAv1(src: string) {
+  return isHlsUrl(src) && !/(?:h264|avc1)/i.test(src);
+}
+
+export function supportsAv1(video: HTMLVideoElement) {
+  const mime = 'video/mp4; codecs="av01.0.08M.08"';
+  return !!globalThis.MediaSource?.isTypeSupported?.(mime) || !!video.canPlayType(mime);
+}
+
+export function selectMovieVariants(movies: Record<string, string | null>, video: HTMLVideoElement) {
+  // Legacy manifests pair each HD key with a 480p variant (e.g. ic010 / ic011).
+  for (const [key, src] of Object.entries(movies)) {
+    if (!key.endsWith("0") || !src || !needsAv1(src)) continue;
+    const alternate = movies[key.slice(0, -1) + "1"];
+    if (alternate && !needsAv1(alternate) && !supportsAv1(video)) movies[key] = alternate;
+  }
+}
+
 type HlsLike = {
   loadSource(url: string): void;
   attachMedia(el: HTMLMediaElement): void;
@@ -11,6 +31,7 @@ type HlsLike = {
 };
 
 export interface AttachedVideo {
+  unsupported?: boolean;
   ready?: Promise<void>;
   reload: () => void;
   destroy: () => void;
@@ -21,6 +42,9 @@ export function attachVideoSource(
   src: string,
   onFatalError?: () => void,
 ): AttachedVideo {
+  if (needsAv1(src) && !supportsAv1(video)) {
+    return { unsupported: true, reload() {}, destroy() {} };
+  }
   let disposed = false;
   let runId = 0;
   let hlsInstance: HlsLike | null = null;

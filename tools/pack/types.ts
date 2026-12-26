@@ -67,7 +67,7 @@ export type AssetCategory =
   | "manual"
   | "shell";
 
-export type ChunkGroup = "media" | "volatile";
+export type ChunkGroup = "boot" | "media" | "volatile";
 
 export type EncodeSpec =
   | { kind: "passthrough" }
@@ -130,6 +130,7 @@ export interface BuildReport {
     gzipSavedBytes: number;
     hlsMovieBytes: number;
     chunksCount: number;
+    bootChunksCount: number;
     mediaChunksCount: number;
     volatileChunksCount: number;
     cacheHits: number;

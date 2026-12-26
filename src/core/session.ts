@@ -370,7 +370,8 @@ export class GameSession {
       delete this.sound.voice0;
     }
     for (let guard=0;guard<400;guard++) {
-      const step=r.step(!this.skip && !this.reduced && !finishChapterPause,this.skip);
+      const waitAudio=!this.skip && !finishChapterPause;
+      const step=r.step(waitAudio && !this.reduced,this.skip,waitAudio);
       const parsed=step.kind==="line" ? passage(r) : null;
       if (this.skip && !this.settings.skipUnread && (step.kind==="movie" || (parsed && !this.hasRead(r)))) {
         this.skip=false;

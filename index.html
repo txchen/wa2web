@@ -23,6 +23,7 @@
     <script>
       // The app cannot offer recovery if its own hashed entry failed.
       (() => {
+        const assets = new URL("%BASE_URL%assets/", document.baseURI);
         const pending = new Set();
         const scheduled = new WeakSet();
         // Some engines report load for a 200 HTML fallback but create
@@ -49,8 +50,8 @@
           if (!script && !node.matches('link[rel="stylesheet"][href]')) return;
           const key = script ? "src" : "href";
           const url = new URL(node[key]);
-          if (url.origin !== location.origin || url.search ||
-              !/^\/assets\/index-[\w-]+\.(js|css)$/.test(url.pathname)) return;
+          if (url.origin !== location.origin || url.search || !url.href.startsWith(assets.href) ||
+              !/^index-[\w-]+\.(js|css)$/.test(url.pathname.slice(assets.pathname.length))) return;
           scheduled.add(node);
           let current = node;
           let attempt = 0;

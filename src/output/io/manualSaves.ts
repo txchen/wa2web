@@ -74,13 +74,14 @@ export function restoreDeleted(entry:DeletedSave) {
   if (i<0) throw new Error(changed);
   const slot=matchesSlot(entry.slot,null) ? entry.slot : MANUAL_KEYS.findIndex(key=>localStorage.getItem(key)===null);
   if (slot<0) throw new Error("手动存档已满，请先导出此存档。");
-  if (!writeSave(slot,entry.save)) throw new Error(unavailable);
+  if (!writeSave(slot,entry.save,false)) throw new Error(unavailable);
   list.splice(i,1);
   try { writeBin(list); }
   catch(error) {
     localStorage.removeItem(MANUAL_KEYS[slot]);
     throw error;
   }
+  notifyStorageChange("manual", MANUAL_KEYS[slot]);
   return slot;
 }
 

@@ -275,20 +275,20 @@ export function writeCheckpoint(blob:SaveBlob):boolean {
   } catch { return false; }
 }
 
-function writeSlot(key:string, blob:SaveBlob):boolean {
+function writeSlot(key:string, blob:SaveBlob, notify=true):boolean {
   try {
     if (!isSave(blob)) return false;
     const previous = read(key);
     if (!previous && localStorage.getItem(key)!==null) return false;
     const next=previous?.note && blob.note===undefined ? {...blob,note:previous.note} : blob;
     persistWithBackup(key,next,previous);
-    notifyStorageChange("manual", key);
+    if (notify) notifyStorageChange("manual", key);
     return true;
   } catch { return false; }
 }
 
-export const writeSave = (slot:number,blob:SaveBlob) =>
-  slotId(slot) && writeSlot(MANUAL_KEYS[slot],blob);
+export const writeSave = (slot:number,blob:SaveBlob,notify=true) =>
+  slotId(slot) && writeSlot(MANUAL_KEYS[slot],blob,notify);
 export const writeQuick = (blob:SaveBlob) => writeSlot(QUICK_KEY,blob);
 
 export function writeAuto(blob: SaveBlob, preserve = false): boolean {

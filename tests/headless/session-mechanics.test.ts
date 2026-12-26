@@ -1,7 +1,7 @@
 import { expect, test } from "vite-plus/test";
 import type { GameSession, SessionPorts } from "../../src/core/session";
 import { gamepadAction, type Command } from "../../src/input/gamepad";
-import { advance, session } from "../helpers/headlessHarness";
+import { advance, manifest, session } from "../helpers/headlessHarness";
 
 // Instant reveal keeps the virtual skip/auto cadence independent of text length.
 async function reader(id: string, ports: Partial<SessionPorts> = {}) {
@@ -115,7 +115,7 @@ test("a movie blocks auto and protected skip; confirm finishes it and unrestrict
     before = game.currentStop;
     advance(game);
   }
-  const movie = ["assets/movies/MV070.mp4"];
+  const movie = [manifest.movies.ic070];
   expect(game.movie).toEqual(movie);
   await game.restoreSave(before!);
   press(game, "skip");
@@ -178,8 +178,53 @@ test("fresh sessions restore real weather, cast, moving camera, sound, route and
   for (let i = 0; !game.runner!.route.stack.length && i < 100; i++) advance(game);
   expect(game.runner!.route.g[25]).toBe(2);
   expect(game.runner!.route.stack).toEqual([{ scene: "3014", idx: 1162, pick: 2 }]);
+  while (game.wait) advance(game);
   const fresh = await roundTrip(game);
   advance(game);
   advance(fresh);
   expect(fresh.line).toEqual(game.line);
+});
+
+test.each(["finish", "advance", "skip"])("reduced motion respects audio barriers until %s", async (mode) => {
+  let busy = true;
+  const game = await reader("2003", {
+    loadScene: (id) => ({
+      id,
+      txt: ",done",
+      program: {
+        entry: { 0: 0 },
+        ops: [
+          { t: "effect", rec: { ev: "wait", frames: 60 } },
+          { t: "effect", rec: { ev: "waitVoice", ch: 0 } },
+          { t: "line", token: 1 },
+        ],
+        audioBefore: { 2: [{ ev: "waitSe", ch: 3 }] },
+      },
+    }),
+    voiceBusy: (channel) => busy && channel === 0,
+    effectBusy: (channel) => busy && channel === 3,
+  });
+  expect(game.wait?.step.channel).toBe(0);
+  game.tick(500);
+  expect(game.wait?.step.channel).toBe(0);
+  if (mode === "skip") {
+    game.settings.skipUnread = true;
+    game.dispatch({ type: "toggleSkip" });
+    game.tick(0);
+  } else {
+    const release = () => {
+      if (mode === "advance") game.dispatch({ type: "advance" });
+      else {
+        busy = false;
+        game.tick(0);
+        busy = true;
+      }
+    };
+    release();
+    game.tick(500);
+    expect(game.wait?.step.se).toBe(3);
+    release();
+  }
+  expect(game.wait).toBeNull();
+  expect(game.line?.text).toBe("done");
 });

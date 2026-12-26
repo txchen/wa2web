@@ -331,7 +331,7 @@ export class Runner {
 
 
   /** Keep the cursor on the visible instruction so a save resumes without replaying side effects. */
-  step(present = false, skipping = false): Step {
+  step(present = false, skipping = false, waitAudio = present): Step {
     this.sounds.length = 0;
     if (!present || this.shake?.wait) this.shake=undefined;
     // Advancing through a wait (including a tap to finish it) commits its target.
@@ -360,7 +360,7 @@ export class Runner {
         if (cue && Number(cue.afterVisual??0)<=this.nextVisual) {
           this.nextAudio++;
           if (cue.ev==="waitSe") {
-            if (present) return {kind:"wait",ms:0,se:Number(cue.ch)};
+            if (waitAudio) return {kind:"wait",ms:0,se:Number(cue.ch)};
           } else this.sounds.push(cue);
           continue;
         }
@@ -490,7 +490,7 @@ export class Runner {
             this.idx++;
             return {kind:"wait", ms:Number(op.rec.frames)*1000/60};
           }
-          if (present && op.rec.ev === "waitVoice") {
+          if (waitAudio && op.rec.ev === "waitVoice") {
             this.idx++;
             return {kind:"wait", ms:0, channel:Number(op.rec.ch ?? 0)};
           }

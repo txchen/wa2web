@@ -107,6 +107,19 @@ for(let i=0;i<4;i++){
 }
 assert.equal(deletedSaves().length,3);
 assert.equal(deletedSaves()[0].save.history[0].stop,undefined);
-assert.equal(restoreDeleted(deletedSaves()[0]),7);
+const events=[];
+globalThis.window=new EventTarget();
+window.addEventListener("wa2:storage-change",({detail})=>{
+  events.push([detail.kind,detail.key,readSave(7),deletedSaves()]);
+});
+const trash=deletedSaves();
+blocked=DELETED_KEY;
+assert.throws(()=>restoreDeleted(trash[0]));
+assert.equal(readSave(7),null);
+assert.deepEqual(deletedSaves(),trash);
+assert.deepEqual(events,[]);
+blocked=null;
+assert.equal(restoreDeleted(trash[0]),7);
+assert.deepEqual(events,[["manual",MANUAL_KEYS[7],trash[0].save,trash.slice(1)]]);
 assert.equal(readSave(7).idx,indices[3]);
 console.log("Manual saves: old slots, 60th slot, notes, paused camera, undo, bounded trash, stale edits, quota and profile passed");

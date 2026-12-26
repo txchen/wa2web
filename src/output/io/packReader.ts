@@ -206,26 +206,28 @@ export function sliceChunkRange(
 export async function ensurePackServiceWorker(swUrl = "./pack-sw.js", timeoutMs = 5000): Promise<boolean> {
   if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return false;
   try {
-    const registration = await navigator.serviceWorker.register(swUrl, { scope: "./" });
-    if (navigator.serviceWorker.controller) return true;
-    let onChange: (() => void) | undefined;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-      await new Promise<void>((resolve) => {
-        onChange = () => resolve();
-        navigator.serviceWorker.addEventListener("controllerchange", onChange, { once: true });
-        timer = setTimeout(resolve, timeoutMs);
-        // Shift+Reload leaves registration.active running without controlling this window;
-        // ask it to claim immediately instead of waiting for the timeout.
-        if (registration.active && !navigator.serviceWorker.controller) {
-          registration.active.postMessage({ type: "CLAIM" });
-        }
-      });
-    } finally {
-      if (timer !== undefined) clearTimeout(timer);
-      if (onChange) navigator.serviceWorker.removeEventListener("controllerchange", onChange);
-    }
-    return Boolean(navigator.serviceWorker.controller);
+    const workers = navigator.serviceWorker;
+    const scope = new URL("./", document.baseURI).href;
+    const script = new URL(swUrl, document.baseURI).href;
+    const registration = await workers.register(script, { scope });
+    if (registration.scope !== scope) return false;
+    const controlled = () =>
+      workers.controller?.scriptURL === script && workers.controller === registration.active;
+    if (controlled()) return true;
+    return await new Promise<boolean>((resolve) => {
+      const finish = () => {
+        clearTimeout(timer);
+        workers.removeEventListener("controllerchange", onChange);
+        resolve(controlled());
+      };
+      const onChange = () => {
+        if (controlled()) finish();
+      };
+      const timer = setTimeout(finish, timeoutMs);
+      workers.addEventListener("controllerchange", onChange);
+      // Shift+Reload can leave an active worker without a controlled page.
+      if (registration.active?.scriptURL === script) registration.active.postMessage({ type: "CLAIM" });
+    });
   } catch {
     return false;
   }

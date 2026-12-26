@@ -183,6 +183,38 @@ async function main() {
   });
 
   try {
+    for (const prefix of ["/", MOUNT_PREFIX]) {
+      const host = await startSubpathServer(distDir, prefix);
+      const boot = await browser.newPage();
+      try {
+        const retries = new Set<string>();
+        await boot.route("**/assets/index-*", route => {
+          const url = new URL(route.request().url());
+          if (!url.search) return route.abort();
+          assert.equal(url.searchParams.get("wa2-entry"), "1");
+          retries.add(extname(url.pathname));
+          return route.continue();
+        });
+        await boot.addInitScript(() => {
+          if (sessionStorage.tried) return;
+          sessionStorage.tried = "1";
+          navigator.serviceWorker.register = async () => { throw new Error("Registration failed"); };
+        });
+        await boot.goto(host.baseUrl);
+        const alert = boot.getByRole("alert").filter({ hasText: "资源包初始化失败" });
+        await alert.waitFor({ timeout: 5000 });
+        assert.deepEqual(retries, new Set([".css", ".js"]));
+        assert(!host.requests.includes(prefix + "data/manifest.json"));
+        await boot.unroute("**/assets/index-*");
+        await alert.getByRole("button", { name: "重试" }).click();
+        await boot.waitForSelector(".title-bg", { timeout: 10000 });
+        console.log("Entry JS/CSS retry and pack initialization recovery passed", prefix);
+      } finally {
+        await boot.close();
+        await host.close();
+      }
+    }
+
     // 1. Sub-path (/g/wa2/) Title screen + CSS url(...) + SW chunk serving + AVIF/WebP + AV1 fMP4 HLS.
     const context = await browser.newContext({ reducedMotion: "reduce" });
     const page = await context.newPage();
@@ -416,7 +448,7 @@ async function main() {
     // cleanly within < 1.5s and reach the first dialogue line without stalling on an error modal.
     await context.setOffline(true);
     const offlineStart = Date.now();
-    await page.click('.title-item[aria-label="新游戏"]');
+    await page.click('.title-item[aria-label="开始游戏"]');
     await page.waitForFunction(
       () => {
         const g = window as unknown as { __wa2?: { scene?: string; line?: string | null; movie?: unknown } };

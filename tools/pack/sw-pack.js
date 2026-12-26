@@ -1,5 +1,6 @@
 const CACHE_NAME = "wa2-pack-chunks-v1";
-const inFlightChunks = new Map();
+const reads = new Map();
+const refreshes = new Map();
 let cachedIndexPromise = null;
 
 function scopeUrl(rel) {
@@ -19,12 +20,38 @@ function normalizeRelPath(pathname) {
   return rel;
 }
 
+async function hashPrefix(bytes) {
+  const hash = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(hash, 0, 8), b => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function readIndex(response) {
+  const bytes = await response.arrayBuffer();
+  if (await hashPrefix(bytes) !== self.PACK_INDEX_REVISION) throw new Error("Pack revision mismatch");
+  const index = JSON.parse(new TextDecoder().decode(bytes));
+  if (index.version !== 1 || !Array.isArray(index.chunks) || !Array.isArray(index.chunkSizes) ||
+      !Array.isArray(index.mimes) || !index.files || typeof index.files !== "object") {
+    throw new Error("Invalid pack index");
+  }
+  return index;
+}
+
 async function loadIndex(forceRefresh = false) {
   if (!forceRefresh && cachedIndexPromise) return cachedIndexPromise;
   const pending = (async () => {
-    const res = await fetch(scopeUrl("pack-index.json"), { cache: "no-cache" });
-    if (!res.ok) throw new Error(`pack-index.json HTTP ${res.status}`);
-    return res.json();
+    const url = scopeUrl("pack-index.json");
+    const cache = await caches.open(CACHE_NAME).catch(() => null);
+    try {
+      const res = await fetch(url, { cache: "no-cache" });
+      if (!res.ok) throw new Error(`pack-index.json HTTP ${res.status}`);
+      const index = await readIndex(res.clone());
+      if (cache) await cache.put(url, res).catch(() => {});
+      return index;
+    } catch (error) {
+      const saved = await cache?.match(url);
+      if (!saved) throw error;
+      return readIndex(saved);
+    }
   })();
   cachedIndexPromise = pending;
   try {
@@ -39,61 +66,52 @@ async function pruneStale() {
   const index = await loadIndex(true);
   const keep = new Set(index.chunks.map((c) => scopeUrl(c)));
   const cache = await caches.open(CACHE_NAME);
+  const prefix = scopeUrl("chunks/");
   const keys = await cache.keys();
   for (const req of keys) {
-    if (!keep.has(req.url)) await cache.delete(req);
+    if (req.url.startsWith(prefix) && !keep.has(req.url)) await cache.delete(req);
   }
 }
 
-async function getChunkBlob(chunkUrl, expectedSize) {
-  const cache = await caches.open(CACHE_NAME).catch(() => null);
-  if (cache) {
-    const hit = await cache.match(chunkUrl).catch(() => undefined);
-    if (hit) {
-      const ct = hit.headers.get("Content-Type") || "";
-      const blob = await hit.blob();
-      if (!ct.includes("text/html") && !(expectedSize > 0 && blob.size !== expectedSize)) {
-        return blob;
-      }
-      await cache.delete(chunkUrl).catch(() => {});
-    }
+async function coalesce(pending, url, load) {
+  if (pending.has(url)) return pending.get(url);
+  const task = load();
+  pending.set(url, task);
+  try {
+    return await task;
+  } finally {
+    pending.delete(url);
   }
+}
 
-  let pending = inFlightChunks.get(chunkUrl);
-  if (!pending) {
-    pending = (async () => {
-      const res = await fetch(chunkUrl);
-      if (!res.ok) throw new Error(`Chunk fetch failed (${res.status}): ${chunkUrl}`);
-      const ct = res.headers.get("Content-Type") || "";
-      if (ct.includes("text/html")) throw new Error(`Unexpected HTML response for chunk: ${chunkUrl}`);
-      const blob = await res.blob();
-      if (expectedSize > 0 && blob.size !== expectedSize) {
-        throw new Error(`Truncated chunk ${chunkUrl}: got ${blob.size}, expected ${expectedSize}`);
+function getChunkBlob(url, size, retry) {
+  if (refreshes.has(url)) return refreshes.get(url);
+  return coalesce(retry ? refreshes : reads, url, async () => {
+    // An earlier cache miss must finish writing before the repair replaces it.
+    if (retry) await reads.get(url)?.catch(() => {});
+    const cache = await caches.open(CACHE_NAME).catch(() => null);
+    if (!retry && cache) {
+      const hit = await cache.match(url).catch(() => undefined);
+      if (hit && !/text\/html/i.test(hit.headers.get("Content-Type"))) {
+        const blob = await hit.blob();
+        if (blob.size === size) return blob;
       }
-      if (cache) {
-        // Best-effort CacheStorage write: QuotaExceededError in Safari/mobile/Incognito
-        // must not fail playback when the freshly fetched bytes are already in hand.
-        await cache
-          .put(
-            chunkUrl,
-            new Response(blob, {
-              status: 200,
-              headers: {
-                "Content-Type": "application/octet-stream",
-                "Content-Length": String(blob.size),
-              },
-            }),
-          )
-          .catch(() => {});
-      }
-      return blob;
-    })();
-    inFlightChunks.set(chunkUrl, pending);
-    pending.finally(() => {
-      if (inFlightChunks.get(chunkUrl) === pending) inFlightChunks.delete(chunkUrl);
-    });
+    }
+    return download(cache, url, size, retry);
+  });
+}
+
+async function download(cache, url, size, retry) {
+  const res = await fetch(url, { cache: retry ? "reload" : "default" });
+  if (!res.ok || /text\/html/i.test(res.headers.get("Content-Type"))) throw new Error("Invalid chunk response");
+  const blob = await res.blob();
+  if (blob.size !== size) throw new Error("Invalid chunk size");
+  if (retry && url !== scopeUrl(`chunks/${await hashPrefix(await blob.arrayBuffer())}.bin`)) {
+    throw new Error("Invalid chunk hash");
   }
-  return pending;
+  // Quota failures must not prevent playback of the downloaded bytes.
+  if (cache) await cache.put(url, new Response(blob)).catch(() => {});
+  return blob;
 }
 
 function parseRange(rangeHeader, totalLength) {
@@ -116,7 +134,7 @@ function parseRange(rangeHeader, totalLength) {
   return { start, end };
 }
 
-async function serveFromPack(request, relPath) {
+async function serveFromPack(request, relPath, retry) {
   const index = await loadIndex();
   const tuple = index.files[relPath];
   if (!tuple) return fetch(request);
@@ -124,12 +142,12 @@ async function serveFromPack(request, relPath) {
   const [chunkIdx, offset, length, mimeIdx, enc] = tuple;
   const isGzip = enc === 1;
   const chunkUrl = scopeUrl(index.chunks[chunkIdx]);
-  const expectedSize = Array.isArray(index.chunkSizes) ? Number(index.chunkSizes[chunkIdx] || 0) : 0;
+  const expectedSize = index.chunkSizes[chunkIdx];
   const mime = index.mimes[mimeIdx] || "application/octet-stream";
 
   let chunkBlob;
   try {
-    chunkBlob = await getChunkBlob(chunkUrl, expectedSize);
+    chunkBlob = await getChunkBlob(chunkUrl, expectedSize, retry);
   } catch {
     return new Response("Pack chunk unavailable", { status: 503 });
   }
@@ -210,18 +228,8 @@ self.addEventListener("fetch", (event) => {
   if (!url.pathname.startsWith(scopePathname)) return;
 
   const relPath = normalizeRelPath(url.pathname);
-  // Lazy HLS movies always stream directly over HTTP without chunk caching.
-  if (relPath.startsWith("assets/movies/")) return;
-  if (
-    !relPath ||
-    relPath === "pack-index.json" ||
-    relPath === "pack-sw.js" ||
-    relPath.startsWith("chunks/")
-  ) {
-    return;
-  }
-
-  event.respondWith(serveFromPack(request, relPath));
+  if (!/^(?:data\/|manual\/|assets\/(?:audio|bgs|sprites)\/|third-party-audio\.txt$|vorbis-worker-source\.zip$)/.test(relPath)) return;
+  event.respondWith(serveFromPack(request, relPath, url.searchParams.has("wa2-retry")));
 });
 
 self.addEventListener("message", (event) => {

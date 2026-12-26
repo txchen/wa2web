@@ -15,7 +15,18 @@ async function boot() {
     __PACK_MODE__ &&
     !(typeof __EXTERNAL_SW__ !== "undefined" && __EXTERNAL_SW__)
   ) {
-    await ensurePackServiceWorker();
+    if (!(await ensurePackServiceWorker())) {
+      const message = document.createElement("div");
+      message.className = "load-row";
+      message.setAttribute("role", "alert");
+      message.textContent = "资源包初始化失败，请检查网络和浏览器的 Service Worker 支持。";
+      const retry = document.createElement("button");
+      retry.textContent = "重试";
+      retry.onclick = () => location.reload();
+      message.append(retry);
+      document.getElementById("root")!.replaceChildren(message);
+      return;
+    }
   }
   installHostBridge();
   if (typeof window.__WA2_BEFORE_BOOT__ === "function") {

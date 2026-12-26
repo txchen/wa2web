@@ -19,7 +19,7 @@ game.tick(17);
 game.tick(1999);
 assert.equal(game.getSnapshot().movie,null);
 game.tick(1);
-assert.match(game.getSnapshot().movie[0],/mv010\.mp4$/);
+assert.equal(game.getSnapshot().movie[0],manifest.movies.ic010);
 send("movieEnded");
 game.tick(3100);
 const opening=game.getSnapshot();
@@ -36,7 +36,7 @@ assert.equal(game.getSnapshot().line.text,"终于，还是下起来了。");
 assert.ok(game.getSnapshot().sound.bgm);
 assert.equal(opening.sound.bgm,undefined,"snapshots do not alias live channels");
 
-// A reduced-motion reader has no presentation waits, but the same cadence,
+// A reduced-motion reader skips visual waits, but the same cadence,
 // voice state, history and script branches as an animated one.
 game.dispatch({type:"reducedMotion",enabled:true});
 await game.start("2003");

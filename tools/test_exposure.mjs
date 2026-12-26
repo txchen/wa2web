@@ -84,8 +84,8 @@ for(const present of [true,false]){
     audioBefore:{0:[{ev:"waitSe",ch:3},{ev:"seVol",ch:3,vol:80}]},
     visuals:{0:[flash,flash,{ev:"exposure",value:255,frames:0},{...flash,frames:120}]}
   },newRoute());
+  assert.equal(runner.step(present,false,true).se,3);
   if(present) {
-    assert.equal(runner.step(true).se,3);
     for(const [i,frames] of [17,17,1,122].entries()){
       const ms=frames*1000/60;
       assert.deepEqual(runner.step(true),{kind:"wait",ms});

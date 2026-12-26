@@ -682,7 +682,7 @@ async function main() {
     await rm(join(outDir, "pack-sw.js"), { force: true });
   } else {
     const swSource = await readFile(SW_PACK_SRC, "utf8");
-    await writeFile(join(outDir, "pack-sw.js"), `// pack-index: ${indexHash}\n${swSource}`);
+    await writeFile(join(outDir, "pack-sw.js"), `// pack-index: ${indexHash}\nself.PACK_INDEX_REVISION = "${indexHash}";\n${swSource}`);
   }
 
   // Emit small root web shell files alongside index.html so browser icon/manifest work before SW claim.

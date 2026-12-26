@@ -319,13 +319,15 @@ Typical total persisted size per player is **< 2 MiB** (hard profile schema cap:
 Three generic hooks connect the game to an external host without coupling `white-album-2-web` to any host API:
 
 1. **`window.__WA2_BEFORE_BOOT__?: () => Promise<void> | void`**
-   Awaited in `src/main.ts` **after** `window.__WA2_PROFILE__` is installed (and after bundled SW readiness when `pack-sw.js` is used) and **before** Vue mounts. Errors are caught and logged so offline boot never deadlocks.
+   Awaited in `src/main.ts` **after** `window.__WA2_PROFILE__` is installed (and after bundled SW readiness when `pack-sw.js` is used) and **before** Vue mounts. Boot logs rejected promises and continues. The host must bound its own network requests.
 2. **`window.addEventListener("wa2:storage-change", handler)`**
    Dispatched as `CustomEvent<{ kind: "manual" | "auto" | "settings" | "progress" | "import"; key: string | null; timestamp: number }>` only on actual persistent writes/deletes.
 3. **`window.__WA2_PROFILE__`** (`{ exportAll(): string; importAll(raw: string): Promise<void>; keys(): string[] }`)
    Reuses the engine's canonical `wa2-web-profile` v1 serializer and strict atomic schema validator (`src/output/io/profile.ts`). Calling `importAll(raw)` validates every entry, commits atomically, clears stale pending-choice state, refreshes in-memory input/settings state, and dispatches `wa2:storage-change` (`kind: "import"`).
 
 #### Example Host Bootstrap Script (injected before the app module)
+
+The host owns conflict resolution. Import only when the remote copy wins. After a local start, reconcile versions before uploading. This example keeps failed uploads dirty for the current page and retries on reconnect or the next write. Persist the dirty marker in host storage if it must survive reloads. Provide a visible `#sync-status` element outside `#root`.
 
 ```html
 <script>
@@ -347,19 +349,26 @@ Three generic hooks connect the game to an external host without coupling `white
       dirty = false;
       try {
         const snapshot = bridge.exportAll();
-        await fetch(REMOTE_ENDPOINT, {
+        const response = await fetch(REMOTE_ENDPOINT, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: snapshot,
-          keepalive: true,
+          signal: AbortSignal.timeout(10000),
         });
+        if (!response.ok) throw new Error("Upload HTTP " + response.status);
       } catch (err) {
+        dirty = true;
         console.warn("Cloud save upload deferred:", err);
+        return;
       } finally {
         syncing = false;
-        if (dirty) void pushSnapshot();
       }
+      if (dirty) void pushSnapshot();
     }
+
+    window.addEventListener("online", () => {
+      if (dirty) schedulePush(true);
+    });
 
     function schedulePush(immediate) {
       if (debounceTimer) clearTimeout(debounceTimer);
@@ -377,13 +386,17 @@ Three generic hooks connect the game to an external host without coupling `white
     // 1. Hydrate localStorage from cloud via atomic validated importAll() before Vue mounts.
     //    `hydrating` suppresses the echo upload triggered by importAll()'s "import" event.
     window.__WA2_BEFORE_BOOT__ = async () => {
-      const res = await fetch(REMOTE_ENDPOINT, { cache: "no-store" });
-      if (!res.ok) return;
-      const raw = await res.text();
-      if (!raw) return;
-      hydrating = true;
       try {
+        const res = await fetch(REMOTE_ENDPOINT, { cache: "no-store", signal: AbortSignal.timeout(5000) });
+        if (res.status === 404) return;
+        if (!res.ok) throw new Error("Download HTTP " + res.status);
+        const raw = await res.text();
+        if (!raw) return;
+        hydrating = true;
         await window.__WA2_PROFILE__.importAll(raw);
+      } catch (err) {
+        document.getElementById("sync-status").textContent = "Cloud save unavailable. Starting locally.";
+        console.warn("Cloud save unavailable", err);
       } finally {
         hydrating = false;
       }

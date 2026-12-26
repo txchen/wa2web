@@ -98,6 +98,12 @@ let firstRestore: { runner: Runner; local?: ReturnType<typeof quickScenery> | nu
 let redraw = true;
 const motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
 const errors = ref<string[]>([]);
+const stale = ref(false);
+const staleMessage = "存档资料已在其他页面更换，请重新加载本页后再保存。";
+function reload() {
+  setReaderScene(null);
+  location.reload();
+}
 const toast = ref<string | null>(null);
 const isFs = ref(false);
 const prefs = useInputPrefs();
@@ -124,7 +130,10 @@ function createSession(): GameSession {
   let prepared: ReturnType<typeof prepareRestore>;
   let first: string | undefined;
   let warmWait: ((elapsed: number) => void) | undefined;
-  const currentProfile = () => profile === progressSession();
+  const currentProfile = () => {
+    stale.value = profile < 0 || profile !== progressSession();
+    return !stale.value;
+  };
   const canWarm = (): boolean => !game.skip && !game.panel;
   const game: GameSession = new GameSession(
     {
@@ -137,7 +146,7 @@ function createSession(): GameSession {
       },
       toast: (message, error) => {
         if (error) {
-          if (!errors.value.includes(message)) errors.value.push(message);
+          if (!stale.value && !errors.value.includes(message)) errors.value.push(message);
         } else toast.value = message;
       },
       exit: () => props.onExit(),
@@ -176,16 +185,20 @@ function createSession(): GameSession {
         buffering.value = null;
       },
       autosave: (save, preserve) => {
+        if (!currentProfile()) return false;
         setReaderScene(save.scene);
-        return currentProfile() && writeAuto(save, preserve);
+        return writeAuto(save, preserve);
       },
       updateOffset: (previous, next) =>
         readAuto()?.at !== previous.at || (currentProfile() && writeAuto(next)),
-      save: writeSave,
+      save: (slot, point) => {
+        if (!currentProfile()) throw new Error(staleMessage);
+        return writeSave(slot, point);
+      },
       readQuick,
-      checkpoint: writeCheckpoint,
+      checkpoint: (point) => currentProfile() && writeCheckpoint(point),
       writeQuick: (point) => {
-        if (!writeQuick(point)) return false;
+        if (!currentProfile() || !writeQuick(point)) return false;
         rememberQuickScenery(manifest, point);
         return true;
       },
@@ -639,6 +652,9 @@ defineExpose({
   <div class="stage">
     <SceneStatus v-if="request" :request="request" :exit="onExit" />
     <aside class="notices">
+      <div v-if="stale" role="alert" class="load-row">
+        {{ staleMessage }}<button @click="reload">重新加载</button>
+      </div>
       <LoadIndicator :hidden="!!request || !!menuEntry || !!backlog || !!state.endCard || skip" />
       <div v-for="message in errors" :key="message" role="alert" class="load-row">
         {{ message }}<button @click="errors.splice(errors.indexOf(message), 1)">关闭</button>
